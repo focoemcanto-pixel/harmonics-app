@@ -83,14 +83,19 @@ export async function POST(request){
    const [events,sheets,contracts]=await Promise.all([
     db.from('events').select('id,client_name,event_date,event_type,status,agreed_amount,location_name,location_address,has_reception').eq('workspace_id',env.workspace).in('id',ids),
     db.from('op_finance_events').select('event_id,contract_cents').eq('workspace_id',env.workspace).in('event_id',ids),
-    db.from('contracts').select('event_id,client_name,cpf,signed_at,event_date,event_location,has_reception').eq('workspace_id',env.workspace).in('event_id',ids).not('signed_at','is',null)
+    db.from('contracts').select('event_id,client_name,cpf,signed_at,event_date,event_location,has_reception,raw_payload').eq('workspace_id',env.workspace).in('event_id',ids).not('signed_at','is',null)
    ]);
    if(events.error||sheets.error||contracts.error)throw Error('Fiscal evidence unavailable');
    return json({ok:true,events:(events.data||[]).map(e=>{
     const matches=(contracts.data||[]).filter(c=>c.event_id===e.id);
     const contract=matches.length===1?matches[0]:null;
     const sheet=(sheets.data||[]).find(s=>s.event_id===e.id);
-    return {id:e.id,client_name:contract?.client_name||e.client_name,document:contract?.cpf||'',event_date:e.event_date,event_type:e.event_type,status:e.status,contract_cents:sheet?.contract_cents??Math.round(Number(e.agreed_amount||0)*100),signed_contract_count:matches.length,contract_date:contract?.event_date||null,location_name:e.location_name,location_address:e.location_address,contract_location:contract?.event_location||null,has_reception:e.has_reception,contract_has_reception:contract?.has_reception??null};
+    const form=contract?.raw_payload?.client_form;
+    // Use the contracted person's CPF, not an alternate signer's CPF; no raw payload leaves the bridge.
+    const cpf=String(contract?.cpf||form?.cpf||'').trim();
+    const clean=(v)=>String(v||'').replace(/\D/g,'');
+    const documentConflict=Boolean(contract?.cpf&&form?.cpf&&clean(contract.cpf)!==clean(form.cpf));
+    return {id:e.id,client_name:form?.full_name||contract?.client_name||e.client_name,document:documentConflict?'':cpf,document_conflict:documentConflict,event_date:e.event_date,event_type:e.event_type,status:e.status,contract_cents:sheet?.contract_cents??Math.round(Number(e.agreed_amount||0)*100),signed_contract_count:matches.length,contract_date:contract?.event_date||null,location_name:e.location_name,location_address:e.location_address,contract_location:contract?.event_location||null,has_reception:e.has_reception,contract_has_reception:contract?.has_reception??null};
    })});
   }
   if(body?.action==='receipt'){

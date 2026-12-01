@@ -4703,6 +4703,7 @@ function SugestoesTab({
       artist: String(song?.artist || '').trim() || 'Artista não informado',
       genre: String(song?.genre?.name || '').trim() || 'Outros',
       moment: String(song?.moment?.name || '').trim() || 'Cerimônia',
+      moments: [...new Set([...(song?.curated_moments || []), String(song?.moment?.name || '').trim()].filter(Boolean))],
       youtubeId,
       thumbnailUrl:
         String(song?.thumbnail_url || '').trim() ||
@@ -4749,12 +4750,9 @@ function SugestoesTab({
       suggestionSongsCache.songs.length > 0 &&
       suggestionSongsCache.cacheKey === suggestionCacheKey;
     const cacheAgeMs = Date.now() - Number(suggestionSongsCache.loadedAt || 0);
-    const isCacheFresh = hasWarmCache && cacheAgeMs < SUGGESTION_SONGS_CACHE_TTL_MS;
+    const isCacheFresh = false; // Revalidar a cada abertura: o administrador pode trocar o catálogo.
 
-    if (hasWarmCache) {
-      setSongs(suggestionSongsCache.songs);
-      setIsLoadingSongs(false);
-    }
+    if (hasWarmCache) setIsLoadingSongs(true);
 
     if (isCacheFresh && loadAttempt === 0) {
       return () => {
@@ -4764,9 +4762,7 @@ function SugestoesTab({
 
     async function loadSuggestionSongs() {
       try {
-        if (!hasWarmCache) {
-          setIsLoadingSongs(true);
-        }
+        setIsLoadingSongs(true);
         setSongsError('');
         const query = new URLSearchParams();
         if (String(clientToken || '').trim()) query.set('token', String(clientToken || '').trim());
@@ -4842,15 +4838,7 @@ function SugestoesTab({
   'Pop',
 ];
 
-const moments = [
-  'Todos',
-  'Entrada',
-  'Cortejo',
-  'Cerimônia',
-  'Saída',
-  'Antessala',
-  'Receptivo',
-];
+const moments = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.moments?.length ? song.moments : [song.moment]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
 
     function toggleFavorite(songId) {
     const isFav = safeFavoriteSongIds.includes(songId);
@@ -4962,7 +4950,7 @@ function getPriorityScore(song) {
       song.title.toLowerCase().includes(q) ||
       song.artist.toLowerCase().includes(q) ||
       song.genre.toLowerCase().includes(q) ||
-      song.moment.toLowerCase().includes(q) ||
+      (song.moments || [song.moment]).some(moment => moment.toLowerCase().includes(q)) ||
       (song.description || '').toLowerCase().includes(q) ||
       (song.tags || []).some((tag) => tag.toLowerCase().includes(q));
 
@@ -4976,14 +4964,14 @@ function getPriorityScore(song) {
       genreFilter === 'Todos' || song.genre === genreFilter;
 
     const matchesMoment =
-      momentFilter === 'Todos' || song.moment === momentFilter;
+      momentFilter === 'Todos' || (song.moments || [song.moment]).includes(momentFilter);
 
     return matchesSearch && matchesQuick && matchesGenre && matchesMoment;
   })
   .sort((a, b) => getPriorityScore(b) - getPriorityScore(a));
 
-const brideEntranceSongs = hydratedSongs.filter((song) => song.moment === 'Entrada');
-const ceremonySongs = hydratedSongs.filter((song) => song.moment === 'Cerimônia');
+const brideEntranceSongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).some(m => ['entrada','noiva','entrada da noiva'].includes(m.toLowerCase())));
+const ceremonySongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).includes('Cerimônia'));
 const gospelSongs = hydratedSongs.filter((song) =>
   ['Gospel', 'Gospel Instrumental'].includes(song.genre)
 );

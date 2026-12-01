@@ -1,6 +1,6 @@
 'use client';
 
-import { expandGenres, expandMoments, matchesFacet } from '@/lib/sugestoes/catalog-facets.mjs';
+import { expandGenres, expandMoments, matchesFacet, matchesQuickFilter, isPopular, isCouplesFavorite, compareWeddingPopularity } from '@/lib/sugestoes/catalog-facets.mjs';
 import { buildPaymentProofHref } from '@/lib/payments/public-proof-url';
 import { useToast } from '../ui/ToastProvider';
 import { supabase } from '../../lib/supabase';
@@ -4133,9 +4133,9 @@ function getEditorialBadges(item) {
     });
   }
 
-  if (item.featured) {
+  if (isPopular(item)) {
     badges.push({
-      label: 'Muito escolhida',
+      label: `${item.weddingCount} casamentos`,
       tone: 'highlight',
     });
   }
@@ -4685,8 +4685,9 @@ function SugestoesTab({
     const youtubeId =
       String(song?.youtube_id || '').trim() || getYoutubeVideoId(song?.youtube_url) || '';
 
-    const genres = expandGenres([...(song.curated_genres || []), song.genre?.name].filter(Boolean));
     const actualMoments = [...new Set([...(song.curated_moments || []), song.moment?.name].filter(Boolean))];
+    const expandedMoments = expandMoments(actualMoments.length ? actualMoments : ['Cerimônia']);
+    const genres = expandGenres([...(song.curated_genres || []), song.genre?.name, ...(expandedMoments.includes('Para crianças') ? ['Infantil'] : [])].filter(Boolean));
     return {
       id: String(song?.id || ''),
       title,
@@ -4694,7 +4695,8 @@ function SugestoesTab({
       genre: genres[0],
       genres,
       moment: String(song?.moment?.name || '').trim() || 'Cerimônia',
-      moments: expandMoments(actualMoments.length ? actualMoments : ['Cerimônia']),
+      moments: expandedMoments,
+      weddingCount: Math.max(0, Number(song.wedding_count) || 0),
       actualMoments: actualMoments.length ? actualMoments : ['Cerimônia'],
       youtubeId,
       thumbnailUrl:
@@ -4796,7 +4798,7 @@ function SugestoesTab({
   const [expandedSong, setExpandedSong] = useState(null);
   const [sheetSong, setSheetSong] = useState(null);
 
-  const quickFilters = ['Todos', 'Favoritas', 'Mais escolhidas', 'Já adicionadas'];
+  const quickFilters = ['Todos', 'Mais escolhidas', 'Favoritas dos casais', 'Minhas favoritas', 'Já adicionadas'];
   const genres = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.genres || [song.genre]))).filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
 
 const moments = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.moments?.length ? song.moments : [song.moment]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
@@ -4871,36 +4873,9 @@ const moments = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.momen
 
     showToast('Música adicionada ao repertório 🎶', 'success');
   }
-const favoriteSongs = hydratedSongs.filter((song) => song.isFavorite);
-
-const mostChosenSongs = [...hydratedSongs]
-  .filter((song) => song.featured || song.isFavorite || song.isAdded)
-  .sort((a, b) => {
-    const scoreA =
-      (a.featured ? 3 : 0) +
-      (a.isFavorite ? 2 : 0) +
-      (a.isAdded ? 1 : 0);
-
-    const scoreB =
-      (b.featured ? 3 : 0) +
-      (b.isFavorite ? 2 : 0) +
-      (b.isAdded ? 1 : 0);
-
-    return scoreB - scoreA;
-  });
-
-function getPriorityScore(song) {
-  let score = 0;
-
-  if (matchesFacet(song.genres, 'Gospel')) score += 6;
-  if (matchesFacet(song.genres, 'Gospel Instrumental')) score += 5;
-  if (song.featured) score += 4;
-  if (song.isFavorite) score += 3;
-  if (song.isAdded) score += 2;
-  if (song.moment === 'Entrada') score += 1;
-
-  return score;
-}
+const favoriteSongs = hydratedSongs.filter(song => song.isFavorite).sort(compareWeddingPopularity);
+const mostChosenSongs = hydratedSongs.filter(isPopular).sort(compareWeddingPopularity);
+const couplesFavoriteSongs = hydratedSongs.filter(isCouplesFavorite).sort(compareWeddingPopularity);
   const clearFilters = () => { setSearch(''); setQuickFilter('Todos'); setGenreFilter('Todos'); setMomentFilter('Todos'); };
   const filteredSongs = hydratedSongs
   .filter((song) => {
@@ -4916,11 +4891,7 @@ function getPriorityScore(song) {
       (song.description || '').toLowerCase().includes(q) ||
       (song.tags || []).some((tag) => tag.toLowerCase().includes(q));
 
-    const matchesQuick =
-      quickFilter === 'Todos' ||
-      (quickFilter === 'Favoritas' && song.isFavorite) ||
-      (quickFilter === 'Mais escolhidas' && (song.featured || song.isFavorite || song.isAdded)) ||
-      (quickFilter === 'Já adicionadas' && song.isAdded);
+    const matchesQuick = matchesQuickFilter(song, quickFilter);
 
     const matchesGenre =
       matchesFacet(song.genres || [song.genre], genreFilter);
@@ -4930,7 +4901,7 @@ function getPriorityScore(song) {
 
     return matchesSearch && matchesQuick && matchesGenre && matchesMoment;
   })
-  .sort((a, b) => getPriorityScore(b) - getPriorityScore(a));
+  .sort(compareWeddingPopularity);
 
 const brideEntranceSongs = hydratedSongs.filter((song) => (song.actualMoments || [song.moment]).some(m => /^(noiva(?: |$)|entrada da noiva(?: |$))/i.test(m)));
 const ceremonySongs = hydratedSongs.filter((song) => matchesFacet(song.moments,'Cerimônia'));
@@ -5004,9 +4975,11 @@ const gospelEntranceSongs = hydratedSongs.filter(
           onChange={setMomentFilter}
         />
         <div className="mt-4 flex items-center justify-between gap-3 text-xs font-bold text-[#7a6a5e]">
-          <span>{filteredSongs.length} resultado(s){genreFilter !== 'Todos' ? ' · '+genreFilter : ''}{momentFilter !== 'Todos' ? ' · '+momentFilter : ''}</span>
+          <span>{filteredSongs.length} resultado(s){quickFilter !== 'Todos' ? ' · '+quickFilter : ''}{genreFilter !== 'Todos' ? ' · '+genreFilter : ''}{momentFilter !== 'Todos' ? ' · '+momentFilter : ''}</span>
           {hasActiveFilters && <button type="button" onClick={clearFilters} className="rounded-full border border-violet-200 px-3 py-2 text-violet-700">Limpar filtros</button>}
         </div>
+        {quickFilter === 'Mais escolhidas' && <p className="mt-2 text-xs text-[#7a6a5e]">Escolhidas em dois ou mais casamentos realizados, em ordem de frequência.</p>}
+        {quickFilter === 'Favoritas dos casais' && <p className="mt-2 text-xs text-[#7a6a5e]">Escolhidas em três ou mais casamentos realizados.</p>}
       </SectionCard>
 
       {isLoadingSongs ? (
@@ -5087,12 +5060,12 @@ const gospelEntranceSongs = hydratedSongs.filter(
       </SectionCard>
     )}
 
-    <SectionCard>
+    {mostChosenSongs.length > 0 && <SectionCard>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <div className="text-[18px] font-black text-[#241a14]">Mais escolhidas</div>
           <div className="mt-1 text-[13px] leading-5 text-[#7a6a5e]">
-            Ranking dinâmico com destaque para as músicas mais fortes da curadoria.
+            Ranking por quantidade de casamentos realizados com cada música no repertório.
           </div>
         </div>
 
@@ -5115,7 +5088,19 @@ const gospelEntranceSongs = hydratedSongs.filter(
           />
         ))}
       </div>
-    </SectionCard>
+    </SectionCard>}
+    {couplesFavoriteSongs.length > 0 && <SectionCard>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <div className="text-[18px] font-black text-[#241a14]">Favoritas dos casais</div>
+          <div className="mt-1 text-[13px] leading-5 text-[#7a6a5e]">Músicas escolhidas em pelo menos três casamentos. Não são votos ou curtidas.</div>
+        </div>
+        <button type="button" onClick={() => setQuickFilter('Favoritas dos casais')} className="text-xs font-black text-violet-700">Ver todas</button>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {couplesFavoriteSongs.slice(0, 10).map(song => <CollectionCard key={song.id} item={song} onPlay={() => { setCurrentSong(song); setExpandedSong(song); }} onFav={() => toggleFavorite(song.id)} onAdd={() => setSheetSong(song)} />)}
+      </div>
+    </SectionCard>}
 
     <SectionCard>
       <div className="mb-4 text-[18px] font-black text-[#241a14]">Para entrada da noiva</div>

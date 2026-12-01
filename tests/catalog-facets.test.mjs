@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {expandGenres,expandMoments,matchesFacet} from '../lib/sugestoes/catalog-facets.mjs';
+import {expandGenres,expandMoments,matchesFacet,compareWeddingPopularity,matchesQuickFilter} from '../lib/sugestoes/catalog-facets.mjs';
 
 test('gospel instrumental matches all applicable facets',()=>{
   const genres=expandGenres(['Gospel Instrumental']);
@@ -24,4 +24,23 @@ test('accent and capitalization insensitive, empty labels do not match arbitrari
   assert.ok(matchesFacet(['Clássico'],'classico'));
   assert.ok(matchesFacet(['Boas-vindas'],'Boas vindas'));
   assert.equal(matchesFacet(expandGenres([]),'Gospel'),false);
+});
+
+test('ranking counts weddings, never personal hearts or additions',()=>{
+  const songs=[{id:'one',title:'A',weddingCount:1,isFavorite:true,isAdded:true},{id:'two',title:'B',weddingCount:2},{id:'three',title:'C',weddingCount:3},{id:'none',title:'D',weddingCount:0,featured:true}];
+  assert.deepEqual(songs.filter(s=>matchesQuickFilter(s,'Mais escolhidas')).sort(compareWeddingPopularity).map(s=>s.id),['three','two']);
+  assert.deepEqual(songs.filter(s=>matchesQuickFilter(s,'Favoritas dos casais')).map(s=>s.id),['three']);
+  assert.deepEqual(songs.filter(s=>matchesQuickFilter(s,'Minhas favoritas')).map(s=>s.id),['one']);
+  assert.deepEqual(songs.filter(s=>matchesQuickFilter(s,'Já adicionadas')).map(s=>s.id),['one']);
+});
+test('ranking is stable for equal usage',()=>{
+  assert.deepEqual([{title:'Z',weddingCount:2},{title:'A',weddingCount:2},{title:'B',weddingCount:3}].sort(compareWeddingPopularity).map(s=>s.title),['B','A','Z']);
+});
+test('children moment covers actual child procession choices without adding specific moments',()=>{
+  for(const m of ['Daminhas','Floristas','Pajens','Crianças','Noivinhos']) {
+    const moments=expandMoments([m]);
+    assert.ok(matchesFacet(moments,'Para crianças'));
+    assert.ok(matchesFacet(moments,m));
+  }
+  assert.equal(matchesFacet(expandMoments(['Noivo','Padrinhos']),'Para crianças'),false);
 });

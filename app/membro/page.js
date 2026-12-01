@@ -1866,6 +1866,7 @@ export default function MembroPage() {
       />
 
       <MembroRepertorioResumoModal
+        canCurate={Boolean(member?.isAdmin && !isMemberPanelDemoGuide)}
         open={repertorioResumoOpen}
         item={repertorioResumoItem}
         onClose={() => {

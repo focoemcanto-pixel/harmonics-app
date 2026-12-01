@@ -3,7 +3,8 @@ import { createServerClient } from '@supabase/ssr';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
 import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
-import { buildTracks, transition, songKey, clean } from '@/lib/live/session.mjs';
+import { buildTracks, transition } from '@/lib/live/session.mjs';
+import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
 
 export const dynamic='force-dynamic';
@@ -52,14 +53,35 @@ async function snapshot(db,event){
   const scheduled=event.event_date&&event.event_time?new Date(event.event_date+'T'+event.event_time+'-03:00'):null;
   return {event_id:event.id,workspace_id:event.workspace_id,status:'ready',version:0,original_tracks:tracks,tracks,current_track_id:tracks[0]?.id||null,scheduled_at:scheduled&&!isNaN(+scheduled)?scheduled.toISOString():null,started_at:null,finished_at:null,audit_log:[]};
 }
+const catalogCache=new Map();
+async function getMusicIndex(db,workspaceId,force=false){
+  const cached=catalogCache.get(workspaceId);
+  if(!force&&cached&&cached.until>Date.now())return cached.index;
+  async function all(table,columns,active){
+    let out=[];
+    for(let from=0;;from+=500){
+      let q=db.from(table).select(columns).eq('workspace_id',workspaceId);
+      if(active)q=q.eq('is_active',true);
+      const rows=must(await q.order(active?'id':'youtube_id').range(from,from+499));
+      out.push(...rows);if(rows.length<500)return out;
+    }
+  }
+  const [entries,aliases]=await Promise.all([all('suggestion_curated_entries','id,song_id,title,artist,youtube_id',true),all('suggestion_curated_reference_aliases','song_id,youtube_id',false)]);
+  const index=makeMusicIndex(entries,aliases);
+  if(catalogCache.size>=32&&!catalogCache.has(workspaceId))catalogCache.delete(catalogCache.keys().next().value);
+  catalogCache.set(workspaceId,{index,until:Date.now()+60000});
+  return index;
+}
 async function view({db,event,auth,session}){
   const s=session||await snapshot(db,event);
-  const keys=[...new Set(s.tracks.map(songKey))];
-  const materials={};
+  const index=await getMusicIndex(db,event.workspace_id);
+  const keys=[...new Set(s.tracks.flatMap(t=>materialKeys(t,index).keys))];
+  const saved=[];
   for(let i=0;i<keys.length;i+=40){
     const rows=must(await db.from('live_song_materials').select('song_key,kind,body').eq('workspace_id',event.workspace_id).in('song_key',keys.slice(i,i+40)));
-    for(const r of rows)(materials[r.song_key]||={})[r.kind]=r.body;
+    saved.push(...rows);
   }
+  const materials=collectMaterials(s.tracks,index,saved);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
   return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,serverNow:new Date().toISOString()});
 }
@@ -77,7 +99,7 @@ export async function POST(req,ctx){
       const track=source.tracks.find(t=>t.id===body.trackId);
       if(!track||!['lyrics','chords','notes'].includes(body.kind)||typeof body.text!=='string'||!body.text.trim()||body.text.length>30000)return fail('Material inválido.');
       if(!auth.canControl)return fail('Apenas o responsável pode editar o acervo compartilhado.',403);
-      must(await db.from('live_song_materials').upsert({workspace_id:event.workspace_id,song_key:songKey(track),kind:body.kind,body:body.text,updated_by:auth.userId,updated_at:new Date().toISOString()},{onConflict:'workspace_id,song_key,kind'}));
+      must(await db.from('live_song_materials').upsert({workspace_id:event.workspace_id,song_key:materialKeys(track,await getMusicIndex(db,event.workspace_id,true)).canonical,kind:body.kind,body:body.text,updated_by:auth.userId,updated_at:new Date().toISOString()},{onConflict:'workspace_id,song_key,kind'}));
       return view(x);
     }
     if(!auth.canControl)return fail('Apenas o responsável pode controlar a sessão.',403);

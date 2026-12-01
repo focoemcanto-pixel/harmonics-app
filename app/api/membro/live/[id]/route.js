@@ -6,6 +6,7 @@ import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
 import { buildTracks, transition } from '@/lib/live/session.mjs';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
+import {prepareBatch} from '@/lib/live/preparation.mjs';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -94,6 +95,25 @@ export async function POST(req,ctx){
     const x=await load(req,ctx);if(x.error)return x.error;
     const {db,event,auth}=x;let {session}=x;
     const body=await req.json().catch(()=>({}));
+    if(body.action==='material_batch'){
+      if(!auth.canControl)return fail('Apenas o responsável pode aprovar o acervo.',403);
+      if(body.authorized!==true)return fail('Confirme a autorização de uso do material.');
+      const source=session||await snapshot(db,event);
+      const index=await getMusicIndex(db,event.workspace_id,true);
+      let batch;try{batch=prepareBatch(body.items,source.tracks,index,materialKeys);}catch(e){return fail(e.message);}
+      if(batch.reduce((sum,r)=>sum+r.body.length,0)>2000000)return fail('Lote muito grande.');
+      const keys=[...new Set(batch.flatMap(r=>r.keys))];
+      const existing=[];
+      for(let i=0;i<keys.length;i+=40){
+        existing.push(...must(await db.from('live_song_materials').select('song_key,kind').eq('workspace_id',event.workspace_id).in('song_key',keys.slice(i,i+40))));
+      }
+      if(batch.some(r=>existing.some(e=>e.kind===r.kind&&r.keys.includes(e.song_key))))return fail('Algum material já está salvo. Atualize a preparação; edite pelo caderninho se precisar substituir.',409);
+      const now=new Date().toISOString();
+      const inserted=await db.from('live_song_materials').insert(batch.map(({keys,...r})=>({...r,workspace_id:event.workspace_id,updated_by:auth.userId,updated_at:now})));
+      if(inserted.error?.code==='23505')return fail('Outro dispositivo salvou um material. Atualize e confira novamente.',409);
+      must(inserted);
+      return view(x);
+    }
     if(body.action==='material'){
       const source=session||await snapshot(db,event);
       const track=source.tracks.find(t=>t.id===body.trackId);

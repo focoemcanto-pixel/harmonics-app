@@ -5,7 +5,7 @@ import {readMusicFile,suggestTrack,preparationStats} from '@/lib/live/preparatio
 import {songKey} from '@/lib/live/session.mjs';
 
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold disabled:opacity-35';
-export default function LivePreparation({tracks,materials,busy,connected,onClose,onSearch,onApprove}){
+export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove}){
  const input=useRef(null),counter=useRef(0);
  const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false);
  const stats=useMemo(()=>preparationStats(tracks,materials),[tracks,materials]);
@@ -14,7 +14,7 @@ export default function LivePreparation({tracks,materials,busy,connected,onClose
  const available=r=>!!r.trackId&&!!r.body.trim()&&!saved(r.trackId,r.kind);
  const selected=rows.filter(r=>r.approved&&available(r));
  const patch=(id,change)=>setRows(old=>old.map(r=>r.id===id?{...r,...change}:r));
- useEffect(()=>{const key=e=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[onClose]);
+ useEffect(()=>{if(!open)return;const key=e=>{if(e.key==='Escape'&&!document.querySelector('iframe[title^="Letra de"],iframe[title^="Cifra de"]'))onClose();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[open,onClose]);
  async function importFiles(files){
   setReading(true);setError('');const next=[],errors=[];
   try{
@@ -44,6 +44,7 @@ export default function LivePreparation({tracks,materials,busy,connected,onClose
   const ok=await onApprove(selected.map(r=>({trackId:r.trackId,kind:r.kind,body:r.body})));
   if(ok){const ids=new Set(selected.map(r=>r.id));setRows(old=>old.filter(r=>!ids.has(r.id)));setAuthorized(false);setExpanded(null);}
  }
+ if(!open)return null;
  return <div className="fixed inset-0 z-[230] h-[100dvh] overflow-y-auto overscroll-contain bg-[#0b0911] text-[#f6f1ff]">
   <header className="sticky top-0 z-10 border-b border-white/10 bg-[#100c19]/95 backdrop-blur px-4 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
    <div className="mx-auto flex max-w-4xl items-center gap-3"><button className={btn+' w-11 px-0'} onClick={onClose} aria-label="Voltar ao Live"><ArrowLeft size={19}/></button><div><p className="text-[10px] font-bold tracking-[.2em] text-violet-300">HARMONICS LIVE</p><h1 className="text-lg font-bold">Preparar repertório</h1></div></div>
@@ -62,7 +63,7 @@ export default function LivePreparation({tracks,materials,busy,connected,onClose
     <p className="mt-2 text-xs text-white/45">TXT/LRC: nomeie como Música - Artista. JSON: title, artist, videoId, lyrics, chords. ChordPro reconhece título e artista.</p>
     <p className="mt-2 text-xs text-amber-200/80">Fontes externas ainda são consulta, não importação automática. Utilize arquivos que você tem autorização para armazenar e compartilhar.</p>
    </section>
-   {error&&<p role="alert" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">{error}</p>}
+   {(error||serverError)&&<p role="alert" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">{error||serverError}</p>}
    {rows.length>0&&<section className="space-y-3 rounded-2xl border border-violet-400/20 bg-[#15101e] p-4">
     <div><h2 className="font-semibold">Fila de conferência</h2><p className="text-xs text-white/50">{selected.length} selecionados para aprovação · {rows.length} importados ou em edição</p></div>
     {rows.map(r=><div key={r.id} className="rounded-xl border border-white/10 bg-black/15 p-3">

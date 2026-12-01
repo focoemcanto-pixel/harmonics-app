@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Radio, ChevronRight } from 'lucide-react';
+import { Radio, ChevronRight, BookOpen } from 'lucide-react';
 import ServiceSpecsSummary from '@/components/contracts/ServiceSpecsSummary';
 
 import { useMemo, useState } from 'react';
@@ -492,6 +492,9 @@ function EventCard({
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-500/20" aria-hidden="true"><Radio size={17}/></span>
         <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold tracking-wide">Harmonics Live</span><span className="block text-[10px] font-medium text-violet-200/65">Preparar e executar</span></span>
         <ChevronRight size={17} className="text-violet-300" aria-hidden="true"/>
+      </Link>}
+      {item?.eventId && !done && canEditBandNotes && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)+'?prepare=1'} className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-[12px] font-semibold text-violet-200">
+        <BookOpen size={16}/><span className="flex-1">Preparar repertório</span><ChevronRight size={16}/>
       </Link>}
     </article>
   );

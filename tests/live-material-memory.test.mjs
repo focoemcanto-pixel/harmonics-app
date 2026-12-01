@@ -32,3 +32,10 @@ test('legacy materials outside catalog still work without migration',()=>{
  const t={title:'Nova música',artist:'Artista'};
  assert.equal(collectMaterials([t],index,[{song_key:songKey(t),kind:'chords',body:'C'}])[songKey(t)].chords,'C');
 });
+
+test('new songs outside catalog reuse exact title and artist across references',()=>{
+ const t={title:'Nova música',artist:'Artista',videoId:'33333333333'};
+ const manual={title:'Nova musica',artist:'ARTISTA'};
+ assert.equal(materialKeys(t,index).canonical,materialKeys(manual,index).canonical);
+ assert.equal(collectMaterials([t],index,[{song_key:materialKeys(manual,index).canonical,kind:'lyrics',body:'L'}])[songKey(t)].lyrics,'L');
+});

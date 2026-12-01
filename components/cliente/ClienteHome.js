@@ -4140,14 +4140,14 @@ function getEditorialBadges(item) {
     });
   }
 
-  if (item.genre === 'Gospel') {
+  if (matchesFacet(item.genres || [item.genre], 'Gospel')) {
     badges.push({
-      label: 'Gospel nacional',
+      label: 'Gospel',
       tone: 'gospel',
     });
   }
 
-  if (item.genre === 'Gospel Instrumental' || item.genre === 'Instrumental') {
+  if (matchesFacet(item.genres || [item.genre], 'Instrumental')) {
     badges.push({
       label: 'Instrumental elegante',
       tone: 'soft',
@@ -4257,12 +4257,8 @@ function CollectionCard({ item, onPlay, onFav, onAdd }) {
         ) : null}
 
         <div className="mt-3 flex flex-wrap gap-2">
-  <span className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">
-    {item.genre}
-  </span>
-  <span className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">
-    {item.moment}
-  </span>
+  {(item.genres || [item.genre]).map(genre => <span key={'g-'+genre} className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">{genre}</span>)}
+  {(item.actualMoments || [item.moment]).map(moment => <span key={'m-'+moment} className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">{moment}</span>)}
 
   {editorialBadges.map((badge) => (
     <EditorialBadge key={badge.label} badge={badge} />
@@ -4333,12 +4329,8 @@ function SongListCard({ item, onPlay, onFav, onAdd }) {
           </div>
 
          <div className="mt-3 flex flex-wrap gap-2">
-  <span className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">
-    {item.genre}
-  </span>
-  <span className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">
-    {item.moment}
-  </span>
+  {(item.genres || [item.genre]).map(genre => <span key={'g-'+genre} className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">{genre}</span>)}
+  {(item.actualMoments || [item.moment]).map(moment => <span key={'m-'+moment} className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">{moment}</span>)}
 
   {editorialBadges.map((badge) => (
     <EditorialBadge key={badge.label} badge={badge} />
@@ -4703,6 +4695,7 @@ function SugestoesTab({
       genres,
       moment: String(song?.moment?.name || '').trim() || 'Cerimônia',
       moments: expandMoments(actualMoments.length ? actualMoments : ['Cerimônia']),
+      actualMoments: actualMoments.length ? actualMoments : ['Cerimônia'],
       youtubeId,
       thumbnailUrl:
         String(song?.thumbnail_url || '').trim() ||
@@ -4939,7 +4932,7 @@ function getPriorityScore(song) {
   })
   .sort((a, b) => getPriorityScore(b) - getPriorityScore(a));
 
-const brideEntranceSongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).some(m => ['entrada','noiva','entrada da noiva'].includes(m.toLowerCase())));
+const brideEntranceSongs = hydratedSongs.filter((song) => (song.actualMoments || [song.moment]).some(m => /^(noiva(?: |$)|entrada da noiva(?: |$))/i.test(m)));
 const ceremonySongs = hydratedSongs.filter((song) => matchesFacet(song.moments,'Cerimônia'));
 const gospelSongs = hydratedSongs.filter((song) =>
   matchesFacet(song.genres,'Gospel')

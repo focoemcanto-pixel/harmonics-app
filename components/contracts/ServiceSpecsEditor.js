@@ -1,4 +1,5 @@
 "use client";
+import { isCeremonyService } from "@/lib/contracts/service-specs.mjs";
 const input =
   "w-full rounded-xl border border-slate-300 bg-white p-2 text-base text-slate-900";
 export default function ServiceSpecsEditor({ value = [], onChange }) {
@@ -47,7 +48,9 @@ export default function ServiceSpecsEditor({ value = [], onChange }) {
               placeholder="Voz, Violino, Teclado"
             />
           </label>
-          <label>
+          {isCeremonyService(s) ? (
+            <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Cerimônia: pelo tempo que durar, sem duração contratual estipulada.</div>
+          ) : <label>
             Duração em minutos
             <input
               className={input}
@@ -63,7 +66,7 @@ export default function ServiceSpecsEditor({ value = [], onChange }) {
                 )
               }
             />
-          </label>
+          </label>}
           <label className="md:col-span-2">
             Observações específicas
             <textarea

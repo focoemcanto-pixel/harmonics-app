@@ -5,7 +5,7 @@ import {Minimize2,ChevronRight,Sun,Moon,Search} from 'lucide-react';
 
 export default function LiveFocusReader({track,material,kind,font,light,onTheme,onClose,onNext,canNext,onSearch}){
  const [controls,setControls]=useState(true);
- const timer=useRef(null),reader=useRef(null),start=useRef(null);
+ const timer=useRef(null),reader=useRef(null),start=useRef(null),dialog=useRef(null);
  const reveal=useCallback(()=>{
   clearTimeout(timer.current);setControls(true);
   timer.current=setTimeout(()=>setControls(false),3500);
@@ -16,9 +16,9 @@ export default function LiveFocusReader({track,material,kind,font,light,onTheme,
  },[reveal]);
  useEffect(()=>{reader.current?.scrollTo(0,0);},[track?.id,kind]);
  useEffect(()=>{
-  const old=document.body.style.overflow;
-  document.body.style.overflow='hidden';
-  return()=>{document.body.style.overflow=old;};
+  const old=document.body.style.overflow, previous=document.activeElement;
+  document.body.style.overflow='hidden';dialog.current?.focus({preventScroll:true});
+  return()=>{document.body.style.overflow=old;previous?.focus?.({preventScroll:true});};
  },[]);
  useEffect(()=>{
   const key=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}else if(e.key==='Tab')reveal();};
@@ -32,7 +32,7 @@ export default function LiveFocusReader({track,material,kind,font,light,onTheme,
  const palette=light?'bg-white text-[#171717]':'bg-black text-[#f5f5f5]';
  const button='flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 font-semibold text-sm disabled:opacity-30 active:scale-[.98] '+(light?'bg-black/[.06] text-black':'bg-white/10 text-white');
  if(typeof document==='undefined')return null;
- return createPortal(<div role="dialog" aria-modal="true" aria-label="Leitura em tela cheia" className={'fixed inset-0 z-[250] flex h-[100dvh] flex-col '+palette}>
+ return createPortal(<div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Leitura em tela cheia" className={'fixed inset-0 z-[250] flex h-[100dvh] flex-col '+palette}>
   <div ref={reader} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[max(16px,env(safe-area-inset-left))] pt-[max(24px,env(safe-area-inset-top))] pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-8 md:px-12"
    onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};}}
    onPointerCancel={()=>{start.current=null;}}
@@ -41,9 +41,9 @@ export default function LiveFocusReader({track,material,kind,font,light,onTheme,
   </div>
   <div className={'absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(12px+env(safe-area-inset-bottom))] transition-opacity duration-200 focus-within:opacity-100 focus-within:pointer-events-auto '+(controls?'opacity-100':'pointer-events-none opacity-0')}>
    <div className={'flex w-full max-w-lg items-center gap-1.5 rounded-[22px] border p-1.5 shadow-xl backdrop-blur-lg '+(light?'border-black/10 bg-white/95':'border-white/15 bg-[#171717]/95')} onFocus={()=>{clearTimeout(timer.current);setControls(true);}} onBlur={reveal}>
-    <button type="button" className={button} onClick={()=>{onTheme();reveal();}} aria-label={light?'Modo escuro':'Modo claro'} title={light?'Modo escuro':'Modo claro'}>{light?<Moon size={20}/>:<Sun size={20}/>}</button>
+    <button type="button" className={button} onClick={e=>{onTheme();if(e.detail>0)e.currentTarget.blur();reveal();}} aria-label={light?'Modo escuro':'Modo claro'} title={light?'Modo escuro':'Modo claro'}>{light?<Moon size={20}/>:<Sun size={20}/>}</button>
     <button type="button" className={button} onClick={onClose} aria-label="Minimizar leitura e voltar ao Live" title="Voltar ao Live"><Minimize2 size={20}/></button>
-    <button type="button" disabled={!canNext} onClick={()=>{onNext();reveal();}} className={button+' min-w-0 flex-1'} aria-label="Próxima música">Próxima <ChevronRight size={20}/></button>
+    <button type="button" disabled={!canNext} onClick={e=>{onNext();if(e.detail>0)e.currentTarget.blur();reveal();}} className={button+' min-w-0 flex-1'} aria-label="Próxima música">Próxima <ChevronRight size={20}/></button>
    </div>
   </div>
  </div>,document.body);

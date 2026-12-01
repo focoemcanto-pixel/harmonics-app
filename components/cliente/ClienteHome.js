@@ -23,12 +23,6 @@ const CLIENT_HOME_DEBUG =
 const DISABLE_REPERTOIRE_ALERT_DEBUG =
   process.env.NODE_ENV !== 'production' &&
   process.env.NEXT_PUBLIC_DISABLE_REPERTOIRE_ALERT_DEBUG === '1';
-const SUGGESTION_SONGS_CACHE_TTL_MS = 5 * 60 * 1000;
-let suggestionSongsCache = {
-  loadedAt: 0,
-  songs: [],
-  cacheKey: '',
-};
 const ANTESALA_DURATION_OPTIONS = [
   { minutes: 30, label: '30 min' },
   { minutes: 60, label: '1h' },
@@ -4733,11 +4727,6 @@ function SugestoesTab({
   const [songsError, setSongsError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
 
-  const suggestionCacheKey = useMemo(() => {
-    const tokenKey = String(clientToken || '').trim();
-    const eventKey = String(eventId || '').trim();
-    return `${tokenKey || 'sem_token'}::${eventKey || 'sem_evento'}`;
-  }, [clientToken, eventId]);
 
   const handleRetryLoadSongs = useCallback(() => {
     setLoadAttempt((prev) => prev + 1);
@@ -4745,24 +4734,11 @@ function SugestoesTab({
 
   useEffect(() => {
     let isMounted = true;
-    const hasWarmCache =
-      Array.isArray(suggestionSongsCache.songs) &&
-      suggestionSongsCache.songs.length > 0 &&
-      suggestionSongsCache.cacheKey === suggestionCacheKey;
-    const cacheAgeMs = Date.now() - Number(suggestionSongsCache.loadedAt || 0);
-    const isCacheFresh = false; // Revalidar a cada abertura: o administrador pode trocar o catálogo.
-
-    if (hasWarmCache) setIsLoadingSongs(true);
-
-    if (isCacheFresh && loadAttempt === 0) {
-      return () => {
-        isMounted = false;
-      };
-    }
-
+    // Revalidar ao abrir: o administrador pode alternar os catálogos.
     async function loadSuggestionSongs() {
       try {
         setIsLoadingSongs(true);
+        setSongs([]);
         setSongsError('');
         const query = new URLSearchParams();
         if (String(clientToken || '').trim()) query.set('token', String(clientToken || '').trim());
@@ -4790,11 +4766,6 @@ function SugestoesTab({
 
         if (isMounted) {
           setSongs(catalogSongs);
-          suggestionSongsCache = {
-            loadedAt: Date.now(),
-            songs: catalogSongs,
-            cacheKey: suggestionCacheKey,
-          };
         }
       } catch (error) {
         console.error('[SUGESTOES] não foi possível carregar catálogo editorial:', error);
@@ -4814,7 +4785,7 @@ function SugestoesTab({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, clientToken, eventId, suggestionCacheKey]);
+  }, [loadAttempt, clientToken, eventId]);
   const hydratedSongs = useMemo(() => {
     return songs.map((song) => ({
       ...song,

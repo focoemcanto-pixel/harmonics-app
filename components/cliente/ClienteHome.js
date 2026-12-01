@@ -23,12 +23,6 @@ const CLIENT_HOME_DEBUG =
 const DISABLE_REPERTOIRE_ALERT_DEBUG =
   process.env.NODE_ENV !== 'production' &&
   process.env.NEXT_PUBLIC_DISABLE_REPERTOIRE_ALERT_DEBUG === '1';
-const SUGGESTION_SONGS_CACHE_TTL_MS = 5 * 60 * 1000;
-let suggestionSongsCache = {
-  loadedAt: 0,
-  songs: [],
-  cacheKey: '',
-};
 const ANTESALA_DURATION_OPTIONS = [
   { minutes: 30, label: '30 min' },
   { minutes: 60, label: '1h' },
@@ -4703,6 +4697,7 @@ function SugestoesTab({
       artist: String(song?.artist || '').trim() || 'Artista não informado',
       genre: String(song?.genre?.name || '').trim() || 'Outros',
       moment: String(song?.moment?.name || '').trim() || 'Cerimônia',
+      moments: [...new Set([...(song?.curated_moments || []), String(song?.moment?.name || '').trim()].filter(Boolean))],
       youtubeId,
       thumbnailUrl:
         String(song?.thumbnail_url || '').trim() ||
@@ -4732,11 +4727,6 @@ function SugestoesTab({
   const [songsError, setSongsError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
 
-  const suggestionCacheKey = useMemo(() => {
-    const tokenKey = String(clientToken || '').trim();
-    const eventKey = String(eventId || '').trim();
-    return `${tokenKey || 'sem_token'}::${eventKey || 'sem_evento'}`;
-  }, [clientToken, eventId]);
 
   const handleRetryLoadSongs = useCallback(() => {
     setLoadAttempt((prev) => prev + 1);
@@ -4744,29 +4734,11 @@ function SugestoesTab({
 
   useEffect(() => {
     let isMounted = true;
-    const hasWarmCache =
-      Array.isArray(suggestionSongsCache.songs) &&
-      suggestionSongsCache.songs.length > 0 &&
-      suggestionSongsCache.cacheKey === suggestionCacheKey;
-    const cacheAgeMs = Date.now() - Number(suggestionSongsCache.loadedAt || 0);
-    const isCacheFresh = hasWarmCache && cacheAgeMs < SUGGESTION_SONGS_CACHE_TTL_MS;
-
-    if (hasWarmCache) {
-      setSongs(suggestionSongsCache.songs);
-      setIsLoadingSongs(false);
-    }
-
-    if (isCacheFresh && loadAttempt === 0) {
-      return () => {
-        isMounted = false;
-      };
-    }
-
+    // Revalidar ao abrir: o administrador pode alternar os catálogos.
     async function loadSuggestionSongs() {
       try {
-        if (!hasWarmCache) {
-          setIsLoadingSongs(true);
-        }
+        setIsLoadingSongs(true);
+        setSongs([]);
         setSongsError('');
         const query = new URLSearchParams();
         if (String(clientToken || '').trim()) query.set('token', String(clientToken || '').trim());
@@ -4794,11 +4766,6 @@ function SugestoesTab({
 
         if (isMounted) {
           setSongs(catalogSongs);
-          suggestionSongsCache = {
-            loadedAt: Date.now(),
-            songs: catalogSongs,
-            cacheKey: suggestionCacheKey,
-          };
         }
       } catch (error) {
         console.error('[SUGESTOES] não foi possível carregar catálogo editorial:', error);
@@ -4818,7 +4785,7 @@ function SugestoesTab({
     return () => {
       isMounted = false;
     };
-  }, [loadAttempt, clientToken, eventId, suggestionCacheKey]);
+  }, [loadAttempt, clientToken, eventId]);
   const hydratedSongs = useMemo(() => {
     return songs.map((song) => ({
       ...song,
@@ -4842,15 +4809,7 @@ function SugestoesTab({
   'Pop',
 ];
 
-const moments = [
-  'Todos',
-  'Entrada',
-  'Cortejo',
-  'Cerimônia',
-  'Saída',
-  'Antessala',
-  'Receptivo',
-];
+const moments = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.moments?.length ? song.moments : [song.moment]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
 
     function toggleFavorite(songId) {
     const isFav = safeFavoriteSongIds.includes(songId);
@@ -4962,7 +4921,7 @@ function getPriorityScore(song) {
       song.title.toLowerCase().includes(q) ||
       song.artist.toLowerCase().includes(q) ||
       song.genre.toLowerCase().includes(q) ||
-      song.moment.toLowerCase().includes(q) ||
+      (song.moments || [song.moment]).some(moment => moment.toLowerCase().includes(q)) ||
       (song.description || '').toLowerCase().includes(q) ||
       (song.tags || []).some((tag) => tag.toLowerCase().includes(q));
 
@@ -4976,14 +4935,14 @@ function getPriorityScore(song) {
       genreFilter === 'Todos' || song.genre === genreFilter;
 
     const matchesMoment =
-      momentFilter === 'Todos' || song.moment === momentFilter;
+      momentFilter === 'Todos' || (song.moments || [song.moment]).includes(momentFilter);
 
     return matchesSearch && matchesQuick && matchesGenre && matchesMoment;
   })
   .sort((a, b) => getPriorityScore(b) - getPriorityScore(a));
 
-const brideEntranceSongs = hydratedSongs.filter((song) => song.moment === 'Entrada');
-const ceremonySongs = hydratedSongs.filter((song) => song.moment === 'Cerimônia');
+const brideEntranceSongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).some(m => ['entrada','noiva','entrada da noiva'].includes(m.toLowerCase())));
+const ceremonySongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).includes('Cerimônia'));
 const gospelSongs = hydratedSongs.filter((song) =>
   ['Gospel', 'Gospel Instrumental'].includes(song.genre)
 );

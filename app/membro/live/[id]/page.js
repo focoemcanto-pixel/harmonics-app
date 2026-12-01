@@ -14,11 +14,11 @@ export default function LivePage(){
  const {id}=useParams();
  const [data,setData]=useState(null),[err,setErr]=useState(''),[connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0);
  const [tab,setTab]=useState('lyrics'),[follow,setFollow]=useState(true),[localTrack,setLocalTrack]=useState(null),[font,setFont]=useState(26),[editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[adding,setAdding]=useState(false),[title,setTitle]=useState(''),[artist,setArtist]=useState(''),[moment,setMoment]=useState(''),[confirm,setConfirm]=useState(''),[scrolling,setScrolling]=useState(false);
- const inflight=useRef(false),initialized=useRef(false),readRef=useRef(null),wake=useRef(null);
+ const inflight=useRef(false),mutating=useRef(false),generation=useRef(0),initialized=useRef(false),readRef=useRef(null),wake=useRef(null);
  const request=useCallback(async(body)=>{
   const {data:{session}}=await supabase.auth.getSession();
   const r=await fetch('/api/membro/live/'+encodeURIComponent(id),{cache:'no-store',method:body?'POST':'GET',headers:{...(session?.access_token?{Authorization:'Bearer '+session.access_token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Falha na conexão.');
+  const j=await r.json();if(!r.ok||!j.ok){const e=Error(j.error||'Falha na conexão.');e.status=r.status;throw e;}
   return j;
  },[id]);
  const accept=useCallback(j=>{
@@ -26,24 +26,24 @@ export default function LivePage(){
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(j.role)?'lyrics':'chords');}
  },[]);
  const refresh=useCallback(async()=>{
-  if(inflight.current)return;inflight.current=true;
-  try{accept(await request());}catch(e){setConnected(false);setErr(e.message);}finally{inflight.current=false;}
+  if(inflight.current||mutating.current)return;inflight.current=true;const seq=generation.current;
+  try{const j=await request();if(seq===generation.current)accept(j);}catch(e){if(seq===generation.current){setConnected(false);setErr(e.message);if(e.status===401||e.status===403)setData(null);}}finally{inflight.current=false;}
  },[request,accept]);
  useEffect(()=>{refresh();const i=setInterval(refresh,3000),t=setInterval(()=>setNow(Date.now()),500);window.addEventListener('focus',refresh);return()=>{clearInterval(i);clearInterval(t);window.removeEventListener('focus',refresh);};},[refresh]);
  useEffect(()=>{if(!scrolling)return;const i=setInterval(()=>readRef.current?.scrollBy(0,1),45);return()=>clearInterval(i);},[scrolling]);
  useEffect(()=>{let active=true;const keep=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible'){const w=await navigator.wakeLock.request('screen');if(active)wake.current=w;else await w.release();}}catch{}};keep();document.addEventListener('visibilitychange',keep);return()=>{active=false;document.removeEventListener('visibilitychange',keep);wake.current?.release().catch(()=>{});};},[]);
  const command=async(action,extra={})=>{
-  if(!data||busy||inflight.current||!connected)return false;
-  inflight.current=true;setBusy(true);
+  if(!data||mutating.current||!connected)return false;
+  mutating.current=true;generation.current++;setBusy(true);
   try{accept(await request({action,version:data.session.version,...extra}));return true;}
-  catch(e){setErr(e.message);setConnected(false);return false;}
-  finally{inflight.current=false;setBusy(false);}
+  catch(e){setErr(e.message);setConnected(false);if(e.status===401||e.status===403)setData(null);return false;}
+  finally{mutating.current=false;setBusy(false);}
  };
  const s=data?.session,tracks=s?.tracks||[],track=tracks.find(t=>t.id===(follow?s?.current_track_id:localTrack))||tracks[0],idx=tracks.findIndex(t=>t.id===track?.id);
  const material=track?data?.materials?.[songKey(track)]?.[tab]||'':'';
  const locked=!data?.canControl||s?.status==='finished'||busy||!connected;
  const times=timing(s,now+offset);
- const choose=async(t)=>{if(!t)return;if(data.canControl&&follow&&s.status!=='finished'){await command('select',{trackId:t.id});}else{setFollow(false);setLocalTrack(t.id);}setEditing(false);};
+ const choose=async(t)=>{if(!t)return;if(data.canControl&&follow&&s.status!=='finished'&&connected){await command('select',{trackId:t.id});}else{setFollow(false);setLocalTrack(t.id);}setEditing(false);};
  const navigate=dir=>choose(tracks[idx+dir]);
  const search=track?'https://www.google.com/search?q='+encodeURIComponent([track.title,track.artist,tab==='chords'?'cifra site:cifraclub.com.br':'letra'].filter(Boolean).join(' ')):'#';
  useEffect(()=>{setEditing(false);setScrolling(false);readRef.current?.scrollTo(0,0);},[track?.id,tab]);

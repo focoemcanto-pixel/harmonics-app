@@ -25,7 +25,7 @@ export async function GET(request) {
     const entries = [];
     for (let offset = 0; ; offset += 500) {
       const {data, error} = await supabase.from('suggestion_curated_entries')
-        .select('id, title, artist, youtube_id, moment:suggestion_moments(name)')
+        .select('id, title, artist, youtube_id, moment:suggestion_curated_moments(name)')
         .eq('workspace_id', auth.workspaceId).eq('is_active', true)
         .order('id').range(offset, offset + 499);
       if (error) throw error;

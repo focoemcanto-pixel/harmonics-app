@@ -805,6 +805,7 @@ export default function MembroPage() {
     let resolvedMember = {
       ...data,
       isAdmin: false,
+      canAddCuratedSongs: session.user.id === 'c7f38b9d-60d4-494e-9019-2a416e1442a0' && data.id === '8bb955e4-6f67-487c-9beb-f124ab264d80' && data.workspace_id === 'f36dcd9b-22a9-487a-bf2e-691d17bd6294',
       canViewAllEvents: data.can_view_all_events === true || data.can_manage_schedules === true,
       canManageSchedules: data.can_manage_schedules === true,
     };
@@ -1866,7 +1867,7 @@ export default function MembroPage() {
       />
 
       <MembroRepertorioResumoModal
-        canCurate={Boolean(member?.isAdmin && !isMemberPanelDemoGuide)}
+        canCurate={Boolean((member?.isAdmin || member?.canAddCuratedSongs) && !isMemberPanelDemoGuide)}
         open={repertorioResumoOpen}
         item={repertorioResumoItem}
         onClose={() => {

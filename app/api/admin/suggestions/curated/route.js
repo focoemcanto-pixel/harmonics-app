@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireWorkspaceAdmin } from '@/lib/api/require-workspace-access';
+import { requireMemberAgendaAccess } from '@/lib/api/require-schedule-manager-access';
+import { canAddCuratedSong, canManageCuratedCatalog } from '@/lib/sugestoes/curated-permissions.mjs';
 import { curatedSongSnapshot, momentKey } from '@/lib/sugestoes/curated-repertoire.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -14,10 +16,16 @@ async function admin(request) {
   return { supabase, auth };
 }
 
+async function curator(request) {
+  const supabase = getSupabaseAdmin();
+  const auth = await requireMemberAgendaAccess({ supabase, request, logPrefix: '[CURATED_SUGGESTIONS]' });
+  return { supabase, auth };
+}
+
 export async function GET(request) {
   try {
-    const { supabase, auth } = await admin(request);
-    if (!auth.ok) return failure(auth.error, auth.status || 403);
+    const { supabase, auth } = await curator(request);
+    if (!canAddCuratedSong(auth)) return failure(auth.error || 'Permissão insuficiente.', auth.status || 403);
     const {data: settings, error: settingsError} = await supabase
       .from('suggestion_curated_catalog_settings').select('legacy_enabled, curated_enabled')
       .eq('workspace_id', auth.workspaceId).maybeSingle();
@@ -32,7 +40,7 @@ export async function GET(request) {
       entries.push(...(data || []));
       if ((data || []).length < 500) break;
     }
-    return NextResponse.json({ok:true, settings:settings || defaultSettings, entries});
+    return NextResponse.json({ok:true, settings:canManageCuratedCatalog(auth)?settings || defaultSettings:null, canManageSettings:canManageCuratedCatalog(auth), entries});
   } catch (error) {
     console.error('[CURATED_SUGGESTIONS][GET]', error);
     return failure('Não foi possível carregar o catálogo.', 500);
@@ -41,8 +49,8 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const {supabase, auth} = await admin(request);
-    if (!auth.ok) return failure(auth.error, auth.status || 403);
+    const {supabase, auth} = await curator(request);
+    if (!canAddCuratedSong(auth)) return failure(auth.error || 'Permissão insuficiente.', auth.status || 403);
     const body = await request.json();
     const id = String(body?.repertoire_item_id || '').trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return failure('Item de repertório inválido.', 400);

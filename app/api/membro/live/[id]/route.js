@@ -7,6 +7,7 @@ import { buildTracks, transition } from '@/lib/live/session.mjs';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
 import {prepareBatch} from '@/lib/live/preparation.mjs';
+import {providerConfig,sourceCandidates,fetchAuthorizedCatalog} from '@/lib/live/authorized-source.mjs';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -73,18 +74,21 @@ async function getMusicIndex(db,workspaceId,force=false){
   catalogCache.set(workspaceId,{index,until:Date.now()+60000});
   return index;
 }
-async function view({db,event,auth,session}){
-  const s=session||await snapshot(db,event);
-  const index=await getMusicIndex(db,event.workspace_id);
+async function readMaterials(db,event,s,index){
   const keys=[...new Set(s.tracks.flatMap(t=>materialKeys(t,index).keys))];
   const saved=[];
   for(let i=0;i<keys.length;i+=40){
     const rows=must(await db.from('live_song_materials').select('song_key,kind,body').eq('workspace_id',event.workspace_id).in('song_key',keys.slice(i,i+40)));
     saved.push(...rows);
   }
-  const materials=collectMaterials(s.tracks,index,saved);
+  return collectMaterials(s.tracks,index,saved);
+}
+async function view({db,event,auth,session}){
+  const s=session||await snapshot(db,event);
+  const index=await getMusicIndex(db,event.workspace_id);
+  const materials=await readMaterials(db,event,s,index);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
-  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,serverNow:new Date().toISOString()});
+  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
 }
 export async function GET(req,ctx){
   try{const x=await load(req,ctx);return x.error||await view(x);}
@@ -95,6 +99,18 @@ export async function POST(req,ctx){
     const x=await load(req,ctx);if(x.error)return x.error;
     const {db,event,auth}=x;let {session}=x;
     const body=await req.json().catch(()=>({}));
+    if(body.action==='suggest_materials'){
+      if(!auth.canControl)return fail('Apenas o responsável pode consultar a fonte.',403);
+      const config=providerConfig(process.env,event.workspace_id);
+      if(!config)return fail('Nenhuma fonte autorizada configurada.',503);
+      const s=session||await snapshot(db,event);
+      const index=await getMusicIndex(db,event.workspace_id);
+      const materials=await readMaterials(db,event,s,index);
+      try{
+        const catalog=await fetchAuthorizedCatalog(config);
+        return reply({ok:true,candidates:sourceCandidates(catalog,s.tracks,index,materials)});
+      }catch(e){console.error('[LIVE_AUTHORIZED_SOURCE]',e.message);return fail('Não foi possível consultar a fonte autorizada.',502);}
+    }
     if(body.action==='material_batch'){
       if(!auth.canControl)return fail('Apenas o responsável pode aprovar o acervo.',403);
       if(body.authorized!==true)return fail('Confirme a autorização de uso do material.');

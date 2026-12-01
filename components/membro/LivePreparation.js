@@ -5,9 +5,9 @@ import {readMusicFile,suggestTrack,preparationStats} from '@/lib/live/preparatio
 import {songKey} from '@/lib/live/session.mjs';
 
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold disabled:opacity-35';
-export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove}){
+export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest}){
  const input=useRef(null),counter=useRef(0);
- const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false);
+ const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false),[suggesting,setSuggesting]=useState(false),[notice,setNotice]=useState('');
  const stats=useMemo(()=>preparationStats(tracks,materials),[tracks,materials]);
  const unique=useMemo(()=>[...new Map(tracks.map(t=>[songKey(t),t])).values()],[tracks]);
  const saved=(trackId,k)=>{const t=tracks.find(t=>t.id===trackId);return !!(t&&materials?.[songKey(t)]?.[k]);};
@@ -30,6 +30,19 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
    if(errors.length||!next.length)setError(errors.join(' • ')||'Nenhum material válido encontrado.');
    if(next.length)setExpanded(next[0].id);
   }finally{setReading(false);if(input.current)input.current.value='';}
+ }
+ async function suggest(){
+  if(suggesting||!connected||!sourceEnabled)return;
+  setSuggesting(true);setError('');setNotice('');
+  try{
+   const items=await onSuggest();
+   const fresh=items.filter(r=>!rows.some(x=>x.trackId===r.trackId&&x.kind===r.kind));
+   const next=fresh.map(r=>({...r,id:'source-'+(++counter.current),approved:false}));
+   setRows(old=>[...old,...next].slice(0,300));setAuthorized(false);
+   if(next.length){setExpanded(next[0].id);setNotice(next.length+' sugestões para conferir. Nenhuma letra ou cifra foi gravada.');}
+   else setNotice('Nenhum novo material com correspondência segura foi encontrado na fonte.');
+  }catch(e){setError(e.message||'Falha ao consultar fonte.');}
+  finally{setSuggesting(false);}
  }
  const addDraft=t=>{
   const existing=rows.find(r=>r.trackId===t.id&&r.kind===kind);
@@ -56,6 +69,13 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
     <div className="mt-4 grid grid-cols-2 gap-3">{[['Letras',stats.lyrics],['Cifras',stats.chords]].map(([label,count])=><div key={label} className="rounded-xl bg-black/20 p-3"><div className="text-xs text-white/60">{label}</div><div className="mt-1 text-xl font-semibold tabular-nums">{count}<span className="text-sm text-white/40"> / {stats.total}</span></div><div className="mt-2 h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400" style={{width:(stats.total?count/stats.total*100:0)+'%'}}/></div></div>)}</div>
     <p className="mt-3 text-xs text-white/50">Tons informados: {stats.keys} de {tracks.length} entradas. Instrumentais podem não precisar de letra.</p>
    </section>
+   <section className="rounded-2xl border border-violet-400/20 bg-[#15101e] p-4">
+    <h2 className="font-semibold">Encontrar material automaticamente</h2>
+    <p className="mt-1 text-sm text-white/60">Consulta a fonte autorizada e compara as referências do repertório. Você confere antes de aprovar.</p>
+    <button type="button" disabled={!sourceEnabled||!connected||suggesting||busy} onClick={suggest} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold disabled:opacity-40"><Search size={18}/>{suggesting?'Consultando catálogo…':'Buscar sugestões'}</button>
+    {!sourceEnabled&&<p className="mt-2 text-xs text-amber-200">Fonte de letras e cifras ainda não habilitada. Acervo próprio e importação de arquivos continuam disponíveis.</p>}
+    {notice&&<p role="status" className="mt-2 text-sm text-violet-200">{notice}</p>}
+   </section>
    <section className="rounded-2xl border border-white/10 bg-[#15101e] p-4">
     <h2 className="font-semibold">Importar material autorizado</h2><p className="mt-1 text-sm text-white/50">Selecione arquivos de letras ou cifras. O Harmonics sugere a música correspondente e aguarda sua conferência. Não é preciso copiar cada texto.</p>
     <input ref={input} type="file" multiple accept=".txt,.lrc,.json,.cho,.pro,.chordpro,.chopro,.crd" className="hidden" onChange={e=>importFiles(e.target.files)}/>
@@ -70,6 +90,7 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
      <div className="flex items-center gap-2"><button className="min-w-0 flex-1 text-left" onClick={()=>setExpanded(x=>x===r.id?null:r.id)}><p className="truncate text-sm font-semibold">{r.title||'Sem título'}</p><p className="text-xs text-white/50">{r.kind==='lyrics'?'Letra':'Cifra'} · {r.source}</p></button><button className={btn+' w-11 px-0'} aria-label="Remover sugestão" onClick={()=>setRows(old=>old.filter(x=>x.id!==r.id))}><X size={16}/></button><button className={btn+' w-11 px-0'} onClick={()=>setExpanded(x=>x===r.id?null:r.id)} aria-label="Conferir material"><ChevronDown size={18}/></button></div>
      {expanded===r.id&&<div className="mt-3 space-y-2">
       <label className="block text-xs text-white/60">Associar à música do roteiro<select className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-[#21182f] px-2 text-sm text-white" value={r.trackId} onChange={e=>patch(r.id,{trackId:e.target.value,approved:false})}><option value="">Escolher música</option>{unique.map(t=><option key={t.id} value={t.id}>{t.title}{t.artist?' — '+t.artist:''}</option>)}</select></label>
+      {r.rightsEvidence&&<p className="break-words text-xs text-white/60">Procedência informada pela fonte: {r.rightsEvidence}</p>}
       <textarea aria-label="Conferir e editar material" value={r.body} onChange={e=>patch(r.id,{body:e.target.value,approved:false})} maxLength={30000} className="min-h-52 w-full rounded-xl border border-white/10 bg-black/25 p-3 text-base" placeholder="Material autorizado"/>
       {saved(r.trackId,r.kind)?<p className="text-xs text-amber-200">Já existe no acervo. Para substituir, use o caderninho no Live.</p>:<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={r.approved} disabled={!available(r)} onChange={e=>patch(r.id,{approved:e.target.checked})}/> Conferi esta versão e desejo aprovar</label>}
      </div>}

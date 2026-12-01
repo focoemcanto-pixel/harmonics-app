@@ -114,6 +114,12 @@ export async function POST(req,ctx){
     let patch;try{patch=transition(session,body,auth.userId,new Date().toISOString(),randomUUID());}catch(e){return fail(e.message,409);}
     const updated=must(await db.from('event_live_sessions').update(patch).eq('event_id',event.id).eq('workspace_id',event.workspace_id).eq('version',session.version).select('*').maybeSingle());
     if(!updated)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
+    // Track selection does not change material or repertoire. The client already
+    // has those in memory; return only authoritative state for this hot path.
+    if(body.action==='select'&&body.compact===true){
+      const {audit_log,original_tracks,workspace_id,...publicState}=updated;
+      return reply({ok:true,compact:true,session:publicState,persisted:true,serverNow:new Date().toISOString()});
+    }
     return view({...x,session:updated});
   }catch(e){console.error('[LIVE_POST]',e);return fail('Não foi possível salvar a operação.',500);}
 }

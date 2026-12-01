@@ -1,0 +1,97 @@
+import { NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
+import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
+import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
+import { buildTracks, transition, songKey, clean } from '@/lib/live/session.mjs';
+import { randomUUID } from 'node:crypto';
+
+export const dynamic='force-dynamic';
+export const runtime='nodejs';
+const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
+const fail=(message,status=400)=>reply({ok:false,error:message},status);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function must(r){if(r.error)throw r.error;return r.data;}
+async function access(db,req,event){
+  const manager=await requireScheduleManagerAccess({supabase:db,request:req,logPrefix:'[LIVE]'});
+  if(manager.ok&&manager.workspaceId===event.workspace_id)return {userId:manager.userId,canControl:true,role:'Líder'};
+  const bearer=req.headers.get('authorization')||'';
+  let user;
+  if(bearer.startsWith('Bearer ')){const r=await db.auth.getUser(bearer.slice(7));user=r.data?.user;}
+  else {
+    const client=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{cookies:{getAll:()=>req.cookies.getAll(),setAll(){}}});
+    user=(await getUserFromCookieSession(client,req)).user;
+  }
+  if(!user?.id||!user.email)return null;
+  const email=user.email.trim().toLowerCase().replace(/[\\%_]/g,c=>'\\'+c);
+  const contacts=must(await db.from('contacts').select('id,email,contact_type').eq('workspace_id',event.workspace_id).eq('is_active',true).ilike('email',email));
+  const ids=contacts.filter(c=>c.contact_type!=='client').map(c=>c.id);
+  if(!ids.length)return null;
+  const rows=must(await db.from('event_musicians').select('musician_id,role,status,is_active').eq('event_id',event.id).in('musician_id',ids));
+  const scale=rows.find(r=>r.status==='confirmed'&&r.is_active!==false);
+  if(scale)return {userId:user.id,canControl:false,role:scale.role||'Músico'};
+  // A declined/removed scale overrides an older invitation.
+  if(rows.length)return null;
+  const invite=must(await db.from('invites').select('suggested_role_name').eq('event_id',event.id).in('contact_id',ids).eq('status','confirmed').limit(1));
+  return invite.length?{userId:user.id,canControl:false,role:invite[0].suggested_role_name||'Músico'}:null;
+}
+async function load(req,ctx){
+  const {id}=await ctx.params;
+  if(!uuid.test(id))return {error:fail('Evento inválido.',404)};
+  const db=getSupabaseAdmin();
+  const event=must(await db.from('events').select('id,workspace_id,client_name,event_date,event_time,status').eq('id',id).maybeSingle());
+  if(!event||['cancelado','cancelled','canceled','deleted','archived','arquivado'].includes(String(event.status).toLowerCase()))return {error:fail('Evento indisponível.',404)};
+  const auth=await access(db,req,event);
+  if(!auth)return {error:fail('Acesso exclusivo aos integrantes da escala e responsáveis.',403)};
+  const session=must(await db.from('event_live_sessions').select('*').eq('event_id',id).eq('workspace_id',event.workspace_id).maybeSingle());
+  return {db,event,auth,session};
+}
+async function snapshot(db,event){
+  const rows=must(await db.from('repertoire_items').select('id,item_order,song_name,artists,who_enters,moment,label,section,musical_key,reference_video_id,reference_link,notes,suggestion_song_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).order('item_order').limit(300));
+  const tracks=buildTracks(rows);
+  const scheduled=event.event_date&&event.event_time?new Date(event.event_date+'T'+event.event_time+'-03:00'):null;
+  return {event_id:event.id,workspace_id:event.workspace_id,status:'ready',version:0,original_tracks:tracks,tracks,current_track_id:tracks[0]?.id||null,scheduled_at:scheduled&&!isNaN(+scheduled)?scheduled.toISOString():null,started_at:null,finished_at:null,audit_log:[]};
+}
+async function view({db,event,auth,session}){
+  const s=session||await snapshot(db,event);
+  const keys=[...new Set(s.tracks.map(songKey))];
+  const materials={};
+  for(let i=0;i<keys.length;i+=40){
+    const rows=must(await db.from('live_song_materials').select('song_key,kind,body').eq('workspace_id',event.workspace_id).in('song_key',keys.slice(i,i+40)));
+    for(const r of rows)(materials[r.song_key]||={})[r.kind]=r.body;
+  }
+  const {audit_log,original_tracks,workspace_id,...publicState}=s;
+  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,serverNow:new Date().toISOString()});
+}
+export async function GET(req,ctx){
+  try{const x=await load(req,ctx);return x.error||await view(x);}
+  catch(e){console.error('[LIVE_GET]',e);return fail('Não foi possível carregar a performance.',500);}
+}
+export async function POST(req,ctx){
+  try{
+    const x=await load(req,ctx);if(x.error)return x.error;
+    const {db,event,auth}=x;let {session}=x;
+    const body=await req.json().catch(()=>({}));
+    if(body.action==='material'){
+      const source=session||await snapshot(db,event);
+      const track=source.tracks.find(t=>t.id===body.trackId);
+      if(!track||!['lyrics','chords','notes'].includes(body.kind)||typeof body.text!=='string'||!body.text.trim()||body.text.length>30000)return fail('Material inválido.');
+      if(!auth.canControl)return fail('Apenas o responsável pode editar o acervo compartilhado.',403);
+      must(await db.from('live_song_materials').upsert({workspace_id:event.workspace_id,song_key:songKey(track),kind:body.kind,body:body.text,updated_by:auth.userId,updated_at:new Date().toISOString()},{onConflict:'workspace_id,song_key,kind'}));
+      return view(x);
+    }
+    if(!auth.canControl)return fail('Apenas o responsável pode controlar a sessão.',403);
+    if(!session){
+      if(body.version!==0)return fail('Roteiro alterado. Atualize a sessão.',409);
+      const seed=await snapshot(db,event);
+      const inserted=await db.from('event_live_sessions').insert(seed).select('*').single();
+      if(inserted.error?.code==='23505')return fail('Sessão criada em outro dispositivo. Atualize.',409);
+      session=must(inserted);
+    }
+    if(body.version!==session.version)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
+    let patch;try{patch=transition(session,body,auth.userId,new Date().toISOString(),randomUUID());}catch(e){return fail(e.message,409);}
+    const updated=must(await db.from('event_live_sessions').update(patch).eq('event_id',event.id).eq('workspace_id',event.workspace_id).eq('version',session.version).select('*').maybeSingle());
+    if(!updated)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
+    return view({...x,session:updated});
+  }catch(e){console.error('[LIVE_POST]',e);return fail('Não foi possível salvar a operação.',500);}
+}

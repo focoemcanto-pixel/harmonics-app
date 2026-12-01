@@ -1,0 +1,50 @@
+'use client';
+import {useEffect,useRef,useState,useCallback} from 'react';
+import {createPortal} from 'react-dom';
+import {Minimize2,ChevronRight,Sun,Moon,Search} from 'lucide-react';
+
+export default function LiveFocusReader({track,material,kind,font,light,onTheme,onClose,onNext,canNext,onSearch}){
+ const [controls,setControls]=useState(true);
+ const timer=useRef(null),reader=useRef(null),start=useRef(null);
+ const reveal=useCallback(()=>{
+  clearTimeout(timer.current);setControls(true);
+  timer.current=setTimeout(()=>setControls(false),3500);
+ },[]);
+ useEffect(()=>{
+  reveal();
+  return()=>clearTimeout(timer.current);
+ },[reveal]);
+ useEffect(()=>{reader.current?.scrollTo(0,0);},[track?.id,kind]);
+ useEffect(()=>{
+  const old=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  return()=>{document.body.style.overflow=old;};
+ },[]);
+ useEffect(()=>{
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();onClose();}else if(e.key==='Tab')reveal();};
+  window.addEventListener('keydown',key);
+  return()=>window.removeEventListener('keydown',key);
+ },[onClose,reveal]);
+ const toggle=()=>{
+  clearTimeout(timer.current);
+  if(controls)setControls(false);else reveal();
+ };
+ const palette=light?'bg-white text-[#171717]':'bg-black text-[#f5f5f5]';
+ const button='flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-2.5 font-semibold text-sm disabled:opacity-30 active:scale-[.98] '+(light?'bg-black/[.06] text-black':'bg-white/10 text-white');
+ if(typeof document==='undefined')return null;
+ return createPortal(<div role="dialog" aria-modal="true" aria-label="Leitura em tela cheia" className={'fixed inset-0 z-[250] flex h-[100dvh] flex-col '+palette}>
+  <div ref={reader} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[max(16px,env(safe-area-inset-left))] pt-[max(24px,env(safe-area-inset-top))] pb-[calc(100px+env(safe-area-inset-bottom))] sm:px-8 md:px-12"
+   onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};}}
+   onPointerCancel={()=>{start.current=null;}}
+   onPointerUp={e=>{const p=start.current;start.current=null;if(p&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<12&&!(window.getSelection()?.toString()))toggle();}}>
+   {material?<div className={'mx-auto max-w-5xl whitespace-pre-wrap break-words '+(kind==='chords'?'font-mono leading-[1.45]':'leading-[1.5]')} style={{fontSize:font}}>{material}</div>:<div className="flex min-h-[65dvh] flex-col items-center justify-center gap-4 text-center"><div className="text-xl font-semibold">{track?.title}</div><p className="opacity-60 text-sm">{kind==='chords'?'Cifra':'Letra'} ainda não cadastrada.</p><button type="button" className={button} onPointerDown={e=>e.stopPropagation()} onClick={onSearch}><Search size={18}/> {kind==='chords'?'Buscar cifra':'Buscar letra'}</button><button type="button" className={button} onPointerDown={e=>e.stopPropagation()} onClick={onClose}>Voltar ao Live</button></div>}
+  </div>
+  <div className={'absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(12px+env(safe-area-inset-bottom))] transition-opacity duration-200 focus-within:opacity-100 focus-within:pointer-events-auto '+(controls?'opacity-100':'pointer-events-none opacity-0')}>
+   <div className={'flex w-full max-w-lg items-center gap-1.5 rounded-[22px] border p-1.5 shadow-xl backdrop-blur-lg '+(light?'border-black/10 bg-white/95':'border-white/15 bg-[#171717]/95')} onFocus={()=>{clearTimeout(timer.current);setControls(true);}} onBlur={reveal}>
+    <button type="button" className={button} onClick={()=>{onTheme();reveal();}} aria-label={light?'Modo escuro':'Modo claro'} title={light?'Modo escuro':'Modo claro'}>{light?<Moon size={20}/>:<Sun size={20}/>}</button>
+    <button type="button" className={button} onClick={onClose} aria-label="Minimizar leitura e voltar ao Live" title="Voltar ao Live"><Minimize2 size={20}/></button>
+    <button type="button" disabled={!canNext} onClick={()=>{onNext();reveal();}} className={button+' min-w-0 flex-1'} aria-label="Próxima música">Próxima <ChevronRight size={20}/></button>
+   </div>
+  </div>
+ </div>,document.body);
+}

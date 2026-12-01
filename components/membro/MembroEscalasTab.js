@@ -1,4 +1,6 @@
 'use client';
+import Link from 'next/link';
+import { Radio, ChevronRight } from 'lucide-react';
 import ServiceSpecsSummary from '@/components/contracts/ServiceSpecsSummary';
 
 import { useMemo, useState } from 'react';
@@ -486,11 +488,11 @@ function EventCard({
           🗺 Maps
         </EventActionButton>
       </div>
-      {item?.eventId && <a onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-4 flex items-center gap-3 rounded-[16px] border border-violet-300/25 bg-gradient-to-r from-[#6741c8] to-[#8b5cf6] px-4 py-3 shadow-lg shadow-violet-950/40 transition active:scale-[.98]">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-xl" aria-hidden="true">▶</span>
-        <span className="min-w-0 flex-1"><span className="block text-[14px] font-black tracking-wide">HARMONICS LIVE</span><span className="block text-[11px] font-medium text-violet-100/80">Preparar e executar cerimônia</span></span>
-        <span aria-hidden="true" className="text-xl">›</span>
-      </a>}
+      {item?.eventId && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-2.5 rounded-[13px] border border-violet-300/20 bg-violet-500/15 px-3 py-2 text-violet-100 transition active:scale-[.98] active:bg-violet-500/25">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-500/20" aria-hidden="true"><Radio size={17}/></span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold tracking-wide">Harmonics Live</span><span className="block text-[10px] font-medium text-violet-200/65">Preparar e executar</span></span>
+        <ChevronRight size={17} className="text-violet-300" aria-hidden="true"/>
+      </Link>}
     </article>
   );
 }

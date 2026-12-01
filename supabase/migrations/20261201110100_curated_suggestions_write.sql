@@ -19,13 +19,10 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('harmonics-curated-catalog', 0));
 
-  select id into v_moment from public.suggestion_moments
-    where slug = p_moment_key or lower(btrim(name)) = lower(btrim(p_moment))
-    order by case when slug = p_moment_key then 0 else 1 end, id limit 1;
-  if v_moment is null then
-    insert into public.suggestion_moments(name, slug, is_active)
-      values(p_moment, p_moment_key, true) returning id into v_moment;
-  end if;
+  insert into public.suggestion_curated_moments(workspace_id,name,slug)
+    values(p_workspace,p_moment,p_moment_key)
+    on conflict(workspace_id,slug) do update set slug = excluded.slug
+    returning id into v_moment;
 
   -- A referência exata tem precedência. Não mesclar gravações diferentes.
   select id into v_song from public.suggestion_songs
@@ -36,7 +33,7 @@ begin
     order by created_at, id limit 1;
   if v_song is null then
     insert into public.suggestion_songs(title, artist, youtube_id, youtube_url, thumbnail_url, source_type, is_active, is_featured)
-      values(p_title, p_artist, p_youtube_id, p_youtube_url, p_thumbnail_url, 'imported', false, false)
+      values(p_title, p_artist, p_youtube_id, p_youtube_url, p_thumbnail_url, 'client', false, false)
       returning id into v_song;
   end if;
 

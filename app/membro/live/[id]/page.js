@@ -4,9 +4,10 @@ import {useParams} from 'next/navigation';
 import Link from 'next/link';
 import LyricsBrowserOverlay from '@/components/membro/LyricsBrowserOverlay';
 import LiveFocusReader from '@/components/membro/LiveFocusReader';
+import LivePreparation from '@/components/membro/LivePreparation';
 import {supabase} from '@/lib/supabase';
 import {songKey,timing} from '@/lib/live/session.mjs';
-import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause} from 'lucide-react';
+import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen} from 'lucide-react';
 
 const pill='min-h-11 rounded-xl border border-white/10 bg-white/[.045] px-3 py-2 font-semibold text-sm disabled:opacity-30 active:scale-[.98]';
 const iconButton='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.045] text-white/80 disabled:opacity-30 active:scale-[.96]';
@@ -18,6 +19,8 @@ export default function LivePage(){
  const [data,setData]=useState(null),[err,setErr]=useState(''),[connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0);
  const [tab,setTab]=useState('lyrics'),[follow,setFollow]=useState(true),[localTrack,setLocalTrack]=useState(null),[font,setFont]=useState(26),[editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[adding,setAdding]=useState(false),[title,setTitle]=useState(''),[artist,setArtist]=useState(''),[moment,setMoment]=useState(''),[confirm,setConfirm]=useState(''),[scrolling,setScrolling]=useState(false);
  const [browser,setBrowser]=useState(null);
+ const [preparing,setPreparing]=useState(false);
+ useEffect(()=>{try{if(new URLSearchParams(window.location.search).get('prepare')==='1')setPreparing(true);}catch{}},[]);
  const [pendingTrack,setPendingTrack]=useState(null),[showTools,setShowTools]=useState(false),[showSetlist,setShowSetlist]=useState(false);
  const confirmed=useRef(null),desired=useRef(null),selecting=useRef(false),selectionGeneration=useRef(0),setlistRef=useRef(null),readerCardRef=useRef(null);
  const [focusReader,setFocusReader]=useState(false),[lightReader,setLightReader]=useState(false);
@@ -98,6 +101,7 @@ export default function LivePage(){
     </div>
     {confirm&&<div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-3"><span className="flex-1 text-sm">{confirm==='start'?'Registrar agora o início oficial para toda a escala?':'Encerrar o cronômetro de toda a escala?'}</span><button className={pill} onClick={()=>setConfirm('')}>Cancelar</button><button disabled={locked} className="rounded-xl bg-violet-600 px-4 py-3 font-bold" onClick={async()=>{if(await command(confirm))setConfirm('');}}>Confirmar</button></div>}
    </section>
+   {data.canControl&&s.status!=='live'&&<button type="button" onClick={()=>setPreparing(true)} className="mb-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 py-2 text-left text-violet-100"><BookOpen size={18}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Preparar repertório</span><span className="block text-[11px] text-violet-200/65">Conferir letras, cifras e pendências</span></span><ChevronRight size={18}/></button>}
    <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
     <section ref={readerCardRef} className="scroll-mt-20 overflow-hidden rounded-2xl border border-white/10 bg-[#14101e]">
      <div className="p-3.5 md:p-5"><div className="flex items-center justify-between gap-2 text-xs text-violet-300"><span className="uppercase font-bold tracking-wider">{track?.moment||'Roteiro'} · {idx+1}/{tracks.length}</span><span className="rounded-lg bg-violet-400/10 px-3 py-1.5 font-bold">{track?.key?'Tom '+track.key:'Tom —'}</span></div><h2 className="mt-2 text-[23px] md:text-3xl font-bold tracking-tight">{track?.title||'Sem músicas'}</h2><p className="mt-1 text-sm text-white/50">{track?.artist||data.role}</p>
@@ -131,7 +135,8 @@ export default function LivePage(){
    </div>
    </>}
   </div>
-  {focusReader&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser}/>}
+  {data?.canControl&&<LivePreparation open={preparing} tracks={tracks} materials={data.materials} busy={busy} connected={connected} serverError={err} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
+  {focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser}/>}
   {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
  </main>;
 }

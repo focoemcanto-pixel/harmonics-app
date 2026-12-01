@@ -1,4 +1,6 @@
 'use client';
+
+import { expandGenres, expandMoments, matchesFacet } from '@/lib/sugestoes/catalog-facets.mjs';
 import { buildPaymentProofHref } from '@/lib/payments/public-proof-url';
 import { useToast } from '../ui/ToastProvider';
 import { supabase } from '../../lib/supabase';
@@ -4138,14 +4140,14 @@ function getEditorialBadges(item) {
     });
   }
 
-  if (item.genre === 'Gospel') {
+  if (matchesFacet(item.genres || [item.genre], 'Gospel')) {
     badges.push({
-      label: 'Gospel nacional',
+      label: 'Gospel',
       tone: 'gospel',
     });
   }
 
-  if (item.genre === 'Gospel Instrumental' || item.genre === 'Instrumental') {
+  if (matchesFacet(item.genres || [item.genre], 'Instrumental')) {
     badges.push({
       label: 'Instrumental elegante',
       tone: 'soft',
@@ -4255,12 +4257,8 @@ function CollectionCard({ item, onPlay, onFav, onAdd }) {
         ) : null}
 
         <div className="mt-3 flex flex-wrap gap-2">
-  <span className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">
-    {item.genre}
-  </span>
-  <span className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">
-    {item.moment}
-  </span>
+  {(item.genres || [item.genre]).map(genre => <span key={'g-'+genre} className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">{genre}</span>)}
+  {(item.actualMoments || [item.moment]).map(moment => <span key={'m-'+moment} className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">{moment}</span>)}
 
   {editorialBadges.map((badge) => (
     <EditorialBadge key={badge.label} badge={badge} />
@@ -4331,12 +4329,8 @@ function SongListCard({ item, onPlay, onFav, onAdd }) {
           </div>
 
          <div className="mt-3 flex flex-wrap gap-2">
-  <span className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">
-    {item.genre}
-  </span>
-  <span className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">
-    {item.moment}
-  </span>
+  {(item.genres || [item.genre]).map(genre => <span key={'g-'+genre} className="rounded-full bg-[#faf7f3] px-2.5 py-1 text-[10px] font-black text-[#7a6a5e]">{genre}</span>)}
+  {(item.actualMoments || [item.moment]).map(moment => <span key={'m-'+moment} className="rounded-full bg-[#f4efff] px-2.5 py-1 text-[10px] font-black text-violet-700">{moment}</span>)}
 
   {editorialBadges.map((badge) => (
     <EditorialBadge key={badge.label} badge={badge} />
@@ -4691,13 +4685,17 @@ function SugestoesTab({
     const youtubeId =
       String(song?.youtube_id || '').trim() || getYoutubeVideoId(song?.youtube_url) || '';
 
+    const genres = expandGenres([...(song.curated_genres || []), song.genre?.name].filter(Boolean));
+    const actualMoments = [...new Set([...(song.curated_moments || []), song.moment?.name].filter(Boolean))];
     return {
       id: String(song?.id || ''),
       title,
       artist: String(song?.artist || '').trim() || 'Artista não informado',
-      genre: String(song?.genre?.name || '').trim() || 'Outros',
+      genre: genres[0],
+      genres,
       moment: String(song?.moment?.name || '').trim() || 'Cerimônia',
-      moments: [...new Set([...(song?.curated_moments || []), String(song?.moment?.name || '').trim()].filter(Boolean))],
+      moments: expandMoments(actualMoments.length ? actualMoments : ['Cerimônia']),
+      actualMoments: actualMoments.length ? actualMoments : ['Cerimônia'],
       youtubeId,
       thumbnailUrl:
         String(song?.thumbnail_url || '').trim() ||
@@ -4799,15 +4797,7 @@ function SugestoesTab({
   const [sheetSong, setSheetSong] = useState(null);
 
   const quickFilters = ['Todos', 'Favoritas', 'Mais escolhidas', 'Já adicionadas'];
-  const genres = [
-  'Todos',
-  'Gospel',
-  'Gospel Instrumental',
-  'Clássico',
-  'Instrumental',
-  'Romântico',
-  'Pop',
-];
+  const genres = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.genres || [song.genre]))).filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
 
 const moments = ['Todos', ...Array.from(new Set(songs.flatMap(song => song.moments?.length ? song.moments : [song.moment]).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'pt-BR'))];
 
@@ -4902,8 +4892,8 @@ const mostChosenSongs = [...hydratedSongs]
 function getPriorityScore(song) {
   let score = 0;
 
-  if (song.genre === 'Gospel') score += 6;
-  if (song.genre === 'Gospel Instrumental') score += 5;
+  if (matchesFacet(song.genres, 'Gospel')) score += 6;
+  if (matchesFacet(song.genres, 'Gospel Instrumental')) score += 5;
   if (song.featured) score += 4;
   if (song.isFavorite) score += 3;
   if (song.isAdded) score += 2;
@@ -4911,6 +4901,7 @@ function getPriorityScore(song) {
 
   return score;
 }
+  const clearFilters = () => { setSearch(''); setQuickFilter('Todos'); setGenreFilter('Todos'); setMomentFilter('Todos'); };
   const filteredSongs = hydratedSongs
   .filter((song) => {
     const q = search.trim().toLowerCase();
@@ -4920,7 +4911,7 @@ function getPriorityScore(song) {
       !q ||
       song.title.toLowerCase().includes(q) ||
       song.artist.toLowerCase().includes(q) ||
-      song.genre.toLowerCase().includes(q) ||
+      (song.genres || [song.genre]).some(genre => genre.toLowerCase().includes(q)) ||
       (song.moments || [song.moment]).some(moment => moment.toLowerCase().includes(q)) ||
       (song.description || '').toLowerCase().includes(q) ||
       (song.tags || []).some((tag) => tag.toLowerCase().includes(q));
@@ -4932,30 +4923,30 @@ function getPriorityScore(song) {
       (quickFilter === 'Já adicionadas' && song.isAdded);
 
     const matchesGenre =
-      genreFilter === 'Todos' || song.genre === genreFilter;
+      matchesFacet(song.genres || [song.genre], genreFilter);
 
     const matchesMoment =
-      momentFilter === 'Todos' || (song.moments || [song.moment]).includes(momentFilter);
+      matchesFacet(song.moments || [song.moment], momentFilter);
 
     return matchesSearch && matchesQuick && matchesGenre && matchesMoment;
   })
   .sort((a, b) => getPriorityScore(b) - getPriorityScore(a));
 
-const brideEntranceSongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).some(m => ['entrada','noiva','entrada da noiva'].includes(m.toLowerCase())));
-const ceremonySongs = hydratedSongs.filter((song) => (song.moments || [song.moment]).includes('Cerimônia'));
+const brideEntranceSongs = hydratedSongs.filter((song) => (song.actualMoments || [song.moment]).some(m => /^(noiva(?: |$)|entrada da noiva(?: |$))/i.test(m)));
+const ceremonySongs = hydratedSongs.filter((song) => matchesFacet(song.moments,'Cerimônia'));
 const gospelSongs = hydratedSongs.filter((song) =>
-  ['Gospel', 'Gospel Instrumental'].includes(song.genre)
+  matchesFacet(song.genres,'Gospel')
 );
   
 const gospelEntranceSongs = hydratedSongs.filter(
   (song) =>
-    ['Gospel', 'Gospel Instrumental'].includes(song.genre) &&
-    song.moment === 'Entrada'
+    matchesFacet(song.genres,'Gospel') &&
+    matchesFacet(song.moments,'Entrada')
 );
   const gospelCeremonySongs = songs.filter(
   (song) =>
-    ['Gospel', 'Gospel Instrumental'].includes(song.genre) &&
-    song.moment === 'Cerimônia'
+    matchesFacet(song.genres,'Gospel') &&
+    matchesFacet(song.moments,'Cerimônia')
 );
 
    function handleAddConfirm(payload) {
@@ -5012,6 +5003,10 @@ const gospelEntranceSongs = hydratedSongs.filter(
           active={momentFilter}
           onChange={setMomentFilter}
         />
+        <div className="mt-4 flex items-center justify-between gap-3 text-xs font-bold text-[#7a6a5e]">
+          <span>{filteredSongs.length} resultado(s){genreFilter !== 'Todos' ? ' · '+genreFilter : ''}{momentFilter !== 'Todos' ? ' · '+momentFilter : ''}</span>
+          {hasActiveFilters && <button type="button" onClick={clearFilters} className="rounded-full border border-violet-200 px-3 py-2 text-violet-700">Limpar filtros</button>}
+        </div>
       </SectionCard>
 
       {isLoadingSongs ? (

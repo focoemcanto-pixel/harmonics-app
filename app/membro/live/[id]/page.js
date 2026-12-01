@@ -131,7 +131,7 @@ export default function LivePage(){
    </div>
    </>}
   </div>
-  {focusReader&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onSearch={openBrowser}/>}
+  {focusReader&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser}/>}
   {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
  </main>;
 }

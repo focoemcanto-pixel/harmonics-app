@@ -2,9 +2,10 @@
 import {useEffect,useRef,useState,useCallback} from 'react';
 import {useParams} from 'next/navigation';
 import Link from 'next/link';
+import LyricsBrowserOverlay from '@/components/membro/LyricsBrowserOverlay';
 import {supabase} from '@/lib/supabase';
 import {songKey,timing} from '@/lib/live/session.mjs';
-import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,ExternalLink,Radio,Music2,ArrowLeft,WifiOff,Check,Maximize,Clock3} from 'lucide-react';
+import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Check,Maximize,Clock3} from 'lucide-react';
 
 const pill='rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3 font-semibold text-sm disabled:opacity-30 active:scale-[.98]';
 const timeLabel=sec=>[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,'0')).join(':');
@@ -14,6 +15,7 @@ export default function LivePage(){
  const {id}=useParams();
  const [data,setData]=useState(null),[err,setErr]=useState(''),[connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0);
  const [tab,setTab]=useState('lyrics'),[follow,setFollow]=useState(true),[localTrack,setLocalTrack]=useState(null),[font,setFont]=useState(26),[editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[adding,setAdding]=useState(false),[title,setTitle]=useState(''),[artist,setArtist]=useState(''),[moment,setMoment]=useState(''),[confirm,setConfirm]=useState(''),[scrolling,setScrolling]=useState(false);
+ const [browser,setBrowser]=useState(null);
  const inflight=useRef(false),mutating=useRef(false),generation=useRef(0),initialized=useRef(false),readRef=useRef(null),wake=useRef(null);
  const request=useCallback(async(body)=>{
   const {data:{session}}=await supabase.auth.getSession();
@@ -45,7 +47,9 @@ export default function LivePage(){
  const times=timing(s,now+offset);
  const choose=async(t)=>{if(!t)return;if(data.canControl&&follow&&s.status!=='finished'&&connected){await command('select',{trackId:t.id});}else{setFollow(false);setLocalTrack(t.id);}setEditing(false);};
  const navigate=dir=>choose(tracks[idx+dir]);
- const search=track?'https://www.google.com/search?q='+encodeURIComponent([track.title,track.artist,tab==='chords'?'cifra site:cifraclub.com.br':'letra'].filter(Boolean).join(' ')):'#';
+ const browserItems=tracks.map(t=>({id:t.id,title:t.title,artist:t.artist,subtitle:t.moment}));
+ const browserIndex=browser?browserItems.findIndex(t=>t.id===browser.trackId):-1;
+ const openBrowser=()=>{if(track&&tab!=='notes'){setScrolling(false);setBrowser({trackId:track.id,mode:tab});}};
  useEffect(()=>{setEditing(false);setScrolling(false);readRef.current?.scrollTo(0,0);},[track?.id,tab]);
  const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
  return <main className="min-h-[100dvh] bg-[#0a0810] text-[#f6f1ff] pb-[calc(24px+env(safe-area-inset-bottom))]">
@@ -72,7 +76,7 @@ export default function LivePage(){
     <section className="overflow-hidden rounded-[28px] border border-white/10 bg-[#14101e]">
      <div className="p-5"><div className="flex items-center justify-between gap-2 text-xs text-violet-300"><span className="uppercase font-bold tracking-wider">{track?.moment||'Roteiro'} · {idx+1}/{tracks.length}</span><span className="rounded-lg bg-violet-400/10 px-3 py-1.5 font-bold">{track?.key?'Tom '+track.key:'Tom —'}</span></div><h2 className="mt-3 text-3xl font-bold tracking-tight">{track?.title||'Sem músicas'}</h2><p className="mt-1 text-sm text-white/50">{track?.artist||data.role}</p>
      <div className="mt-4 flex gap-2">{types.map(([v,l])=><button key={v} onClick={()=>setTab(v)} className={'flex-1 rounded-xl px-3 py-3 text-sm font-semibold '+(tab===v?'bg-violet-500/25 text-violet-100':'bg-white/5 text-white/60')}>{l}</button>)}</div>
-     <div className="mt-3 flex flex-wrap items-center gap-2"><button className={pill} onClick={()=>setFont(f=>Math.max(16,f-2))}>A−</button><button className={pill} onClick={()=>setFont(f=>Math.min(52,f+2))}>A+</button><button className={pill} onClick={()=>setScrolling(x=>!x)}>{scrolling?'Pausar':'Rolar'}</button>{data.canControl&&track&&<button className={pill} disabled={!connected||busy} onClick={()=>{setDraft(material);setEditing(true);}}><NotebookPen size={17}/></button>}{track&&tab!=='notes'&&<a className={pill+' ml-auto flex items-center gap-2'} href={search} target="_blank" rel="noopener noreferrer">{tab==='chords'?'Cifra Club':'Google'}<ExternalLink size={15}/></a>}</div></div>
+     <div className="mt-3 flex flex-wrap items-center gap-2"><button className={pill} onClick={()=>setFont(f=>Math.max(16,f-2))}>A−</button><button className={pill} onClick={()=>setFont(f=>Math.min(52,f+2))}>A+</button><button className={pill} onClick={()=>setScrolling(x=>!x)}>{scrolling?'Pausar':'Rolar'}</button>{data.canControl&&track&&<button className={pill} disabled={!connected||busy} onClick={()=>{setDraft(material);setEditing(true);}}><NotebookPen size={17}/></button>}{track&&tab!=='notes'&&<button type="button" className={pill+' ml-auto flex items-center gap-2'} onClick={openBrowser}>{tab==='chords'?'Buscar cifra':'Buscar letra'}<Music2 size={15}/></button>}</div></div>
      <div ref={readRef} className="min-h-[280px] max-h-[52dvh] overflow-y-auto border-y border-white/10 bg-[#0d0b13] p-5">
       {editing?<div className="space-y-3"><textarea aria-label="Material musical autorizado" value={draft} onChange={e=>setDraft(e.target.value)} className="min-h-56 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-base" placeholder="Cole a letra, cifra ou anotação que tem autorização para armazenar."/><div className="flex gap-2"><button className={pill} onClick={()=>setEditing(false)}>Cancelar</button><button disabled={!draft.trim()||busy||!connected} className="rounded-xl bg-violet-600 px-4 py-3 font-bold disabled:opacity-30" onClick={async()=>{if(await command('material',{trackId:track.id,kind:tab,text:draft}))setEditing(false);}}>Salvar no acervo</button></div></div>:material?<div className={'whitespace-pre-wrap break-words leading-relaxed '+(tab==='chords'?'font-mono':'')} style={{fontSize:font}}>{material}</div>:<div className="flex min-h-56 flex-col items-center justify-center gap-3 text-center"><Music2 className="text-violet-400" size={40}/><p className="font-semibold">Material ainda não cadastrado</p><p className="max-w-xs text-sm text-white/50">Consulte a referência externa ou salve um material autorizado para reutilizar em outros eventos.</p>{data.canControl&&track&&<button className={pill} onClick={()=>{setDraft('');setEditing(true);}}>Adicionar material</button>}</div>}
      </div>
@@ -87,5 +91,6 @@ export default function LivePage(){
    </div>
    </>}
   </div>
+  {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
  </main>;
 }

@@ -2508,7 +2508,7 @@ const [customSongs, setCustomSongs] = useState(
   const visibleSteps = isWedding
     ? [
     { id: 1, label: 'Boas-vindas' },
-    { id: 2, label: 'Antessala' },
+    { id: 2, label: 'Recepção dos convidados' },
     { id: 3, label: 'Cortejo' },
     { id: 4, label: 'Cerimônia' },
     { id: 5, label: 'Saída' },
@@ -3457,50 +3457,30 @@ async function handleRequestReview() {
 
      {isWedding && !travado && step === 2 && (
       <SectionCard>
-        <div className="text-[22px] font-black text-[#241a14]">Antesala 🎶</div>
-        <div className="mt-2 text-[14px] leading-6 text-[#6f5d51]">
-          {isAntesalaApproved ? 'Antessala liberada pela banda. Preencha suas preferências.' : 'Antessala bloqueada. O preenchimento depende da contratação e da liberação pela banda.'}
-        </div>
+        <div className="text-[22px] font-black text-[#241a14]">Recepção musical dos convidados</div>
+        <p className="mt-2 text-[14px] leading-6 text-[#6f5d51]">Também conhecida como antessala, é a música ambiente antes do início da cerimônia, enquanto seus convidados chegam e se acomodam. Não é o receptivo após a cerimônia.</p>
         {!isAntesalaApproved ? (
           <div className="mt-4 space-y-3">
-            <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-4 text-[14px] leading-6 text-amber-800">
-              {isAntesalaPending ? 'Solicitação enviada. Aguardando a liberação da banda.' : isAntesalaRejected ? 'A banda recusou a liberação. Você pode seguir com o repertório sem antessala.' : 'Você pode seguir com o repertório sem antessala. Solicitar a liberação não contrata nem inclui esse serviço.'}
+            <div className="rounded-[18px] border border-[#eadfd6] bg-[#faf7f3] px-4 py-4 text-[14px] leading-6 text-[#6f5d51]">
+              <b className="block text-[#241a14]">Serviço não incluído</b>
+              {isAntesalaPending ? 'Sua consulta foi registrada. A equipe fará o alinhamento comercial antes de liberar o serviço.' : 'Você pode continuar preenchendo o repertório normalmente. Consulte a equipe caso queira acrescentar este serviço.'}
             </div>
-            <button type="button" onClick={requestAntesalaRelease} disabled={requestingAntesala || isAntesalaPending} className="w-full rounded-[16px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">
-              {requestingAntesala ? 'Solicitando...' : isAntesalaPending ? 'Aguardando liberação' : 'Solicitar liberação'}
-            </button>
             <a href={antesalaSupportWhatsAppUrl} target={hasAntesalaSupportWhatsApp ? '_blank' : undefined} rel="noreferrer" aria-disabled={!hasAntesalaSupportWhatsApp} onClick={(event) => { if (!hasAntesalaSupportWhatsApp) event.preventDefault(); }} className="block w-full rounded-[16px] border border-violet-200 px-4 py-3 text-center text-[14px] font-black text-violet-700">
-              Contratar antessala
+              Tenho interesse em contratar
             </a>
           </div>
         ) : null}
 
         {isAntesalaApproved ? (
           <div className="mt-5 space-y-4">
-            <div className="rounded-[18px] border border-[#eadfd6] bg-[#faf7f3] px-4 py-3 text-[13px] leading-5 text-[#6f5d51]">
-              A antessala foi liberada pela banda conforme o combinado para seu evento.
+            <div className="rounded-[18px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] leading-5 text-emerald-800">
+              <b className="block">Serviço incluído no evento</b> Escolha suas preferências musicais.
             </div>
-            <div>
-              <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#9b8576]">Tempo da antesala</div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {ANTESALA_DURATION_OPTIONS.map((option) => (
-                  <button
-                    key={option.minutes}
-                    type="button"
-                    onClick={() => setAntessalaWithLog({ ...antessala, durationMinutes: option.minutes }, 'setDurationMinutes')}
-                    className={classNames(
-                      'rounded-[14px] border px-3 py-3 text-[14px] font-black',
-                      Number(antessala.durationMinutes || 0) === option.minutes
-                        ? 'border-violet-200 bg-violet-50 text-violet-700'
-                        : 'border-[#eadfd6] bg-white text-[#241a14]'
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
+            <div className="rounded-[18px] bg-[#f5f1f8] p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#74549d]">Duração registrada</div>
+              <div className="mt-1 text-lg font-black text-[#39264f]">{Number(data?.repertorio?.antesalaDurationMinutes)>0 ? Number(data.repertorio.antesalaDurationMinutes)+' minutos' : 'A confirmar com a equipe'}</div>
+              <p className="mt-1 text-xs text-[#6f5d51]">Para alterar a duração, fale com a equipe Harmonics.</p>
             </div>
-
             <div>
               <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#9b8576]">Estilos desejados (opcional)</div>
               <div className="mt-2 flex flex-wrap gap-2">

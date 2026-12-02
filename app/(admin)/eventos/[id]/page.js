@@ -340,36 +340,14 @@ export default function EventoDetalhePage() {
 
     try {
       setProcessandoAntesala(nextStatus);
-      const payload = nextStatus === 'approved'
-        ? (() => {
-            const currentAgreedAmount = Number(evento?.agreed_amount || 0);
-            const currentPaidAmount = Number(evento?.paid_amount || 0);
-            const increment = Number(evento?.antesala_price_increment || 0) || 0;
-            const shouldApplyIncrement = !Boolean(evento?.has_antesala) && increment > 0;
-            const nextAgreedAmount = shouldApplyIncrement ? currentAgreedAmount + increment : currentAgreedAmount;
-            const nextOpenAmount = Math.max(0, nextAgreedAmount - currentPaidAmount);
-            return {
-              antesala_request_status: 'approved',
-              antesala_requested_by_client: false,
-              has_antesala: true,
-              antesala_enabled: true,
-              antesala_duration_minutes: Number(evento?.antesala_duration_minutes || 30),
-              antesala_price_increment: increment,
-              agreed_amount: nextAgreedAmount,
-              open_amount: nextOpenAmount,
-              payment_status: resolvePaymentStatusFromTotals({
-                agreedAmount: nextAgreedAmount,
-                paidAmount: currentPaidAmount,
-              }),
-            };
-          })()
-        : {
-            antesala_request_status: 'rejected',
-            antesala_requested_by_client: false,
-            has_antesala: false,
-            antesala_enabled: false,
-          };
-
+      if(nextStatus==='approved'){
+        toast.error('Inclua a antessala nos serviços do pré-contrato ou na revisão contratual. A assinatura libera o repertório.');
+        return;
+      }
+      const payload={
+        antesala_request_status:'rejected',
+        antesala_requested_by_client:false,
+      };
       const { data, error } = await supabase
         .from('events')
         .update(payload)
@@ -423,7 +401,7 @@ export default function EventoDetalhePage() {
   return (
     <AdminShell pageTitle="Detalhe do evento" activeItem="eventos">
       {evento?.id ? <EventServices eventId={evento.id} /> : null}
-      {externalContract?.precontract_id && externalContract?.id && externalContract?.status === 'signed' ? <ContractRevisionPanel contractId={externalContract.id} /> : null}
+      {externalContract?.precontract_id && externalContract?.id && externalContract?.status === 'signed' ? <div id="contract-revision-area"><ContractRevisionPanel contractId={externalContract.id} /></div> : null}
       <div className="space-y-5">
         <header className="space-y-3">
           <div className="flex flex-wrap gap-2">
@@ -568,8 +546,8 @@ export default function EventoDetalhePage() {
                   </p>
                   {normalizeAntesalaStatus(evento?.antesala_request_status) === 'pending' ? (
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => responderSolicitacaoAntesala('approved')} disabled={processandoAntesala !== ''} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-60">
-                        {processandoAntesala === 'approved' ? 'Liberando...' : 'Liberar antessala'}
+                      <button type="button" onClick={() => { if(externalContract?.precontract_id && externalContract?.status==='signed'){document.getElementById('contract-revision-area')?.scrollIntoView({behavior:'smooth'});toast.info?.('Adicione a antessala em Revisar contrato.');}else router.push('/pre-contratos'); }} disabled={processandoAntesala !== ''} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-60">
+                        Formalizar antessala
                       </button>
                       <button type="button" onClick={() => responderSolicitacaoAntesala('rejected')} disabled={processandoAntesala !== ''} className="rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-black text-red-700 disabled:opacity-60">
                         {processandoAntesala === 'rejected' ? 'Recusando...' : 'Recusar e seguir sem antessala'}

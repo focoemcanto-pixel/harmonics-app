@@ -428,10 +428,10 @@ function EventCard({
         <span>Chegada às {arrivalTime}</span>
       </div>
 
-      {item?.receptionHours ? (
+      {item?.hasReception && (item?.receptionDurationLabel || Number(item?.receptionHours)>0) ? (
         <div className="mt-1 flex items-start gap-2 text-[13px] font-semibold text-[#a89ec8] xl:text-[14px]">
           <span className="shrink-0">🕓</span>
-          <span>Receptivo: {item.receptionHours}h</span>
+          <span>Receptivo: {item.receptionDurationLabel || `${item.receptionHours}h`}</span>
         </div>
       ) : null}
 
@@ -439,7 +439,7 @@ function EventCard({
         <div className="mt-1 flex items-start gap-2 text-[13px] font-semibold text-[#a89ec8] xl:text-[14px]">
           <span className="shrink-0">🎶</span>
           <span>
-            Antesala:{' '}
+            Antessala (recepção dos convidados):{' '}
             {item?.antesalaDurationMinutes
               ? `${item.antesalaDurationMinutes} min`
               : 'Incluída'}

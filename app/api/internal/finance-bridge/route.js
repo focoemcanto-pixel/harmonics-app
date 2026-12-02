@@ -2,6 +2,8 @@ import {NextResponse} from 'next/server';
 import {getSupabaseAdmin} from '@/lib/supabase-admin';
 import {verifyBridgeRequest} from '@/lib/finance-bridge/auth.mjs';
 import {enrichBridgeReceivables} from '@/lib/finance-bridge/receivables-enrichment.mjs';
+import {financeDecision,monthlyCommitments,today} from '@/lib/operational-finance/model.mjs';
+import {receivablesOverview} from '@/lib/operational-finance/receivables.mjs';
 export const dynamic='force-dynamic';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE=/^\d{4}-\d{2}-\d{2}$/;
@@ -14,6 +16,25 @@ function config(){
  if(!secret||secret.length<32||!UUID.test(workspace||'')||!UUID.test(actor||''))
   throw Object.assign(new Error('Bridge not provisioned'),{status:503});
  return {secret,workspace,actor};
+}
+// Same workspace-scoped, paginated sources as the operational dashboard.
+async function operationalRows(db,table,fields,workspace,order){
+ const out=[];
+ for(let start=0;;start+=500){
+  const {data,error}=await db.from(table).select(fields).eq('workspace_id',workspace).order(order).range(start,start+499);
+  if(error)throw error;
+  out.push(...data);if(data.length<500)return out;
+ }
+}
+async function officialCash(db,workspace){
+ const [events,sheets,ledger,settings]=await Promise.all([
+  operationalRows(db,'events','id,client_name,event_date,agreed_amount,status',workspace,'id'),
+  operationalRows(db,'op_finance_events','event_id,status,contract_cents,costs,expected_receipt_on',workspace,'event_id'),
+  operationalRows(db,'op_finance_ledger','id,event_id,cost_id,kind,amount_cents,occurred_on,reverses_id,in_opening',workspace,'id'),
+  operationalRows(db,'op_finance_settings','opening_cents,opening_on',workspace,'workspace_id')
+ ]);
+ const date=today(),decision=financeDecision(events,sheets,ledger,settings[0]||null,date),planning=monthlyCommitments(events,sheets,ledger,date),receipts=receivablesOverview(events,sheets,ledger,null,date);
+ return {version:1,date,cash_cents:decision.cash,months:decision.months.map(m=>({...m,realized_receipts:receipts.months.find(r=>r.month===m.month)?.realized||0})),planning,receipt_months:receipts.months,unchecked:decision.unchecked};
 }
 async function signed(request,raw){
  const env=config();
@@ -44,10 +65,10 @@ export async function POST(request){
   try{body=JSON.parse(raw)}catch{return json({error:'invalid_json'},400);}
   const db=getSupabaseAdmin();
   if(body?.action==='receivables'){
-   const {data,error}=await db.rpc('op_finance_bridge_receivables',{p_workspace:env.workspace});
+   const [{data,error},operational]=await Promise.all([db.rpc('op_finance_bridge_receivables',{p_workspace:env.workspace}),officialCash(db,env.workspace)]);
    if(error)throw error;
    const ids=(data||[]).map(e=>e.event_id).filter(id=>UUID.test(String(id)));
-   if(!ids.length)return json({ok:true,workspace:env.workspace,generated_at:new Date().toISOString(),events:[]});
+   if(!ids.length)return json({ok:true,workspace:env.workspace,generated_at:new Date().toISOString(),events:[],operational});
    // All three reads are scoped to the authenticated workspace. No financial data is changed.
    const [events,sheets,ledger]=await Promise.all([
     db.from('events').select('id,event_date,musician_cost,sound_cost,extra_transport_cost,other_cost')
@@ -58,7 +79,7 @@ export async function POST(request){
    ]);
    if(events.error||sheets.error||ledger.error)throw new Error('Cost snapshot unavailable');
    const enriched=enrichBridgeReceivables(data||[],events.data||[],sheets.data||[],ledger.data||[]);
-   return json({ok:true,workspace:env.workspace,generated_at:new Date().toISOString(),events:enriched});
+   return json({ok:true,workspace:env.workspace,generated_at:new Date().toISOString(),events:enriched,operational});
   }
   if(body?.action==='lookup'){
    if(!UUID.test(body.event_id||''))return json({error:'invalid_event'},400);

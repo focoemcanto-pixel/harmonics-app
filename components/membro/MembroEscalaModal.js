@@ -28,13 +28,13 @@ function getScaleMemberName(member) { return rosterName(member) || 'Nome não ca
 
 function normalizePhone(value) {
   let digits = String(value || '').replace(/\D/g, '');
-  if (!digits) return '';
+  if (!digits || ![10,11,12,13].includes(digits.length)) return '';
   if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
   return digits;
 }
 
 function buildWhatsAppMessage(item, eventTitle) {
-  const name = getScaleMemberName(item).split(/\s+/)[0] || 'Oi';
+  const name = rosterName(item).split(/\s+/)[0] || 'tudo bem';
   const role = String(item?.role || item?.suggested_role_name || item?.contact_tag_text || '').trim();
   const status = String(item?.status || 'pending').toLowerCase();
   const platformUrl = typeof window !== 'undefined' ? `${window.location.origin}/membro` : '';
@@ -116,12 +116,12 @@ export default function MembroEscalaModal({ open, eventTitle, eventId = null, mu
       try{
         const response=await fetch('/api/membro/escala/by-client?eventId='+encodeURIComponent(eventId),{cache:'no-store',signal:controller.signal,headers:workspaceId?{'x-workspace-id':workspaceId}:undefined});
         const result=await response.json().catch(()=>null);
-        if(!response.ok||!result?.ok||result?.event?.id!==eventId||!Array.isArray(result.musicians))throw Error(result?.error||'Não foi possível confirmar a escala.');
+        if(!response.ok||!result?.ok||result?.event?.id!==eventId||!Array.isArray(result.musicians)){const error=Error(result?.error||'Não foi possível confirmar a escala.');error.status=response.status;throw error;}
         if(cancelled)return;
         setFresh(result.musicians);
         onRosterUpdated?.(eventId,result.musicians);
       }catch(error){
-        if(!cancelled){setFallbackError(error?.message||'Não foi possível atualizar a escala.');if(error?.name!=='AbortError'&&error?.message==='Sessão expirada.')setFresh([]);}
+        if(!cancelled){setFallbackError(error?.message||'Não foi possível atualizar a escala.');if([401,403,404].includes(error?.status)){setFresh([]);onRosterUpdated?.(eventId,[]);}}
       }finally{if(!cancelled)setFallbackLoading(false);}
     }
     load();
@@ -141,7 +141,7 @@ export default function MembroEscalaModal({ open, eventTitle, eventId = null, mu
               <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#1a1230] px-5 py-4">
                 <div className="min-w-0 flex-1"><div className="text-[18px] font-black tracking-[-0.03em] text-white">👥 Escala</div><div className="mt-1 truncate text-[12px] font-semibold text-white/55">{eventTitle || 'Evento'}</div></div>
                 <div className="flex items-center gap-2">
-                  {canEditScale && immediateEventId ? <button type="button" onClick={() => setBuilderOpen(true)} className="rounded-[12px] border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-[11px] font-black text-violet-200 transition active:scale-[0.98]">{hasScale ? 'Editar' : 'Montar'}</button> : null}
+                  {canEditScale && immediateEventId && !(fallbackLoading&&!hasScale) && !(fallbackError&&!hasScale) ? <button type="button" onClick={() => setBuilderOpen(true)} className="rounded-[12px] border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-[11px] font-black text-violet-200 transition active:scale-[0.98]">{hasScale ? 'Editar' : 'Montar'}</button> : null}
                   <button type="button" aria-label="Fechar escala" onClick={onClose} className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-[12px] border border-white/10 bg-[#241b3d] px-3 py-2 text-[13px] font-extrabold text-white transition active:scale-[0.98]">✕</button>
                 </div>
               </div>

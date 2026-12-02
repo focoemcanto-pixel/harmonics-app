@@ -10,4 +10,4 @@ directory = ".open-next/assets"
 # Automações de data: 09:05–18:05 em America/Sao_Paulo (UTC-3), de hora em hora.
 # Executadas pelo handler scheduled de cloudflare-worker.mjs (antes: schedule do GitHub Actions).
 [triggers]
-crons = ["5 12-21 * * *"]
+crons = ["5 12-21 * * *", "*/5 * * * *"]

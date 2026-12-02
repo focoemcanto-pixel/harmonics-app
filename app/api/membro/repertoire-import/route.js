@@ -38,7 +38,7 @@ async function checkEmpty(db,eventId,workspaceId){
  if(!event||String(event.status).toLowerCase()!=='confirmado')return {error:fail('Evento confirmado não encontrado neste workspace.',404)};
  const [items,config,live]=await Promise.all([
  db.from('repertoire_items').select('id',{head:true,count:'exact'}).eq('event_id',eventId),
- db.from('repertoire_config').select('status,is_locked,ante_room_style,ante_room_notes,reception_duration,reception_genres,reception_artists,reception_notes,exit_song,exit_reference,desired_songs,general_notes,preferred_artists,selected_styles').eq('event_id',eventId).maybeSingle(),
+ db.from('repertoire_config').select('status,is_locked,ante_room_style,ante_room_notes,reception_duration,reception_genres,reception_artists,reception_notes,exit_song,exit_reference,desired_songs,general_notes').eq('event_id',eventId).maybeSingle(),
  db.from('event_live_sessions').select('event_id').eq('event_id',eventId).maybeSingle()
  ]);
  must(items);const c=must(config);const session=must(live);

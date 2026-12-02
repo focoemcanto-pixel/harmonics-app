@@ -1040,6 +1040,10 @@ export default function MembroPage() {
       if (session?.user?.email) {
         // Renovação de token / foco na aba do mesmo usuário: nada a refazer.
         if (resolvedUserIdRef.current === session.user.id) return;
+        setDemoScaleRows([]);
+        setScaleModalOpen(false);
+        setScaleModalEvent(null);
+        setScaleModalMusicians([]);
         // Nunca aguardar chamadas do Supabase dentro deste callback: o lock de auth ainda está
         // preso e getSession()/consultas ficariam esperando para sempre (painel carregando sem fim).
         setTimeout(() => {
@@ -1050,6 +1054,10 @@ export default function MembroPage() {
 
       resolvedUserIdRef.current = null;
       setMember(null);
+      setDemoScaleRows([]);
+      setScaleModalOpen(false);
+      setScaleModalEvent(null);
+      setScaleModalMusicians([]);
       setInvites([]);
       setPrecontracts([]);
       setContracts([]);
@@ -1320,6 +1328,10 @@ export default function MembroPage() {
       resolvedUserIdRef.current = null;
       setBootError('');
       setMember(null);
+      setDemoScaleRows([]);
+      setScaleModalOpen(false);
+      setScaleModalEvent(null);
+      setScaleModalMusicians([]);
       setInvites([]);
       setPrecontracts([]);
       setContracts([]);
@@ -1499,73 +1511,13 @@ export default function MembroPage() {
     );
   }
 
-  async function handleOpenScale(item) {
-    const eventKey = String(item?.eventId || '');
-    window.__harmonicsScaleRequestSeq = Number(window.__harmonicsScaleRequestSeq || 0) + 1;
-    const requestSeq = window.__harmonicsScaleRequestSeq;
-    const cachedScale = window.__harmonicsMemberScaleCache?.get?.(eventKey) || [];
-    setScaleModalEvent(item || null);
-    setScaleModalMusicians(Array.isArray(cachedScale) ? cachedScale : []);
+  function handleOpenScale(item) {
+    const eventId=String(item?.eventId||'');
+    if(!eventId)return;
+    setScaleModalEvent(item);
+    // Agenda global already contains hydrated, workspace-scoped rows.
+    setScaleModalMusicians(demoScaleRows.filter(row=>String(row.event_id)===eventId));
     setScaleModalOpen(true);
-
-    try {
-      setError('');
-      if (!item?.eventId) {
-        return;
-      }
-
-      const { data, error: scaleError } = await supabase
-        .from('event_musicians')
-        .select(`
-          id,
-          musician_id,
-          musician_name,
-          snapshot_name,
-          role,
-          status,
-          notes,
-          contacts (
-            id,
-            name,
-            email,
-            phone,
-            tag
-          )
-        `)
-        .eq('event_id', item.eventId);
-
-      if (scaleError) throw scaleError;
-      const musicians = (Array.isArray(data) ? data : []).map((row) => {
-        const contact = Array.isArray(row?.contacts)
-          ? row.contacts[0] || null
-          : row?.contacts || null;
-
-        return {
-          id: row?.id,
-          musician_id: row?.musician_id,
-          role: row?.role || contact?.tag || '',
-          status: row?.status || 'pending',
-          name: contact?.name || '',
-          musician_name: row?.musician_name || '',
-          snapshot_name: row?.snapshot_name || '',
-          contact,
-          notes: row?.notes || '',
-          musician_email: contact?.email || '',
-          musician_phone: contact?.phone || '',
-          contact_tag_text: contact?.tag || '',
-        };
-      });
-
-      if (requestSeq !== window.__harmonicsScaleRequestSeq) return;
-      if (!window.__harmonicsMemberScaleCache) window.__harmonicsMemberScaleCache = new Map();
-      window.__harmonicsMemberScaleCache.set(eventKey, musicians);
-      setScaleModalEvent(item || null);
-      setScaleModalMusicians(musicians);
-    } catch (e) {
-      console.error('Erro ao abrir escala:', e);
-      setScaleModalMusicians([]);
-      setError(e?.message || 'Não foi possível carregar a escala do evento.');
-    }
   }
 
   function handleOpenRepertoireSummary(item) {
@@ -1860,6 +1812,9 @@ export default function MembroPage() {
         eventTitle={scaleModalEvent?.clientName || 'Escala'}
         eventId={scaleModalEvent?.eventId || null}
         musicians={scaleModalMusicians}
+        workspaceId={member?.workspace_id || member?.workspaceId || ''}
+        onRosterUpdated={(eventId,rows)=>{setDemoScaleRows(old=>[...old.filter(row=>String(row.event_id)!==String(eventId)),...rows]);}}
+        key={String(member?.id||'')+':'+String(scaleModalEvent?.eventId||'')}
         canManageSchedule={Boolean(member?.isAdmin || member?.canManageSchedules || member?.can_manage_schedules)}
         onClose={() => {
           setScaleModalOpen(false);

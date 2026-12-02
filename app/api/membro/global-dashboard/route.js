@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireMemberAgendaAccess } from '@/lib/api/require-schedule-manager-access';
+import { hydrateMemberRoster } from '@/lib/escalas/member-roster-server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -133,7 +134,7 @@ export async function GET(request) {
     ] = await Promise.all([
       supabase
         .from('event_musicians')
-        .select('id, event_id, musician_id, musician_name, snapshot_name, role, status, notes, confirmed_at')
+        .select('id, event_id, musician_id, musician_name, snapshot_name, role, status, notes, confirmed_at, is_active')
         .in('event_id', eventIds),
       supabase
         .from('invites')
@@ -182,7 +183,7 @@ export async function GET(request) {
     ].find(Boolean);
     if (firstError) throw firstError;
 
-    const scales = asArray(scalesResp.data);
+    const scales = await hydrateMemberRoster(supabase,auth.workspaceId,asArray(scalesResp.data));
     const personalInvites = asArray(memberInvitesResp.data);
     const personalInviteByEventId = new Map();
     for (const invite of personalInvites) {

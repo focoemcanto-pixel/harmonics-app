@@ -1862,8 +1862,8 @@ export default function MembroPage() {
           setRepertorioResumoOpen(false);
           openRepertoire(item, { autoplay: false, source: 'repertoire_summary_modal' });
         }}
-        onOpenTrack={(item, row, options = {}) => {
-          if(!options.preview)setRepertorioResumoOpen(false);
+        onOpenTrack={(item, row) => {
+          setRepertorioResumoOpen(false);
           openRepertoire(item, {
             autoplay: true,
             startItemId: row?.id || null,
@@ -1878,7 +1878,6 @@ export default function MembroPage() {
       />
 
       <MembroPlayerModal
-        aboveSummary={repertorioResumoOpen}
         open={isPlayerModalOpen}
         eventTitle={playerEventTitle}
         playlist={playerPlaylist}

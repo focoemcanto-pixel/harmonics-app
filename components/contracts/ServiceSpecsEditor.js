@@ -1,5 +1,5 @@
 "use client";
-import { isCeremonyService } from "@/lib/contracts/service-specs.mjs";
+import { isCeremonyService, isAnteRoomService, anteRoomService } from "@/lib/contracts/service-specs.mjs";
 const input =
   "w-full rounded-xl border border-slate-300 bg-white p-2 text-base text-slate-900";
 export default function ServiceSpecsEditor({ value = [], onChange }) {
@@ -67,6 +67,7 @@ export default function ServiceSpecsEditor({ value = [], onChange }) {
               }
             />
           </label>}
+          {isAnteRoomService(s)&&<label>Valor adicional negociado (R$)<input className={input} type="number" min="0" step="0.01" value={s.price_amount??""} onChange={e=>update(i,"price_amount",e.target.value===""?null:Number(e.target.value))}/><span className="block text-xs text-slate-500">Inclua no valor acertado; zero se já estiver incluído.</span></label>}
           <label className="md:col-span-2">
             Observações específicas
             <textarea
@@ -87,9 +88,10 @@ export default function ServiceSpecsEditor({ value = [], onChange }) {
       <div className="flex flex-wrap gap-3">
         {[
           ["primary", "Cerimônia"],
+          ["antesala", "Antessala — recepção musical dos convidados"],
           ["reception", "Receptivo"],
           ["other", "Outro serviço"],
-        ].map(([kind, label]) => (
+        ].filter(([kind])=>kind!=="antesala"||!anteRoomService(value)).map(([kind, label]) => (
           <button
             className="rounded-xl border border-violet-300 bg-white px-3 py-2 text-violet-800"
             type="button"
@@ -101,9 +103,10 @@ export default function ServiceSpecsEditor({ value = [], onChange }) {
                   id: crypto.randomUUID(),
                   kind,
                   label: kind === "other" ? "Novo serviço" : label,
-                  formation: "",
-                  roles: [],
-                  duration_minutes: null,
+                  formation: kind==="antesala"?(value.find(s=>s.kind==="primary")?.formation||""):"",
+                  roles: kind==="antesala"?(value.find(s=>s.kind==="primary")?.roles||[]):[],
+                  duration_minutes: kind==="antesala"?30:null,
+                  ...(kind==="antesala"?{price_amount:null}:{}),
                   notes: "",
                 },
               ])

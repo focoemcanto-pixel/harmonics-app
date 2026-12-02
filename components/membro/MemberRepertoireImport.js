@@ -5,7 +5,7 @@ import {referenceQuery,chooseReference} from '@/lib/repertorio/import-draft.mjs'
 const field='w-full min-h-11 rounded-xl border border-white/10 bg-[#241b3d] px-3 py-2 text-sm text-white';
 const small='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold disabled:opacity-40';
 const primary='flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-bold disabled:opacity-40';
-export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved,renderRow,onPreviewTrack}){
+export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}){
  const [source,setSource]=useState(''),[file,setFile]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[searching,setSearching]=useState(''),[error,setError]=useState(''),[reviewed,setReviewed]=useState(false),[notice,setNotice]=useState('');
  const [editing,setEditing]=useState(false),[referenceIndex,setReferenceIndex]=useState(null),[referenceText,setReferenceText]=useState('');
  const seq=useRef(0),alive=useRef(true);
@@ -94,7 +94,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved,
   {notice&&<p role="status" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">{notice}</p>}
   {searching&&<p role="status" className="text-xs text-violet-200">{searching}</p>}
   {draft&&<div className="space-y-3">
-   <div className="rounded-2xl border border-white/10 p-3"><h3 className="font-bold">Conferência · {draft.rows.length} músicas</h3><p className="mt-1 text-xs text-white/50">Referências inequívocas são pré-selecionadas. Toque na música para ouvir e confira a versão; as demais ficam pendentes.</p>
+   <div className="rounded-2xl border border-white/10 p-3"><h3 className="font-bold">Conferência · {draft.rows.length} músicas</h3><p className="mt-1 text-xs text-white/50">Referências inequívocas são pré-selecionadas. Toque na música para ouvir no YouTube e confira a versão; as demais ficam pendentes.</p>
    {(draft.warnings||[]).map((w,i)=><p key={i} className="mt-2 text-xs text-amber-200">• {w}</p>)}</div>
    {!!draft.rows.length&&<div className="space-y-3">
     <p className="text-xs font-bold uppercase tracking-wider text-violet-200">Prévia da grade Harmonics</p>
@@ -103,17 +103,15 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved,
       if(!list.length)return null;
       return <div key={section} className="space-y-2"><div className="px-1 text-[13px] font-black uppercase tracking-wide text-violet-300">{{cortejo:'Cortejo',cerimonia:'Cerimônia',saida:'Saída'}[section]} · {list.length}</div>
       {list.map(({row,index},i)=>{
-        const mapped={id:'preview-'+index,item_order:index+1,section:row.section,musica:row.title,artists:row.artist,momento:row.moment,quemEntra:row.moment,observacao:row.notes,reference_video_id:row.videoId,referencia:row.videoId?'https://www.youtube.com/watch?v='+row.videoId:''};
-        const preview=(candidate)=>onPreviewTrack?.({...mapped,reference_video_id:candidate.videoId,referencia:'https://www.youtube.com/watch?v='+candidate.videoId});
         const choose=(c)=>patch(index,{videoId:c.videoId,referenceTitle:c.title,referenceChannel:c.channelTitle||''});
         return <div key={index} className="space-y-2">
-          {renderRow?.(mapped,i,index+1,()=>{if(row.videoId)preview({videoId:row.videoId});})}
+          <div className="rounded-[18px] border border-white/10 bg-[#1e1535] px-4 py-4"><div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-violet-300/15 bg-violet-400/10 text-xs font-black text-violet-100">{String(index+1).padStart(2,'0')}</span><div className="min-w-0 flex-1"><p className="break-words text-[11px] font-extrabold uppercase text-violet-200/60">{row.moment||'Momento a definir'}</p>{row.videoId?<a className="mt-1 block break-words text-[17px] font-black text-white underline" href={'https://www.youtube.com/watch?v='+row.videoId} target="_blank" rel="noopener noreferrer">{row.title||'Música a definir'}</a>:<p className="mt-1 break-words text-[17px] font-black">{row.title||'Música a definir'}</p>}{row.artist&&<p className="mt-1 text-xs text-white/60">{row.artist}</p>}{row.notes&&<p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-black/10 p-2 text-xs text-white/70">{row.notes}</p>}</div></div></div>
           <div className="rounded-xl border border-white/10 p-2">
             <button type="button" className={small+' w-full'} onClick={()=>{setReferenceIndex(referenceIndex===index?null:index);setReferenceText(referenceQuery(row));}}><Music2 size={16}/>{row.videoId?'Conferir ou trocar referência':row.candidates?.length?'Conferir referências sugeridas':'Buscar referência pendente'}</button>
             {row.videoId&&<p className="mt-1 text-xs text-violet-200">{row.referenceTitle||'Referência selecionada'} {row.referenceChannel?' · '+row.referenceChannel:''}</p>}
             {referenceIndex===index&&<div className="mt-2 space-y-2">
               <div className="flex gap-2"><input className={field+' flex-1 min-w-0'} aria-label="Pesquisar música no YouTube" value={referenceText} onChange={e=>setReferenceText(e.target.value)} disabled={busy||!!searching}/><button type="button" className={small} disabled={busy||!!searching||!referenceText.trim()} onClick={()=>searchRow(index,referenceText)}><Search size={16}/> Buscar</button></div>
-              {(row.candidates||[]).map(c=><div key={c.videoId} className="flex items-center gap-2 rounded-xl border border-white/10 p-2"><button type="button" className="min-w-0 flex-1 break-words text-left text-xs" onClick={()=>preview(c)}><span className="block font-semibold">{c.title}</span><span className="text-white/60">{c.source} · {c.channelTitle||''} · Ouvir</span></button><button type="button" className={small} disabled={busy||!!searching} onClick={()=>choose(c)}>{row.videoId===c.videoId?<Check size={16}/>: 'Selecionar'}</button></div>)}
+              {(row.candidates||[]).map(c=><div key={c.videoId} className="flex items-center gap-2 rounded-xl border border-white/10 p-2"><a href={'https://www.youtube.com/watch?v='+c.videoId} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 break-words text-left text-xs"><span className="block font-semibold">{c.title}</span><span className="text-white/60">{c.source} · {c.channelTitle||''} · Ouvir</span></a><button type="button" className={small} disabled={busy||!!searching} onClick={()=>choose(c)}>{row.videoId===c.videoId?<Check size={16}/>: 'Selecionar'}</button></div>)}
               {row.videoId&&<button type="button" className={small} disabled={busy||!!searching} onClick={()=>patch(index,{videoId:'',referenceTitle:'',referenceChannel:''})}>Retirar referência</button>}
             </div>}
           </div>

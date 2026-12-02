@@ -73,7 +73,7 @@ function openLyricsSearch(title) {
   window.open(`https://www.google.com/search?q=${query}`, '_blank', 'noopener,noreferrer');
 }
 
-function RepertorioLinha({ row, index, displayNumber, onOpenLyrics, onOpenTrack, curatedControl }) {
+function RepertorioLinha({ row, index, displayNumber, onOpenLyrics, onOpenTrack, curatedControl, preview = false }) {
   const orderLabel = getOrderLabel(row, index);
   const title = getMainTitle(row, index);
   const secondary = getSecondaryText(row);
@@ -96,7 +96,7 @@ function RepertorioLinha({ row, index, displayNumber, onOpenLyrics, onOpenTrack,
             >
               {title}
             </button>
-            <div className="flex shrink-0 flex-col items-end gap-2"><button type="button" onClick={() => onOpenLyrics?.(row)} aria-label={`Buscar letra de ${title}`} title="Abrir letra" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-violet-300/20 bg-violet-400/10 text-[17px] text-violet-100 transition active:scale-95">♫</button><EditableMusicalKey row={row} /></div>
+            {!preview&&<div className="flex shrink-0 flex-col items-end gap-2"><button type="button" onClick={() => onOpenLyrics?.(row)} aria-label={`Buscar letra de ${title}`} title="Abrir letra" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border border-violet-300/20 bg-violet-400/10 text-[17px] text-violet-100 transition active:scale-95">♫</button><EditableMusicalKey row={row} /></div>}
           </div>
           {showSecondary ? <div className="mt-1 break-words text-[12px] font-semibold uppercase tracking-[0.08em] text-violet-200/70">{secondary}</div> : null}
           {curatedControl ? <AddCuratedSong row={row} control={curatedControl} /> : null}
@@ -194,7 +194,7 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
         <div className="flex h-[min(92dvh,calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-full max-w-[500px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#1a1230] text-white shadow-[0_24px_80px_rgba(0,0,0,0.42)] md:my-6 md:h-auto md:max-h-[88vh] md:rounded-[20px]" onClick={(e) => e.stopPropagation()}>
           <div className="shrink-0"><div className="mx-auto mt-3 h-1 w-9 rounded-full bg-white/15" /><div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#1a1230] px-5 py-4"><div className="min-w-0 flex-1"><div className="text-[18px] font-black tracking-[-0.03em] text-white">🎼 Repertório</div><div className="mt-1 truncate text-[12px] font-semibold text-white/55">{item?.clientName || 'Evento'}</div></div><button type="button" onClick={onClose} aria-label="Fechar repertório" className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-[12px] border border-white/10 bg-[#241b3d] px-3 py-2 text-[13px] font-extrabold text-white transition active:scale-[0.98]">✕</button></div></div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] pt-4 [-webkit-overflow-scrolling:touch]">
-            {importing&&canImport&&emptyForImport?<MemberRepertoireImport key={item.eventId} item={item} workspaceId={workspaceId} onBack={()=>setImporting(false)} onSaved={onImported}/>:<>
+            {importing&&canImport&&emptyForImport?<MemberRepertoireImport key={item.eventId} item={item} workspaceId={workspaceId} onBack={()=>setImporting(false)} onSaved={onImported} renderRow={(row,index,displayNumber,play)=><RepertorioLinha row={row} index={index} displayNumber={displayNumber} preview onOpenTrack={play}/>} onPreviewTrack={(row)=>onOpenTrack?.({...item,repertorioItems:[row]},row,{preview:true})}/>:<>
             {canCurate && curatedControl.data?.canManageSettings === true ? <CuratedCatalogSettings control={curatedControl} /> : null}
             {canCurate && curatedControl.data?.canManageSettings !== true && curatedControl.error ? <p role="alert" className="mb-3 text-xs text-red-200">{curatedControl.error}</p> : null}
             {hasRepertorio ? <div className="space-y-3">{repertorioData.orderedSections.map((section) => {

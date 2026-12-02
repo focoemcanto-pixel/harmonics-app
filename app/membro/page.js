@@ -13,6 +13,7 @@ import MiniPlayerBar from '../../components/membro/MiniPlayerBar';
 import MembroPlayerModal from '../../components/membro/MembroPlayerModal';
 import MembroEscalaModal from '../../components/membro/MembroEscalaModal';
 import MembroRepertorioResumoModal from '../../components/membro/MembroRepertorioResumoModal';
+import { canImportRepertoire } from '@/lib/repertorio/import-permissions.mjs';
 import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
 import { useAppToast } from '../../components/ui/ToastProvider';
 import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
@@ -808,6 +809,7 @@ export default function MembroPage() {
       canAddCuratedSongs: session.user.id === 'c7f38b9d-60d4-494e-9019-2a416e1442a0' && data.id === '8bb955e4-6f67-487c-9beb-f124ab264d80' && data.workspace_id === 'f36dcd9b-22a9-487a-bf2e-691d17bd6294',
       canViewAllEvents: data.can_view_all_events === true || data.can_manage_schedules === true,
       canManageSchedules: data.can_manage_schedules === true,
+      canImportRepertoire: canImportRepertoire({ok:true,userId:session.user.id,email:sessionEmail,workspaceId:data.workspace_id,contact:data,delegatedScheduleManager:data.can_manage_schedules===true && data.can_view_all_events===true}),
     };
 
     // Server-authoritative delegated agenda probe. This intentionally works for
@@ -1867,7 +1869,7 @@ export default function MembroPage() {
       />
 
       <MembroRepertorioResumoModal
-        canImport={Boolean(member?.isAdmin && !isMemberPanelDemoGuide)}
+        canImport={Boolean((member?.isAdmin || member?.canImportRepertoire) && !isMemberPanelDemoGuide)}
         workspaceId={member?.workspace_id || member?.workspaceId || ''}
         onImported={()=>{setRepertorioResumoOpen(false);setRepertorioResumoItem(null);toast.success('Rascunho importado. Abra o repertório para conferir.');void loadDashboardData(member);}}
         canCurate={Boolean((member?.isAdmin || member?.canAddCuratedSongs) && !isMemberPanelDemoGuide)}

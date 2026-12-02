@@ -1158,6 +1158,21 @@ export default function MembroPage() {
     );
   }, [confirmados]);
 
+  // Open only an event already authorized and loaded for this member.
+  const studyLinkHandled = useRef('');
+  const studyEventId = searchParams.get('repertoireEventId') || '';
+  useEffect(() => {
+    if (!member?.id || loadingData || bootError || !studyEventId || isMemberPanelDemoGuide) return;
+    const key = `${member.id}:${studyEventId}`;
+    if (studyLinkHandled.current === key) return;
+    studyLinkHandled.current = key;
+    const match = [...confirmados, ...pendentes].find(row => String(row?.eventId || '') === studyEventId && ['FINALIZADO','ENVIADO','CONCLUIDO','ENVIADO_TRANCADO'].includes(String(row?.repertoireConfig?.status || '').toUpperCase()));
+    if (!match) { toast.info('Repertório ainda não disponível para este acesso.'); return; }
+    setActiveTab('escalas');
+    setRepertorioResumoItem(match);
+    setRepertorioResumoOpen(true);
+  }, [member?.id, loadingData, bootError, studyEventId, isMemberPanelDemoGuide, confirmados, pendentes]);
+
   const demoDashboardItem = useMemo(() => {
     if (!demoEventId) return proximosConfirmados[0] || confirmados[0] || repertorios[0] || null;
     return (

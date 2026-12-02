@@ -28,7 +28,7 @@ async function operationalRows(db,table,fields,workspace,order){
 }
 async function officialCash(db,workspace){
  const [events,sheets,ledger,settings]=await Promise.all([
-  operationalRows(db,'events','id,client_name,event_date,agreed_amount,status',workspace,'id'),
+  operationalRows(db,'events','id,client_name,event_date,agreed_amount,status,musician_cost,sound_cost,extra_transport_cost,other_cost',workspace,'id'),
   operationalRows(db,'op_finance_events','event_id,status,contract_cents,costs,expected_receipt_on',workspace,'event_id'),
   operationalRows(db,'op_finance_ledger','id,event_id,cost_id,kind,amount_cents,occurred_on,reverses_id,in_opening',workspace,'id'),
   operationalRows(db,'op_finance_settings','opening_cents,opening_on',workspace,'workspace_id')

@@ -1160,12 +1160,17 @@ export default function MembroPage() {
 
   // Open only an event already authorized and loaded for this member.
   const studyLinkHandled = useRef('');
-  const studyEventId = searchParams.get('repertoireEventId') || '';
+  const [studyRedirectId,setStudyRedirectId] = useState('');
+  const studyEventId = searchParams.get('repertoireEventId') || studyRedirectId;
+  useEffect(() => {
+    try { setStudyRedirectId(window.sessionStorage.getItem('harmonics:study-repertoire') || ''); } catch {}
+  }, []);
   useEffect(() => {
     if (!member?.id || loadingData || bootError || !studyEventId || isMemberPanelDemoGuide) return;
     const key = `${member.id}:${studyEventId}`;
     if (studyLinkHandled.current === key) return;
     studyLinkHandled.current = key;
+    try { window.sessionStorage.removeItem('harmonics:study-repertoire'); } catch {}
     const match = [...confirmados, ...pendentes].find(row => String(row?.eventId || '') === studyEventId && ['FINALIZADO','ENVIADO','CONCLUIDO','ENVIADO_TRANCADO'].includes(String(row?.repertoireConfig?.status || '').toUpperCase()));
     if (!match) { toast.info('Repertório ainda não disponível para este acesso.'); return; }
     setActiveTab('escalas');
@@ -1309,6 +1314,7 @@ export default function MembroPage() {
       setLoggingIn(true);
       setError('');
 
+      if (studyEventId) { try { window.sessionStorage.setItem('harmonics:study-repertoire',studyEventId); } catch {} }
       const redirectTo =
         typeof window !== 'undefined'
           ? `${window.location.origin}/membro`

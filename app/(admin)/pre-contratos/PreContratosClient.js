@@ -1,7 +1,7 @@
 'use client';
 import ContractRevisionPanel from '@/components/contracts/ContractRevisionPanel';
 import ServiceSpecsEditor from '@/components/contracts/ServiceSpecsEditor';
-import { getServiceSpecs, legacyServiceProjection } from '@/lib/contracts/service-specs.mjs';
+import { getServiceSpecs, legacyServiceProjection , anteRoomPrice, anteRoomService } from '@/lib/contracts/service-specs.mjs';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -1234,7 +1234,8 @@ async function carregarModelosContrato({ force = false } = {}) {
     const addSound = toNumber(form.add_sound);
     const addTransport = toNumber(form.add_transport);
 
-    const calculado = base + addReception + addSound + addTransport;
+    const addAntesala=anteRoomPrice(form.service_specs);
+    const calculado = base + addReception + addSound + addTransport + addAntesala;
     const agreed = form.agreed_amount === '' ? calculado : toNumber(form.agreed_amount);
 
     const signalAmount = toNumber(form.signal_amount);
@@ -1243,6 +1244,7 @@ async function carregarModelosContrato({ force = false } = {}) {
     return {
       base,
       addReception,
+      addAntesala,
       addSound,
       addTransport,
       calculado,
@@ -1873,7 +1875,7 @@ async function carregarModelosContrato({ force = false } = {}) {
 
               <Card title="Serviços do evento">
                 {Array.isArray(form.service_specs) ? <ServiceSpecsEditor value={form.service_specs} onChange={(specs) => setForm(prev => ({ ...prev, service_specs: specs, ...legacyServiceProjection(specs) }))} />
-                  : <div className="space-y-3"><p>Defina formação, instrumentos e duração por serviço. Os dados antigos serão aproveitados.</p><button type="button" onClick={() => setForm(prev => ({ ...prev, service_specs: getServiceSpecs(prev) }))} className="rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-800">Detalhar serviços contratados</button></div>}
+                  : <div className="space-y-3"><p>Defina formação, instrumentos e duração por serviço. Os dados antigos serão aproveitados.</p><button type="button" onClick={() => setForm(prev => ({ ...prev, service_specs: getServiceSpecs(prev) }))} className="rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-800">Detalhar serviços contratados</button><button type="button" onClick={()=>setForm(prev=>({...prev,service_specs:[...getServiceSpecs(prev),{id:crypto.randomUUID(),kind:'antesala',label:'Antessala — recepção musical dos convidados',formation:prev.formation||'',roles:String(prev.instruments||'').split(',').map(s=>s.trim()).filter(Boolean),duration_minutes:30,price_amount:null,notes:''}]}))} className="ml-2 rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-800">Incluir antessala</button></div>}
               </Card>
               <Card title="Operação">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -1990,6 +1992,7 @@ async function carregarModelosContrato({ force = false } = {}) {
                     onChange={(e) => handleFormChange('add_transport', e.target.value)}
                   />
 
+                  {anteRoomService(form.service_specs)&&<div className="rounded-xl bg-violet-50 p-3 text-sm text-violet-900">Adicional antessala: <b>{formatMoney(financeiro.addAntesala)}</b><p className="mt-1 text-xs">O total calculado inclui este valor. Se informar um valor acertado manualmente, confirme que ele já inclui a antessala.</p></div>}
                   <Input
                     label="Valor acertado"
                     value={form.agreed_amount}
@@ -2113,7 +2116,7 @@ async function carregarModelosContrato({ force = false } = {}) {
                     </p>
                     <p className="mt-1 text-lg font-bold text-slate-900">
                       {formatMoney(
-                        financeiro.addReception +
+                        financeiro.addReception + financeiro.addAntesala +
                           financeiro.addSound +
                           financeiro.addTransport
                       )}

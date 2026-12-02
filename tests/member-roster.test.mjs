@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hydrateRoster,rosterName,rosterForEvent,mayReadOwnRoster} from '../lib/escalas/member-roster.mjs';
+const contacts=[{id:'a',name:'Pessoa A',phone:'71999999999',email:'a@example.com',tag:'Tecladista'},{id:'b',name:'Pessoa B',phone:'71988888888',email:'b@example.com'}];
+const rows=[{id:'1',event_id:'e1',musician_id:'a',status:'confirmed',role:'Tecladista'},{id:'2',event_id:'e1',musician_id:'b',status:'confirmed',role:'Som'},{id:'3',event_id:'e2',musician_id:'a',status:'pending'},{id:'4',event_id:'e1',musician_id:'b',status:'removed'},{id:'5',event_id:'e1',musician_id:'b',status:'confirmed',is_active:false}];
+test('hydrates every actual musician by immutable ID, including contact data',()=>{const list=hydrateRoster(rows,contacts);assert.equal(list.length,3);assert.equal(list[1].name,'Pessoa B');assert.equal(list[1].musician_phone,'71988888888');assert.equal(list[1].musician_email,'b@example.com');assert.equal(list[1].role,'Som');});
+test('never mixes similarly named events or inactive rows',()=>{const list=hydrateRoster(rows,contacts);assert.equal(rosterForEvent(list,'e2').length,1);assert.equal(rosterForEvent(list,'e1').length,2);});
+test('snapshot fallback is meaningful, placeholder is rejected',()=>{assert.equal(rosterName({name:'Membro',snapshot_name:'Nome antigo'}),'Nome antigo');assert.equal(rosterName({name:'Membro'}),'');assert.equal(hydrateRoster([{id:'x',snapshot_name:'Nome salvo',status:'confirmed'}],[])[0].name,'Nome salvo');});
+test('only actual participants can read a private roster, stale invite cannot restore removed access',()=>{assert.equal(mayReadOwnRoster(rows,[],['a']),true);assert.equal(mayReadOwnRoster(rows,[],['other']),false);assert.equal(mayReadOwnRoster([{musician_id:'b',status:'removed'}],[{contact_id:'b',status:'confirmed'}],['b']),false);assert.equal(mayReadOwnRoster([],[{contact_id:'b',status:'pending'}],['b']),true);});

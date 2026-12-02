@@ -1,144 +1,48 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-export const dynamic = 'force-dynamic';
-
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceRole) throw new Error('Supabase admin não configurado.');
-  return createClient(url, serviceRole, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+import {NextResponse} from 'next/server';
+import {createServerClient} from '@supabase/ssr';
+import {getSupabaseAdmin} from '@/lib/supabase-admin';
+import {requireMemberAgendaAccess} from '@/lib/api/require-schedule-manager-access';
+import {getUserFromCookieSession} from '@/lib/auth/cookie-access-token';
+import {hydrateMemberRoster} from '@/lib/escalas/member-roster-server';
+import {mayReadOwnRoster} from '@/lib/escalas/member-roster.mjs';
+export const dynamic='force-dynamic';
+export const runtime='nodejs';
+const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
+const must=r=>{if(r.error)throw r.error;return r.data;};
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+async function verifiedUser(db,request){
+ const bearer=request.headers.get('authorization')||'';
+ if(bearer.startsWith('Bearer ')){const r=await db.auth.getUser(bearer.slice(7));return r.error?null:r.data?.user;}
+ const client=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{cookies:{getAll:()=>request.cookies.getAll(),setAll(){}}});
+ const r=await getUserFromCookieSession(client,request);return r.error?null:r.user;
 }
-
-function compact(value) {
-  return String(value ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function normalize(value) {
-  return compact(value)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
-function mapRowToMusician(row = {}, contact = null) {
-  const contactName = contact?.name || row?.snapshot_name || row?.musician_name || '';
-
-  return {
-    id: row?.id,
-    musician_id: row?.musician_id || row?.contact_id || contact?.id || null,
-    role: row?.role || row?.suggested_role_name || contact?.tag || '',
-    status: row?.status || 'pending',
-    full_name: contactName,
-    name: contactName,
-    musician_name: row?.musician_name || row?.snapshot_name || contact?.name || '',
-    snapshot_name: row?.snapshot_name || '',
-    contact,
-    notes: row?.notes || row?.message || '',
-    musician_email: contact?.email || row?.email || '',
-    musician_phone: contact?.phone || row?.phone || '',
-    contact_tag_text: contact?.tag || '',
-  };
-}
-
-async function fetchContactsByIds(supabase, ids = []) {
-  const safeIds = Array.from(new Set(ids.map((id) => compact(id)).filter(Boolean)));
-  if (!safeIds.length) return new Map();
-
-  const { data, error } = await supabase
-    .from('contacts')
-    .select('id, name, email, phone, tag')
-    .in('id', safeIds);
-
-  if (error) throw error;
-
-  return new Map((data || []).map((contact) => [String(contact.id), contact]));
-}
-
-async function resolveEvent(supabase, clientName) {
-  const normalizedName = normalize(clientName);
-  if (!normalizedName) return null;
-
-  const { data, error } = await supabase
-    .from('events')
-    .select('id, client_name, event_date, event_time')
-    .order('event_date', { ascending: true });
-
-  if (error) throw error;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const matches = (data || []).filter((event) => {
-    const name = normalize(event?.client_name);
-    return name && (name === normalizedName || name.includes(normalizedName) || normalizedName.includes(name));
-  });
-
-  if (!matches.length) return null;
-
-  const upcoming = matches.filter((event) => {
-    const date = new Date(`${event?.event_date || ''}T12:00:00`);
-    return !Number.isNaN(date.getTime()) && date >= today;
-  });
-
-  return upcoming[0] || matches[matches.length - 1] || null;
-}
-
-export async function GET(request) {
-  try {
-    const supabase = getSupabaseAdmin();
-    const url = new URL(request.url);
-    const clientName = compact(url.searchParams.get('clientName'));
-
-    if (!clientName) {
-      return NextResponse.json({ ok: false, error: 'clientName é obrigatório.' }, { status: 400 });
-    }
-
-    const event = await resolveEvent(supabase, clientName);
-    if (!event?.id) {
-      return NextResponse.json({ ok: true, event: null, musicians: [] });
-    }
-
-    const { data: scaleRows, error: scaleError } = await supabase
-      .from('event_musicians')
-      .select('id, event_id, musician_id, musician_name, snapshot_name, role, status, notes')
-      .eq('event_id', event.id);
-
-    if (scaleError) throw scaleError;
-
-    const scaleContactIds = (scaleRows || []).map((row) => row?.musician_id).filter(Boolean);
-    const scaleContacts = await fetchContactsByIds(supabase, scaleContactIds);
-
-    let musicians = (scaleRows || []).map((row) => {
-      const contact = scaleContacts.get(String(row?.musician_id)) || null;
-      return mapRowToMusician(row, contact);
-    });
-
-    if (!musicians.length) {
-      const { data: inviteRows, error: inviteError } = await supabase
-        .from('invites')
-        .select('id, event_id, contact_id, suggested_role_name, message, status, sent_at, responded_at')
-        .eq('event_id', event.id)
-        .neq('status', 'removed');
-
-      if (inviteError) throw inviteError;
-
-      const inviteContactIds = (inviteRows || []).map((row) => row?.contact_id).filter(Boolean);
-      const inviteContacts = await fetchContactsByIds(supabase, inviteContactIds);
-      musicians = (inviteRows || []).map((row) => {
-        const contact = inviteContacts.get(String(row?.contact_id)) || null;
-        return mapRowToMusician(row, contact);
-      });
-    }
-
-    return NextResponse.json({ ok: true, event, musicians });
-  } catch (error) {
-    console.error('[MEMBRO_ESCALA_BY_CLIENT][ERROR]', error);
-    return NextResponse.json(
-      { ok: false, error: error?.message || 'Não foi possível carregar escala.' },
-      { status: 500 }
-    );
+export async function GET(request){
+ try{
+  const db=getSupabaseAdmin();
+  const eventId=new URL(request.url).searchParams.get('eventId')||'';
+  if(!uuid.test(eventId))return reply({ok:false,error:'Informe o identificador do evento.'},400);
+  const auth=await requireMemberAgendaAccess({supabase:db,request,logPrefix:'[MEMBER_ROSTER]'});
+  const user=auth.ok?null:await verifiedUser(db,request);
+  if(!auth.ok&&!user?.id)return reply({ok:false,error:'Sessão expirada.'},401);
+  const event=must(await db.from('events').select('id,workspace_id,client_name,event_date,event_time').eq('id',eventId).maybeSingle());
+  if(!event)return reply({ok:false,error:'Evento indisponível.'},404);
+  const agendaAllowed=auth.ok&&auth.workspaceId===event.workspace_id;
+  const [rows,invites]=await Promise.all([
+   db.from('event_musicians').select('id,event_id,musician_id,musician_name,snapshot_name,role,status,notes,is_active,confirmed_at').eq('event_id',eventId).order('created_at').then(must),
+   db.from('invites').select('id,event_id,contact_id,suggested_role_name,status').eq('event_id',eventId).then(must)
+  ]);
+  if(!agendaAllowed){
+   const u=user||await verifiedUser(db,request);
+   if(!u?.email)return reply({ok:false,error:'Acesso não autorizado.'},403);
+   const email=u.email.trim().toLowerCase().replace(/[\\%_]/g,c=>'\\'+c);
+   const contacts=must(await db.from('contacts').select('id,contact_type').eq('workspace_id',event.workspace_id).eq('is_active',true).ilike('email',email));
+   const ids=contacts.filter(c=>c.contact_type!=='client').map(c=>c.id);
+   if(!mayReadOwnRoster(rows,invites,ids))return reply({ok:false,error:'Acesso exclusivo aos membros da escala.'},403);
   }
+  // Only use invitations when no actual roster has ever been written. Removed
+  // participants must not reappear because a legacy invitation is still open.
+  const source=rows.length?rows:invites.filter(i=>['confirmed','pending','declined'].includes(i.status));
+  const musicians=await hydrateMemberRoster(db,event.workspace_id,source);
+  return reply({ok:true,event:{id:event.id,client_name:event.client_name,event_date:event.event_date,event_time:event.event_time},musicians});
+ }catch(error){console.error('[MEMBER_ROSTER]',error?.code||'error');return reply({ok:false,error:'Não foi possível carregar a escala. Tente novamente.'},500);}
 }

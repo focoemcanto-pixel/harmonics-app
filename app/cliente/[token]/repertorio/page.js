@@ -57,6 +57,8 @@ const CLIENT_REPERTOIRE_ITEMS_SELECT_FIELDS = [
   'event_id',
   'section',
   'item_order',
+  'type',
+  'group_name',
   'label',
   'who_enters',
   'moment',
@@ -883,7 +885,7 @@ export default async function ClienteRepertorioPage({ params }) {
       receptivoDuracaoTravada: Boolean(hasContractedReception),
       pdfUrl: repertorioPdfUrl,
       repertoireToken: tokenRow?.token || '',
-      fullReview: projectRepertoireReview(items, config),
+      fullReview: itemsResp?.error || configResp?.error || !itemsResp || !configResp ? null : projectRepertoireReview(items, config),
 
       initialState: {
         mode: isWedding ? 'wedding' : 'custom',

@@ -619,7 +619,7 @@ function Finance() {
               <dl className="divide-y divide-[#eceef2] text-[13px]">
                 {[["Já entrou no mês (por data de recebimento)", realizedInMonth], ["Ainda a receber no mês", period.receivable], [`Compromissos em ${monthLabel(month)}`, remainingCommitments], ["Cobertura futura do mês", monthlyResult]].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3"><dt className="text-[#586174]">{label}</dt><dd className="shrink-0 font-semibold tabular-nums">{money(value)}</dd></div>)}
               </dl>
-              {period.unchecked > 0 ? <p className="text-[13px] text-amber-800">{period.unchecked} evento(s) deste mês ainda aguardam conferência.</p> : null}
+              {period.unchecked > 0 ? <p className="text-[13px] text-amber-800">{period.unchecked} evento(s) deste mês aguardam conferência; confirmados entram na projeção com custos estimados.</p> : null}
               <div className="grid gap-3 lg:grid-cols-2">
                 <div className="rounded-[16px] bg-[#f6f7f9] p-3">
                   <h3 className="text-[14px] font-semibold">Recebimentos previstos em {monthLabel(month)}</h3>
@@ -627,7 +627,7 @@ function Finance() {
                   {period.receipts.length === 0 && <p className="mt-2 text-[13px] text-[#586174]">Nenhum recebimento pendente previsto neste mês.</p>}
                   {period.receipts.map((item) => (
                     <button key={item.event_id} className="mt-2 flex w-full flex-wrap justify-between gap-2 rounded-[12px] bg-white p-3 text-left text-[13px]" onClick={() => { const e = data.events.find((ev) => ev.id === item.event_id); if (e) openEvent(e); }}>
-                      <span><strong>{br(item.due_on)} • {item.event_name}</strong><span className="block text-[#8b93a3]">{item.date_source === "manual" ? "Previsão definida por você" : "Dois dias antes do evento"}{item.overdue ? " • Data prevista já passou" : ""}</span></span>
+                      <span><strong>{br(item.due_on)} • {item.event_name}</strong><span className="block text-[#8b93a3]">{item.date_source === "manual" ? "Previsão definida por você" : "Dois dias antes do evento"}{item.estimated ? " • Ficha pendente" : ""}{item.overdue ? " • Data prevista já passou" : ""}</span></span>
                       <strong className="text-emerald-700">{money(item.amount)}</strong>
                     </button>
                   ))}
@@ -643,11 +643,11 @@ function Finance() {
                 </div>
                 <div className="rounded-[16px] bg-[#f6f7f9] p-3">
                   <h3 className="text-[14px] font-semibold">Compromissos por data em {monthLabel(month)}</h3>
-                  <p className="text-[12px] text-[#8b93a3]">Cachês e custos de eventos futuros com ficha conferida.</p>
-                  {period.items.length === 0 && <p className="mt-2 text-[13px] text-[#586174]">Nenhum custo pendente de ficha conferida neste mês.</p>}
+                  <p className="text-[12px] text-[#8b93a3]">Cachês e custos de eventos futuros: fichas conferidas ou estimativas do cadastro.</p>
+                  {period.items.length === 0 && <p className="mt-2 text-[13px] text-[#586174]">Nenhum custo futuro cadastrado neste mês.</p>}
                   {[...planning.arrears, ...period.items].map((item) => (
                     <button key={`${item.event_id}:${item.cost_id}`} className="mt-2 flex w-full flex-wrap justify-between gap-2 rounded-[12px] bg-white p-3 text-left text-[13px]" onClick={() => { const e = data.events.find((ev) => ev.id === item.event_id); if (e) openEvent(e); }}>
-                      <span><strong>{br(item.due_on)} • {item.event_name}</strong><span className="block text-[#8b93a3]">{item.description}{item.overdue ? <span className="font-semibold text-red-700"> • Em atraso</span> : null}</span></span>
+                      <span><strong>{br(item.due_on)} • {item.event_name}</strong><span className="block text-[#8b93a3]">{item.description}{item.estimated ? " • Estimativa, ficha pendente" : ""}{item.overdue ? <span className="font-semibold text-red-700"> • Em atraso</span> : null}</span></span>
                       <strong>{money(item.amount)}</strong>
                     </button>
                   ))}
@@ -886,7 +886,7 @@ function Finance() {
 
         {tab === "musicians" && (
           <section className="space-y-3">
-            <Stat label="Total a pagar aos músicos (eventos futuros conferidos)" value={stats.musician} hint="Eventos já realizados contam como pagos automaticamente." />
+            <Stat label="Total a pagar aos músicos (inclui estimativas)" value={stats.musician} hint="Eventos já realizados contam como pagos automaticamente." />
             {debt.length === 0 && <p className={`${box} text-center text-[14px] text-[#586174]`}>Nenhum cachê futuro em aberto.</p>}
             {debt.map((d) => (
               <div key={d.key} className={box}>

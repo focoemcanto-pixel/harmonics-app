@@ -1297,7 +1297,7 @@ function formatClientRepertoireStatusLabel(status) {
 function InicioTab({ data, setActiveTab, selectedSongs }) {
   const [reviewOpen,setReviewOpen]=useState(false);
   const savedReview=data?.repertorio?.fullReview;
-  const hasSavedReview=Boolean(savedReview&&(savedReview.rows?.length||hasInitialRepertorioFromBackend(data.repertorio.initialState||{})||isRepertorioTravado(data.repertorio.status,data.repertorio.isLocked)||['RASCUNHO','EM_EDICAO'].includes(String(data.repertorio.status).toUpperCase())));
+  const hasSavedReview=Boolean(savedReview&&(savedReview.rows?.some(r=>r.title||r.reference||r.videoId||r.notes||r.genres||r.artists)||isRepertorioTravado(data.repertorio.status,data.repertorio.isLocked)||['RASCUNHO','EM_EDICAO'].includes(String(data.repertorio.status).toUpperCase())));
   const supportWhatsAppUrl = buildWhatsAppUrl(
     data?.suporteWhatsapp,
     data?.suporteWhatsappMensagem || ''
@@ -3413,7 +3413,7 @@ async function handleRequestReview() {
           </div>
 
           <div className="mt-5 space-y-3">
-            <ClientReviewButton onClick={()=>openFullReview(true)}/>
+            <ClientReviewButton label="Conferir escolhas atuais" onClick={()=>openFullReview(true)}/>
             <button
               type="button"
               onClick={() => saveRepertorio('draft')}
@@ -3918,7 +3918,7 @@ async function handleRequestReview() {
               />
               <RowInfo icon="✨" label="Músicas no repertório" value={String(renderedRepertorioItems.length)} />
             </div>
-            <ClientReviewButton className="mt-4" onClick={()=>openFullReview(true)}/>
+            <ClientReviewButton className="mt-4" label="Conferir escolhas atuais" onClick={()=>openFullReview(true)}/>
           </SectionCard>
 
           <div className="space-y-3">

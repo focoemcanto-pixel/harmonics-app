@@ -7,6 +7,8 @@ import handler from './.open-next/worker.js';
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from './.open-next/worker.js';
 
 const CRON_URL = 'https://app.bandaharmonics.com/api/automation/cron';
+const SCHEDULE_MANAGER_CRON='*/5 * * * *';
+const SCHEDULE_MANAGER_URL='https://app.bandaharmonics.com/api/automation/schedule-manager-alerts';
 
 async function runScheduledAutomations(controller, env, ctx) {
   const scheduledTime = new Date(controller.scheduledTime).toISOString();
@@ -19,7 +21,7 @@ async function runScheduledAutomations(controller, env, ctx) {
   const startedAt = Date.now();
   try {
     const response = await handler.fetch(
-      new Request(CRON_URL, {
+      new Request(controller.cron===SCHEDULE_MANAGER_CRON?SCHEDULE_MANAGER_URL:CRON_URL, {
         headers: { authorization: `Bearer ${secret}`, 'x-cron-source': 'cloudflare-cron' },
       }),
       env,

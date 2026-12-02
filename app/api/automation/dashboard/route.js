@@ -113,7 +113,7 @@ export async function GET(request) {
     const rulesQuery = scopeWorkspace(
       supabase
         .from('automation_rules')
-        .select('id, is_active, template_id, channel_id, name'),
+        .select('id, is_active, template_id, channel_id, name, event_type'),
       workspaceId
     );
 
@@ -187,7 +187,7 @@ export async function GET(request) {
       alerts.push({ type: 'no_active_rules', level: 'attention', kind: 'configuration', message: 'Nenhuma regra ativa', cta: { href: '/automacoes/regras', label: 'Criar regra' } });
     }
 
-    const rulesWithoutTemplate = activeRulesList.filter((r) => !r.template_id).length;
+    const rulesWithoutTemplate = activeRulesList.filter((r) => !r.template_id && r.event_type !== 'schedule_manager_alerts').length;
     if (rulesWithoutTemplate > 0) {
       alerts.push({ type: 'rules_without_template', level: 'attention', kind: 'configuration', count: rulesWithoutTemplate, message: `${rulesWithoutTemplate} regra(s) ativa(s) sem template vinculado`, cta: { href: '/automacoes/regras', label: 'Revisar regras' } });
     }

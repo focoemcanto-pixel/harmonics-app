@@ -1,16 +1,18 @@
 'use client';
 import {useRef,useState,useEffect} from 'react';
-import {FileUp,Sparkles,Search,Check,ChevronLeft,ExternalLink,Trash2,Plus} from 'lucide-react';
+import {FileUp,Sparkles,Search,Check,ChevronLeft,ExternalLink,Trash2,Plus,Music2,ChevronUp,ChevronDown} from 'lucide-react';
 import {referenceQuery} from '@/lib/repertorio/import-draft.mjs';
 const field='w-full min-h-11 rounded-xl border border-white/10 bg-[#241b3d] px-3 py-2 text-sm text-white';
 const small='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold disabled:opacity-40';
 const primary='flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-bold disabled:opacity-40';
 export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}){
  const [source,setSource]=useState(''),[file,setFile]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[searching,setSearching]=useState(''),[error,setError]=useState(''),[reviewed,setReviewed]=useState(false),[notice,setNotice]=useState('');
+ const [editing,setEditing]=useState(false);
  const seq=useRef(0),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
  const eventId=item?.eventId;
  const headers=workspaceId?{'x-workspace-id':workspaceId}:{};
+ const moveRow=(index,delta)=>{setReviewed(false);setDraft(d=>{const rows=[...d.rows];const target=index+delta;if(target<0||target>=rows.length||rows[index].section!==rows[target].section)return d;[rows[index],rows[target]]=[rows[target],rows[index]];return {...d,rows};});};
  const patch=(index,changes)=>{setReviewed(false);setDraft(d=>({...d,rows:d.rows.map((r,i)=>i===index?{...r,...changes}:r)}));};
  async function request(payload){
   const isForm=payload instanceof FormData;
@@ -26,20 +28,22 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
  }
  async function autoReferences(rows,generation){
   setSearching('Buscando referências que faltam…');
-  let queried=0,failures=0;
+  let queried=0,failures=0;const cache=new Map();
   try{
    for(let i=0;i<rows.length;i++){
     if(!alive.current||generation!==seq.current)break;
     const r=rows[i];
-    if(r.candidates?.some(c=>c.score>=60)||queried>=10)continue;
-    queried++;
+    if(r.candidates?.some(c=>c.score>=60))continue;
+    const query=referenceQuery(r).toLowerCase();
+    if(!cache.has(query)&&queried>=10)continue;
     try{
-     const candidates=await fetchReferences(r);
+     let candidates=cache.get(query);
+     if(!candidates){queried++;candidates=await fetchReferences(r);cache.set(query,candidates);}
      if(!alive.current||generation!==seq.current)break;
      setDraft(d=>({...d,rows:d.rows.map((x,j)=>j===i?{...x,candidates:[...new Map([...(x.candidates||[]),...candidates].map(c=>[c.videoId,c])).values()]}:x)}));
     }catch{failures++;if(failures>=2)break;}
    }
-   if(alive.current&&generation===seq.current&&failures)setNotice('Algumas buscas externas falharam. Você pode buscar novamente por música.');
+   if(alive.current&&generation===seq.current&&(failures||queried>=10))setNotice('Algumas referências podem estar pendentes. Abra a edição para completar as buscas por música.');
   }finally{if(alive.current&&generation===seq.current)setSearching('');}
  }
  async function interpret(useAi=false){
@@ -51,8 +55,8 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
    if(file&&!source.trim()){const form=new FormData();form.append('file',file);form.append('eventId',eventId);form.append('useAi',String(useAi));p=await request(form);}
    else p=await request({eventId,text:source,useAi});
    if(!alive.current||generation!==seq.current)return;
-   setSource(p.sourceText||source);setFile(null);setDraft(p.draft);
-   if(p.needsAi)setNotice('Formato pouco estruturado. Confira o resultado ou use a interpretação com IA.');
+   setSource(p.sourceText||source);setFile(null);setDraft(p.draft);setEditing(false);
+   if(p.needsAi)setNotice(p.draft.rows.length?'Alguns trechos precisam de conferência. Confira as músicas e as orientações preservadas.':'O texto foi extraído, mas nenhum momento musical foi reconhecido. Revise o texto ou adicione as músicas. A IA é opcional.');
    if(p.draft.rows.length)await autoReferences(p.draft.rows,generation);
   }catch(e){if(alive.current)setError(e.message);}
   finally{if(alive.current)setBusy(false);}
@@ -89,8 +93,26 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
   {draft&&<div className="space-y-3">
    <div className="rounded-2xl border border-white/10 p-3"><h3 className="font-bold">Conferência · {draft.rows.length} músicas</h3><p className="mt-1 text-xs text-white/50">A referência é uma sugestão. Escolha a versão certa e confira a ordem. Nenhuma referência será assumida automaticamente.</p>
    {(draft.warnings||[]).map((w,i)=><p key={i} className="mt-2 text-xs text-amber-200">• {w}</p>)}</div>
-   {draft.rows.map((row,i)=><div key={i} className="space-y-2 rounded-2xl border border-white/10 bg-[#1e1535] p-3">
+   {!!draft.rows.length&&<div className="space-y-3">
+    <p className="text-xs font-bold uppercase tracking-wider text-violet-200">Prévia da grade Harmonics</p>
+    {['cortejo','cerimonia','saida'].map(section=>{
+      const list=draft.rows.map((row,index)=>({row,index})).filter(x=>x.row.section===section);
+      if(!list.length)return null;
+      return <div key={section} className="space-y-2"><div className="px-1 text-[13px] font-black uppercase tracking-wide text-violet-300">{{cortejo:'Cortejo',cerimonia:'Cerimônia',saida:'Saída'}[section]} · {list.length}</div>
+      {list.map(({row,index},i)=><div key={index} className="rounded-2xl border border-white/10 bg-[#1e1535] p-4">
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-violet-300/20 bg-violet-500/10 text-sm font-bold text-violet-200">{String(i+1).padStart(2,'0')}</span>
+          <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase text-white/50">{row.moment||'Momento a definir'}</p><p className="mt-1 break-words text-base font-bold">{row.title||'Música a definir'}</p>{row.artist&&<p className="mt-1 text-xs text-white/60">{row.artist}</p>}
+          {row.notes&&<p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-black/10 p-2 text-xs leading-5 text-white/70">{row.notes}</p>}
+          <p className="mt-2 text-xs text-white/50">{row.videoId?'Referência escolhida':row.candidates?.length?'Referências sugeridas · selecione na revisão':'Referência pendente'}</p></div>
+          {row.videoId?<a href={'https://www.youtube.com/watch?v='+row.videoId} target="_blank" rel="noopener noreferrer" aria-label="Ouvir referência" className={small}><Music2 size={16}/></a>:null}
+        </div>
+      </div>)}</div>;
+    })}
+    <button type="button" className={small+' w-full'} onClick={()=>setEditing(v=>!v)}>{editing?'Ocultar edição e referências':'Editar momentos e escolher referências'}</button>
+   </div>}
+   {(editing||!draft.rows.length)&&draft.rows.map((row,i)=><div key={i} className="space-y-2 rounded-2xl border border-white/10 bg-[#1e1535] p-3">
     <div className="flex items-center gap-2"><span className="text-xs font-bold text-violet-200">#{i+1}</span><select aria-label="Seção" value={row.section} disabled={busy||!!searching} onChange={e=>patch(i,{section:e.target.value})} className={field+' flex-1'}><option value="cortejo">Cortejo</option><option value="cerimonia">Cerimônia</option><option value="saida">Saída</option></select><button className={small} type="button" aria-label="Remover música" disabled={busy||!!searching} onClick={()=>{setDraft(d=>({...d,rows:d.rows.filter((_,j)=>i!==j)}));setReviewed(false);}}><Trash2 size={16}/></button></div>
+    <div className="flex gap-2"><button className={small} type="button" aria-label="Mover música para cima" disabled={busy||!!searching||i===0||draft.rows[i-1]?.section!==row.section} onClick={()=>moveRow(i,-1)}><ChevronUp size={16}/></button><button className={small} type="button" aria-label="Mover música para baixo" disabled={busy||!!searching||i===draft.rows.length-1||draft.rows[i+1]?.section!==row.section} onClick={()=>moveRow(i,1)}><ChevronDown size={16}/></button></div>
     <input className={field} aria-label="Momento" value={row.moment} disabled={busy||!!searching} onChange={e=>patch(i,{moment:e.target.value})} placeholder="Momento"/>
     <input className={field+' font-semibold'} aria-label="Música" value={row.title} disabled={busy||!!searching} onChange={e=>patch(i,{title:e.target.value,videoId:'',referenceTitle:'',referenceChannel:'',candidates:[]})} placeholder="Música"/>
     <input className={field} aria-label="Artista" value={row.artist} disabled={busy||!!searching} onChange={e=>patch(i,{artist:e.target.value,videoId:'',referenceTitle:'',referenceChannel:'',candidates:[]})} placeholder="Artista"/>
@@ -100,7 +122,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
     {!row.videoId&&<p className="text-xs text-amber-200">Referência ainda não escolhida.</p>}
     {row.videoId&&<button type="button" className={small} disabled={busy||!!searching} onClick={()=>patch(i,{videoId:'',referenceTitle:'',referenceChannel:''})}>Retirar referência</button>}
    </div>)}
-   <button type="button" disabled={busy||!!searching||draft.rows.length>=60} onClick={()=>{setReviewed(false);setDraft(d=>({...d,rows:[...d.rows,{section:'cerimonia',moment:'',title:'',artist:'',notes:'',videoId:'',candidates:[]}]}));}} className={small+' w-full'}><Plus size={16}/> Adicionar música</button>
+   <button type="button" disabled={busy||!!searching||draft.rows.length>=60} onClick={()=>{setEditing(true);setReviewed(false);setDraft(d=>({...d,rows:[...d.rows,{section:'cerimonia',moment:'',title:'',artist:'',notes:'',videoId:'',candidates:[]}]}));}} className={small+' w-full'}><Plus size={16}/> Adicionar música</button>
    <label className="block rounded-2xl border border-white/10 p-3"><span className="font-semibold">Falas, escolhas e orientações gerais</span><textarea className={field+' mt-2 min-h-32'} value={draft.notes||''} disabled={busy||!!searching} onChange={e=>{setReviewed(false);setDraft(d=>({...d,notes:e.target.value}));}}/></label>
    <label className="flex items-start gap-2 text-sm text-white/75"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)} disabled={busy||!!searching}/><span>Conferi músicas, versões, momentos, pendências e orientações. Quero salvar como rascunho para revisão dos noivos.</span></label>
    <button type="button" disabled={!reviewed||busy||!!searching||!draft.rows.length} onClick={save} className={primary}><Check size={17}/> Salvar rascunho</button>

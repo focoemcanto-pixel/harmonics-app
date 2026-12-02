@@ -6,7 +6,7 @@ import { extractYoutubeId } from '../../lib/membro/membro-invites';
 const CONTROL_BUTTON_CLASS = 'min-h-12 min-w-0 touch-manipulation rounded-[18px] px-3 py-4 text-[13px] font-black text-white transition active:scale-[0.98]';
 const TRACK_BUTTON_BASE_CLASS = 'block min-h-16 w-full touch-manipulation rounded-[22px] border px-4 py-4 text-left transition active:scale-[0.99]';
 
-function YoutubePlaybackFrame({ title, isPlaying, thumbnailUrl, onTogglePlay }) {
+function YoutubePlaybackFrame({ title, isPlaying, thumbnailUrl, onTogglePlay, aboveSummary = false }) {
   return (
     <button type="button" onClick={onTogglePlay} className="w-full overflow-hidden rounded-[18px] border border-white/10 bg-black/45 text-left active:scale-[0.99]">
       <div className="relative aspect-video w-full">
@@ -93,7 +93,7 @@ export default function MembroPlayerModal({ open, eventTitle, playlist = [], cur
 
   if (!open) return null;
 
-  return <div className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-[4px]"><div className="flex min-h-[100dvh] items-end justify-center pt-[env(safe-area-inset-top,0px)] lg:min-h-screen lg:items-center lg:p-6"><div className="flex h-[min(92dvh,calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-full min-h-0 flex-col overflow-hidden rounded-t-[30px] border border-white/10 bg-[#0b1020] text-white shadow-[0_24px_80px_rgba(0,0,0,0.45)] lg:h-auto lg:max-h-[92vh] lg:max-w-5xl lg:rounded-[30px]">
+  return <div className={`fixed inset-0 ${aboveSummary ? 'z-[190]' : 'z-[150]'} bg-black/70 backdrop-blur-[4px]`}><div className="flex min-h-[100dvh] items-end justify-center pt-[env(safe-area-inset-top,0px)] lg:min-h-screen lg:items-center lg:p-6"><div className="flex h-[min(92dvh,calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-full min-h-0 flex-col overflow-hidden rounded-t-[30px] border border-white/10 bg-[#0b1020] text-white shadow-[0_24px_80px_rgba(0,0,0,0.45)] lg:h-auto lg:max-h-[92vh] lg:max-w-5xl lg:rounded-[30px]">
     <div className="shrink-0 border-b border-white/10 px-5 py-4 lg:px-6"><div className="flex items-start justify-between gap-4"><div className="min-w-0 flex-1"><div className="text-[12px] font-black uppercase tracking-[0.12em] text-fuchsia-200/70">Playlist do repertório</div><h3 className="mt-2 truncate text-[24px] font-black tracking-[-0.04em] text-white sm:text-[28px]">{eventTitle || 'Repertório'}</h3></div><button type="button" onClick={onClose} aria-label="Minimizar player" className="min-h-11 shrink-0 touch-manipulation rounded-[16px] border border-white/10 bg-white/10 px-4 py-3 text-[14px] font-black text-white transition active:scale-[0.98]">▾ Minimizar</button></div></div>
     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)] pt-5 [-webkit-overflow-scrolling:touch] lg:hidden"><div className="flex min-w-0 flex-col gap-5"><PlayerStatusBadge isPlaying={isPlaying} /><NowPlayingCard currentTrack={currentTrack} /><div className="relative aspect-video w-full overflow-hidden rounded-[18px] border border-white/10 bg-black">
                 <div id="harmonics-visible-player-host" className="absolute inset-0" />

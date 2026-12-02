@@ -1,13 +1,13 @@
 'use client';
 import {useRef,useState,useEffect} from 'react';
 import {FileUp,Sparkles,Search,Check,ChevronLeft,ExternalLink,Trash2,Plus,Music2,ChevronUp,ChevronDown} from 'lucide-react';
-import {referenceQuery} from '@/lib/repertorio/import-draft.mjs';
+import {referenceQuery,chooseReference} from '@/lib/repertorio/import-draft.mjs';
 const field='w-full min-h-11 rounded-xl border border-white/10 bg-[#241b3d] px-3 py-2 text-sm text-white';
 const small='inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-semibold disabled:opacity-40';
 const primary='flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-bold disabled:opacity-40';
-export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}){
+export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved,renderRow,onPreviewTrack}){
  const [source,setSource]=useState(''),[file,setFile]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[searching,setSearching]=useState(''),[error,setError]=useState(''),[reviewed,setReviewed]=useState(false),[notice,setNotice]=useState('');
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState(false),[referenceIndex,setReferenceIndex]=useState(null),[referenceText,setReferenceText]=useState('');
  const seq=useRef(0),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
  const eventId=item?.eventId;
@@ -19,8 +19,8 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
   const res=await fetch('/api/membro/repertoire-import',{method:'POST',headers:{...headers,...(isForm?{}:{'Content-Type':'application/json'})},body:isForm?payload:JSON.stringify(payload),cache:'no-store'});
   const p=await res.json().catch(()=>({}));if(!res.ok||!p.ok)throw Error(p.error||'Não foi possível concluir a importação.');return p;
  }
- async function fetchReferences(row){
-  const query=referenceQuery(row);
+ async function fetchReferences(row,override){
+  const query=override?.trim()||referenceQuery(row);
   if(!query.trim())return [];
   const res=await fetch('/api/youtube/search?q='+encodeURIComponent(query),{cache:'no-store',signal:AbortSignal.timeout(10000)});
   const p=await res.json().catch(()=>({}));if(!res.ok||!p.ok)throw Error('Busca YouTube indisponível.');
@@ -33,6 +33,9 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
    for(let i=0;i<rows.length;i++){
     if(!alive.current||generation!==seq.current)break;
     const r=rows[i];
+    if(r.videoId)continue;
+    const known=chooseReference(r,r.candidates);
+    if(known){setDraft(d=>({...d,rows:d.rows.map((x,j)=>j===i&&!x.videoId?{...x,videoId:known.videoId,referenceTitle:known.title,referenceChannel:known.channelTitle||''}:x)}));continue;}
     if(r.candidates?.some(c=>c.score>=60))continue;
     const query=referenceQuery(r).toLowerCase();
     if(!cache.has(query)&&queried>=10)continue;
@@ -40,7 +43,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
      let candidates=cache.get(query);
      if(!candidates){queried++;candidates=await fetchReferences(r);cache.set(query,candidates);}
      if(!alive.current||generation!==seq.current)break;
-     setDraft(d=>({...d,rows:d.rows.map((x,j)=>j===i?{...x,candidates:[...new Map([...(x.candidates||[]),...candidates].map(c=>[c.videoId,c])).values()]}:x)}));
+     setDraft(d=>({...d,rows:d.rows.map((x,j)=>{if(j!==i)return x;const all=[...new Map([...(x.candidates||[]),...candidates].map(c=>[c.videoId,c])).values()];const chosen=chooseReference(x,all);return {...x,candidates:all,...(chosen?{videoId:chosen.videoId,referenceTitle:chosen.title,referenceChannel:chosen.channelTitle||''}:{})};})}));
     }catch{failures++;if(failures>=2)break;}
    }
    if(alive.current&&generation===seq.current&&(failures||queried>=10))setNotice('Algumas referências podem estar pendentes. Abra a edição para completar as buscas por música.');
@@ -55,16 +58,16 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
    if(file&&!source.trim()){const form=new FormData();form.append('file',file);form.append('eventId',eventId);form.append('useAi',String(useAi));p=await request(form);}
    else p=await request({eventId,text:source,useAi});
    if(!alive.current||generation!==seq.current)return;
-   setSource(p.sourceText||source);setFile(null);setDraft(p.draft);setEditing(false);
+   setSource(p.sourceText||source);setFile(null);setDraft(p.draft);setEditing(false);setReferenceIndex(null);
    if(p.needsAi)setNotice(p.draft.rows.length?'Alguns trechos precisam de conferência. Confira as músicas e as orientações preservadas.':'O texto foi extraído, mas nenhum momento musical foi reconhecido. Revise o texto ou adicione as músicas. A IA é opcional.');
    if(p.draft.rows.length)await autoReferences(p.draft.rows,generation);
   }catch(e){if(alive.current)setError(e.message);}
   finally{if(alive.current)setBusy(false);}
  }
- async function searchRow(index){
+ async function searchRow(index,query){
   if(busy||searching)return;
   const row=draft.rows[index];setSearching(row.title||'Música');setError('');
-  try{const found=await fetchReferences(row);if(alive.current)patch(index,{candidates:[...new Map([...(row.candidates||[]),...found].map(c=>[c.videoId,c])).values()]});}
+  try{const found=await fetchReferences(row,query);if(alive.current)patch(index,{candidates:[...new Map([...(row.candidates||[]),...found].map(c=>[c.videoId,c])).values()]});}
   catch(e){if(alive.current)setError(e.message);}
   finally{if(alive.current)setSearching('');}
  }
@@ -91,7 +94,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
   {notice&&<p role="status" className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">{notice}</p>}
   {searching&&<p role="status" className="text-xs text-violet-200">{searching}</p>}
   {draft&&<div className="space-y-3">
-   <div className="rounded-2xl border border-white/10 p-3"><h3 className="font-bold">Conferência · {draft.rows.length} músicas</h3><p className="mt-1 text-xs text-white/50">A referência é uma sugestão. Escolha a versão certa e confira a ordem. Nenhuma referência será assumida automaticamente.</p>
+   <div className="rounded-2xl border border-white/10 p-3"><h3 className="font-bold">Conferência · {draft.rows.length} músicas</h3><p className="mt-1 text-xs text-white/50">Referências inequívocas são pré-selecionadas. Toque na música para ouvir e confira a versão; as demais ficam pendentes.</p>
    {(draft.warnings||[]).map((w,i)=><p key={i} className="mt-2 text-xs text-amber-200">• {w}</p>)}</div>
    {!!draft.rows.length&&<div className="space-y-3">
     <p className="text-xs font-bold uppercase tracking-wider text-violet-200">Prévia da grade Harmonics</p>
@@ -99,14 +102,23 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
       const list=draft.rows.map((row,index)=>({row,index})).filter(x=>x.row.section===section);
       if(!list.length)return null;
       return <div key={section} className="space-y-2"><div className="px-1 text-[13px] font-black uppercase tracking-wide text-violet-300">{{cortejo:'Cortejo',cerimonia:'Cerimônia',saida:'Saída'}[section]} · {list.length}</div>
-      {list.map(({row,index},i)=><div key={index} className="rounded-2xl border border-white/10 bg-[#1e1535] p-4">
-        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-violet-300/20 bg-violet-500/10 text-sm font-bold text-violet-200">{String(i+1).padStart(2,'0')}</span>
-          <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase text-white/50">{row.moment||'Momento a definir'}</p><p className="mt-1 break-words text-base font-bold">{row.title||'Música a definir'}</p>{row.artist&&<p className="mt-1 text-xs text-white/60">{row.artist}</p>}
-          {row.notes&&<p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-black/10 p-2 text-xs leading-5 text-white/70">{row.notes}</p>}
-          <p className="mt-2 text-xs text-white/50">{row.videoId?'Referência escolhida':row.candidates?.length?'Referências sugeridas · selecione na revisão':'Referência pendente'}</p></div>
-          {row.videoId?<a href={'https://www.youtube.com/watch?v='+row.videoId} target="_blank" rel="noopener noreferrer" aria-label="Ouvir referência" className={small}><Music2 size={16}/></a>:null}
-        </div>
-      </div>)}</div>;
+      {list.map(({row,index},i)=>{
+        const mapped={id:'preview-'+index,item_order:index+1,section:row.section,musica:row.title,artists:row.artist,momento:row.moment,quemEntra:row.moment,observacao:row.notes,reference_video_id:row.videoId,referencia:row.videoId?'https://www.youtube.com/watch?v='+row.videoId:''};
+        const preview=(candidate)=>onPreviewTrack?.({...mapped,reference_video_id:candidate.videoId,referencia:'https://www.youtube.com/watch?v='+candidate.videoId});
+        const choose=(c)=>patch(index,{videoId:c.videoId,referenceTitle:c.title,referenceChannel:c.channelTitle||''});
+        return <div key={index} className="space-y-2">
+          {renderRow?.(mapped,i,index+1,()=>{if(row.videoId)preview({videoId:row.videoId});})}
+          <div className="rounded-xl border border-white/10 p-2">
+            <button type="button" className={small+' w-full'} onClick={()=>{setReferenceIndex(referenceIndex===index?null:index);setReferenceText(referenceQuery(row));}}><Music2 size={16}/>{row.videoId?'Conferir ou trocar referência':row.candidates?.length?'Conferir referências sugeridas':'Buscar referência pendente'}</button>
+            {row.videoId&&<p className="mt-1 text-xs text-violet-200">{row.referenceTitle||'Referência selecionada'} {row.referenceChannel?' · '+row.referenceChannel:''}</p>}
+            {referenceIndex===index&&<div className="mt-2 space-y-2">
+              <div className="flex gap-2"><input className={field+' flex-1 min-w-0'} aria-label="Pesquisar música no YouTube" value={referenceText} onChange={e=>setReferenceText(e.target.value)} disabled={busy||!!searching}/><button type="button" className={small} disabled={busy||!!searching||!referenceText.trim()} onClick={()=>searchRow(index,referenceText)}><Search size={16}/> Buscar</button></div>
+              {(row.candidates||[]).map(c=><div key={c.videoId} className="flex items-center gap-2 rounded-xl border border-white/10 p-2"><button type="button" className="min-w-0 flex-1 break-words text-left text-xs" onClick={()=>preview(c)}><span className="block font-semibold">{c.title}</span><span className="text-white/60">{c.source} · {c.channelTitle||''} · Ouvir</span></button><button type="button" className={small} disabled={busy||!!searching} onClick={()=>choose(c)}>{row.videoId===c.videoId?<Check size={16}/>: 'Selecionar'}</button></div>)}
+              {row.videoId&&<button type="button" className={small} disabled={busy||!!searching} onClick={()=>patch(index,{videoId:'',referenceTitle:'',referenceChannel:''})}>Retirar referência</button>}
+            </div>}
+          </div>
+        </div>;
+      })}</div>;
     })}
     <button type="button" className={small+' w-full'} onClick={()=>setEditing(v=>!v)}>{editing?'Ocultar edição e referências':'Editar momentos e escolher referências'}</button>
    </div>}

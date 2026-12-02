@@ -58,3 +58,13 @@ test('visão econômica mantém cachês, outros custos e agregado futuro', () =>
  assert.deepEqual([dec.musician,dec.other],[600000,0]);
  assert.deepEqual(d.future,{contract:1000000,musician:600000,other:0,result:400000,events:1});
 });
+
+test('confirmed future events use registered costs until checked, never changing actual cash or duplicating forecasts',()=>{
+ const es=[{id:'a',event_date:'2026-12-05',status:'Confirmado',agreed_amount:1200,musician_cost:700},{id:'b',event_date:'2026-12-12',status:'Confirmado',agreed_amount:2300,musician_cost:1050,extra_transport_cost:200},{id:'c',event_date:'2026-12-19',status:'Confirmado',agreed_amount:2000,musician_cost:1050},{id:'d',event_date:'2026-12-23',status:'Confirmado',agreed_amount:3050,musician_cost:700,sound_cost:500,extra_transport_cost:200},{id:'cancel',event_date:'2026-12-25',status:'Cancelado',agreed_amount:5000,musician_cost:2000},{id:'lead',event_date:'2026-12-25',status:'Pendente',agreed_amount:5000,musician_cost:2000}];
+ const entries=[{id:'ra',event_id:'a',kind:'receipt',amount_cents:60000,occurred_on:'2026-11-10',in_opening:true},{id:'rd',event_id:'d',kind:'receipt',amount_cents:177500,occurred_on:'2026-11-15',in_opening:true}];
+ let d=financeDecision(es,[],entries,settings,'2026-12-02'),m=d.months.find(x=>x.month==='2026-12');
+ assert.deepEqual([m.receivable,m.commitments,m.coverage,d.cash],[617500,440000,177500,900000]);
+ assert.equal(d.unchecked,5);
+ d=financeDecision(es,[sheet('a',120000,35000)],entries,settings,'2026-12-02');m=d.months.find(x=>x.month==='2026-12');
+ assert.deepEqual([m.receivable,m.commitments,m.coverage,d.cash],[617500,405000,212500,900000]);
+});

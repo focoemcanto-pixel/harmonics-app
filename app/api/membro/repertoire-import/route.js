@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {getSupabaseAdmin} from '@/lib/supabase-admin';
-import {requireWorkspaceAdmin} from '@/lib/api/require-workspace-access';
+import {requireScheduleManagerAccess} from '@/lib/api/require-schedule-manager-access';
+import {canImportRepertoire} from '@/lib/repertorio/import-permissions.mjs';
 import {parseStructured,validateDraft,catalogCandidates} from '@/lib/repertorio/import-draft.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -48,8 +49,8 @@ async function checkEmpty(db,eventId,workspaceId){
 export async function POST(request){
  try{
   const db=getSupabaseAdmin();
-  const auth=await requireWorkspaceAdmin({supabase:db,request,logPrefix:'[REPERTOIRE_IMPORT]'});
-  if(!auth.ok)return fail(auth.error||'Acesso exclusivo do administrador.',auth.status||403);
+  const auth=await requireScheduleManagerAccess({supabase:db,request,logPrefix:'[REPERTOIRE_IMPORT]'});
+  if(!canImportRepertoire(auth))return fail(auth.error||'Você não tem permissão para importar repertórios.',auth.status||403);
   const type=request.headers.get('content-type')||'';
   const form=type.includes('multipart/form-data')?await request.formData():null;
   const body=form?null:await request.json().catch(()=>({}));

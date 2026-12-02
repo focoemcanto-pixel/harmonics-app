@@ -1,3 +1,4 @@
+import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { isAntesalaAuthorized, isAntesalaSection } from '@/lib/cliente/antesala-authorization';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -978,6 +979,7 @@ export async function POST(request) {
       status,
       savedItems: itemsWithCatalogLink.length,
       locked: isLocked,
+      fullReview: projectRepertoireReview(itemsWithCatalogLink, configPayload),
     };
     logInfo('CLIENTE_REPERTORIO', 'SAVE_RESULT', {
       eventId,

@@ -1,3 +1,4 @@
+import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { buildPaymentProofHref } from '@/lib/payments/public-proof-url';
 import { buildContractPdfHref } from '@/lib/contracts/public-file-url';
 import { isAntesalaAuthorized } from '@/lib/cliente/antesala-authorization';
@@ -1925,6 +1926,7 @@ export default async function ClienteTokenPage({ params, searchParams }) {
       receptivoDuracaoTravada: Boolean(hasContractedReception),
       pdfUrl: repertorioPdfUrl,
       repertoireToken: repertorioTokenValue,
+      fullReview: projectRepertoireReview(items, config),
 
       initialState: {
         mode: finalIsWedding ? 'wedding' : 'custom',

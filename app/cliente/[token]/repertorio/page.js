@@ -1,3 +1,4 @@
+import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { isAntesalaAuthorized } from '@/lib/cliente/antesala-authorization';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
@@ -56,6 +57,8 @@ const CLIENT_REPERTOIRE_ITEMS_SELECT_FIELDS = [
   'event_id',
   'section',
   'item_order',
+  'type',
+  'group_name',
   'label',
   'who_enters',
   'moment',
@@ -882,6 +885,7 @@ export default async function ClienteRepertorioPage({ params }) {
       receptivoDuracaoTravada: Boolean(hasContractedReception),
       pdfUrl: repertorioPdfUrl,
       repertoireToken: tokenRow?.token || '',
+      fullReview: itemsResp?.error || configResp?.error || !itemsResp || !configResp ? null : projectRepertoireReview(items, config),
 
       initialState: {
         mode: isWedding ? 'wedding' : 'custom',

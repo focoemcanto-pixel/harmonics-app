@@ -7,6 +7,8 @@ import { supabase } from '../../lib/supabase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ReferenceSearchInput from '../repertorio/ReferenceSearchInput';
+import ClientFullRepertoireReview, { ClientReviewButton } from './ClientFullRepertoireReview';
+import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import {
   formatDateBR,
   formatLongDateBR,
@@ -1293,6 +1295,9 @@ function formatClientRepertoireStatusLabel(status) {
 
 
 function InicioTab({ data, setActiveTab, selectedSongs }) {
+  const [reviewOpen,setReviewOpen]=useState(false);
+  const savedReview=data?.repertorio?.fullReview;
+  const hasSavedReview=Boolean(savedReview&&(savedReview.rows?.some(r=>r.title||r.reference||r.videoId||r.notes||r.genres||r.artists)||isRepertorioTravado(data.repertorio.status,data.repertorio.isLocked)||['RASCUNHO','EM_EDICAO'].includes(String(data.repertorio.status).toUpperCase())));
   const supportWhatsAppUrl = buildWhatsAppUrl(
     data?.suporteWhatsapp,
     data?.suporteWhatsappMensagem || ''
@@ -1345,6 +1350,8 @@ function InicioTab({ data, setActiveTab, selectedSongs }) {
           >
             Abrir repertório
           </button>
+          {hasSavedReview&&<ClientReviewButton className="mt-3" onClick={()=>setReviewOpen(true)}/>}
+          <ClientFullRepertoireReview data={data} snapshot={savedReview} open={reviewOpen} onClose={()=>setReviewOpen(false)}/>
         </SectionCard>
 
         <SectionCard>
@@ -1702,6 +1709,12 @@ function RepertorioTab({
   
 
   const [step, setStep] = useState(1);
+  const [fullReview,setFullReview]=useState(null);
+  function openFullReview(preview=false){
+    const snapshot=preview?projectRepertoireReview(buildItemsPayload(),buildConfigPayload()):data.repertorio?.fullReview;
+    if(!snapshot){showToast('Não foi possível localizar o repertório registrado. Atualize a página.','error');return;}
+    setFullReview({snapshot,preview});
+  }
 
   const initialState = data?.repertorio?.initialState || {};
   const draftStorageKey = useMemo(
@@ -3155,6 +3168,8 @@ async function handleRequestReview() {
 
   return (
     <div className="space-y-4">
+      <ClientFullRepertoireReview data={data} snapshot={fullReview?.snapshot} preview={fullReview?.preview===true} open={!!fullReview} onClose={()=>setFullReview(null)}/>
+      {!travado&&data.repertorio?.fullReview&&['RASCUNHO','EM_EDICAO','LIBERADO'].includes(statusNormalizado)&&<ClientReviewButton onClick={()=>openFullReview(false)}/>}
       {!hasBackendRepertorio && showLocalDraftBanner ? (
         <section className="overflow-hidden rounded-[24px] border border-violet-200 bg-[linear-gradient(135deg,#f7f2ff_0%,#ffffff_58%,#f3ecff_100%)] p-4 shadow-[0_12px_30px_rgba(91,33,182,0.12)]">
           <div className="flex items-start gap-3">
@@ -3398,6 +3413,7 @@ async function handleRequestReview() {
           </div>
 
           <div className="mt-5 space-y-3">
+            <ClientReviewButton label="Conferir escolhas atuais" onClick={()=>openFullReview(true)}/>
             <button
               type="button"
               onClick={() => saveRepertorio('draft')}
@@ -3902,6 +3918,7 @@ async function handleRequestReview() {
               />
               <RowInfo icon="✨" label="Músicas no repertório" value={String(renderedRepertorioItems.length)} />
             </div>
+            <ClientReviewButton className="mt-4" label="Conferir escolhas atuais" onClick={()=>openFullReview(true)}/>
           </SectionCard>
 
           <div className="space-y-3">
@@ -3948,6 +3965,11 @@ async function handleRequestReview() {
             </div>
           </SectionCard>
 
+          <SectionCard>
+            <div className="text-[18px] font-black text-[#241a14]">Nosso repertório</div>
+            <p className="mt-2 text-[14px] leading-6 text-[#6f5d51]">Confira todas as escolhas, referências e orientações registradas, sem alterar o repertório.</p>
+            <ClientReviewButton className="mt-4" onClick={()=>openFullReview(false)}/>
+          </SectionCard>
           {isWedding ? (
             <SectionCard>
               <div className="mb-4 text-[18px] font-black text-[#241a14]">Resumo do cortejo</div>
@@ -5820,6 +5842,7 @@ export default function ClienteHome({ data, initialTab = 'inicio', guideQuery = 
           repertorio: {
             ...prev.repertorio,
             status: nextStatus,
+            fullReview: result.fullReview || prev.repertorio?.fullReview,
             isLocked: isLockedByBackend || isFinalizedByStatus,
             liberadoParaEdicao: !isFinalized,
             enviadoEm: isFinalized

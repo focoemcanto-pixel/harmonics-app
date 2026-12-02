@@ -3,9 +3,10 @@ import {useRef,useState,useEffect,useMemo} from 'react';
 import {ArrowLeft,BookOpen,CheckCircle2,Search,Upload,Music2,ChevronDown,FileText,ShieldCheck,X} from 'lucide-react';
 import {readMusicFile,suggestTrack,preparationStats} from '@/lib/live/preparation.mjs';
 import {songKey} from '@/lib/live/session.mjs';
+import LrclibPilot from '@/components/membro/LrclibPilot';
 
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold disabled:opacity-35';
-export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest}){
+export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest,onLookupVersions}){
  const input=useRef(null),counter=useRef(0);
  const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false),[suggesting,setSuggesting]=useState(false),[notice,setNotice]=useState('');
  const stats=useMemo(()=>preparationStats(tracks,materials),[tracks,materials]);
@@ -69,6 +70,7 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
     <div className="mt-4 grid grid-cols-2 gap-3">{[['Letras',stats.lyrics],['Cifras',stats.chords]].map(([label,count])=><div key={label} className="rounded-xl bg-black/20 p-3"><div className="text-xs text-white/60">{label}</div><div className="mt-1 text-xl font-semibold tabular-nums">{count}<span className="text-sm text-white/40"> / {stats.total}</span></div><div className="mt-2 h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400" style={{width:(stats.total?count/stats.total*100:0)+'%'}}/></div></div>)}</div>
     <p className="mt-3 text-xs text-white/50">Tons informados: {stats.keys} de {tracks.length} entradas. Instrumentais podem não precisar de letra.</p>
    </section>
+   <LrclibPilot tracks={tracks} materials={materials} connected={connected} onLookup={onLookupVersions}/>
    <section className="rounded-2xl border border-violet-400/20 bg-[#15101e] p-4">
     <h2 className="font-semibold">Encontrar material automaticamente</h2>
     <p className="mt-1 text-sm text-white/60">Consulta a fonte autorizada e compara as referências do repertório. Você confere antes de aprovar.</p>

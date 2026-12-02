@@ -7,6 +7,7 @@ import { buildTracks, transition } from '@/lib/live/session.mjs';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
 import {prepareBatch} from '@/lib/live/preparation.mjs';
+import {lookupVersions} from '@/lib/live/lrclib-pilot.mjs';
 import {providerConfig,sourceCandidates,fetchAuthorizedCatalog} from '@/lib/live/authorized-source.mjs';
 
 export const dynamic='force-dynamic';
@@ -56,6 +57,8 @@ async function snapshot(db,event){
   return {event_id:event.id,workspace_id:event.workspace_id,status:'ready',version:0,original_tracks:tracks,tracks,current_track_id:tracks[0]?.id||null,scheduled_at:scheduled&&!isNaN(+scheduled)?scheduled.toISOString():null,started_at:null,finished_at:null,audit_log:[]};
 }
 const catalogCache=new Map();
+const lrclibCache=new Map();
+let lrclibBusy=false,lrclibNextAt=0;
 async function getMusicIndex(db,workspaceId,force=false){
   const cached=catalogCache.get(workspaceId);
   if(!force&&cached&&cached.until>Date.now())return cached.index;
@@ -99,6 +102,26 @@ export async function POST(req,ctx){
     const x=await load(req,ctx);if(x.error)return x.error;
     const {db,event,auth}=x;let {session}=x;
     const body=await req.json().catch(()=>({}));
+    if(body.action==='lrclib_versions'){
+      if(!auth.canControl)return fail('Apenas o responsável pode consultar versões.',403);
+      const s=session||await snapshot(db,event);
+      const track=s.tracks.find(t=>t.id===body.trackId);
+      if(!track)return fail('Música não encontrada.',404);
+      const key=JSON.stringify([track.title,track.artist,track.durationSeconds||null]);
+      const cached=lrclibCache.get(key);
+      if(cached&&cached.until>Date.now())return reply({ok:true,versions:cached.versions,cached:true});
+      if(lrclibBusy||Date.now()<lrclibNextAt)return reply({ok:false,error:'Aguarde a pausa da consulta LRCLIB.',retryAfter:Math.max(1,Math.ceil((lrclibNextAt-Date.now())/1000))},429);
+      lrclibBusy=true;
+      try{
+        const versions=await lookupVersions(track,fetch,process.env.LRCLIB_API_KEY||'');
+        if(lrclibCache.size>=500)lrclibCache.delete(lrclibCache.keys().next().value);
+        lrclibCache.set(key,{versions,until:Date.now()+3600000});
+        return reply({ok:true,versions});
+      }catch(e){
+        if(e.retryAfter){lrclibNextAt=Date.now()+e.retryAfter*1000;return reply({ok:false,error:e.message,retryAfter:e.retryAfter},429);}
+        return fail('Não foi possível consultar LRCLIB. Tente mais tarde.',502);
+      }finally{lrclibBusy=false;lrclibNextAt=Math.max(lrclibNextAt,Date.now()+350);}
+    }
     if(body.action==='suggest_materials'){
       if(!auth.canControl)return fail('Apenas o responsável pode consultar a fonte.',403);
       const config=providerConfig(process.env,event.workspace_id);

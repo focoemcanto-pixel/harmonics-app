@@ -89,6 +89,10 @@ export async function POST(request) {
     const stageKey = String(originalLog.metadata?.stageKey || '').trim() || null;
     const eventType = String(originalLog.metadata?.eventType || originalLog.rule?.event_type || '').trim();
 
+    if (eventType === 'repertoire_ready_member') {
+      return NextResponse.json({ok:false,error:'Confirme a entrega no WhatsApp antes de qualquer reenvio. A reserva individual foi mantida para evitar duplicidade.'},{status:409});
+    }
+
     if (!entityId || !eventType) {
       return NextResponse.json(
         { ok: false, error: 'Dados insuficientes para retry (entity_id ou event_type ausente)' },

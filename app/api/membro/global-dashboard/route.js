@@ -30,6 +30,7 @@ const REPERTOIRE_CONFIG_SELECT = [
   'reception_genres',
   'reception_artists',
   'reception_notes',
+  'general_notes',
 ].join(', ');
 
 const REPERTOIRE_ITEMS_SELECT = [

@@ -1867,6 +1867,9 @@ export default function MembroPage() {
       />
 
       <MembroRepertorioResumoModal
+        canImport={Boolean(member?.isAdmin && !isMemberPanelDemoGuide)}
+        workspaceId={member?.workspace_id || member?.workspaceId || ''}
+        onImported={()=>{setRepertorioResumoOpen(false);setRepertorioResumoItem(null);toast.success('Rascunho importado. Abra o repertório para conferir.');void loadDashboardData(member);}}
         canCurate={Boolean((member?.isAdmin || member?.canAddCuratedSongs) && !isMemberPanelDemoGuide)}
         open={repertorioResumoOpen}
         item={repertorioResumoItem}

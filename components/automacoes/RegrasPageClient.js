@@ -426,6 +426,7 @@ function getPresetFromRule(rule) {
 }
 
 function getEventLabel(eventType) {
+  if(eventType==='repertoire_ready_member')return 'Repertório disponível para estudo · músico';
   if(eventType==='schedule_manager_alerts')return 'Gestor de escalas · nova agenda e lembrete';
   return EVENT_TYPES.find((e) => e.value === eventType)?.label || eventType;
 }
@@ -1242,7 +1243,7 @@ export default function RegrasPageClient() {
                     <td className="px-4 py-3 text-slate-700">{getRecipientLabel(regra.recipient_type)}</td>
                     <td className="px-4 py-3">
                       <span className={classNames('rounded-full px-3 py-1 text-xs font-bold', isScheduledRule(regra) ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}>
-                        {regra.event_type==='schedule_manager_alerts'?'A cada 5 min':isScheduledRule(regra) ? 'Programado' : 'Instantâneo'}
+                        {['schedule_manager_alerts','repertoire_ready_member'].includes(regra.event_type)?'A cada 5 min':isScheduledRule(regra) ? 'Programado' : 'Instantâneo'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-500">{formatarData(regra.updated_at || regra.created_at)}</td>

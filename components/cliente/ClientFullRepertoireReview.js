@@ -3,8 +3,8 @@ import {useEffect,useRef} from 'react';
 import {ArrowLeft,BookOpen,Heart,Music2,Play,ChevronDown} from 'lucide-react';
 import {buildReviewModel,safeReviewReference} from '@/lib/cliente/full-repertoire-review.mjs';
 import {formatLongDateBR} from '@/lib/cliente/repertorio';
-export function ClientReviewButton({onClick,className=''}) {
- return <button type="button" onClick={onClick} className={'flex min-h-14 w-full items-center justify-between gap-3 rounded-[20px] bg-[#39264f] px-4 py-3 text-left text-white shadow-[0_10px_25px_rgba(57,38,79,0.15)] transition active:scale-[0.99] '+className}><BookOpen size={21}/><span className="flex-1"><span className="block text-[14px] font-bold">Conferir repertório completo</span><span className="block text-xs text-white/65">Músicas, momentos e orientações</span></span><span aria-hidden="true">→</span></button>;
+export function ClientReviewButton({onClick,className='',label='Conferir repertório completo'}) {
+ return <button type="button" onClick={onClick} className={'flex min-h-14 w-full items-center justify-between gap-3 rounded-[20px] bg-[#39264f] px-4 py-3 text-left text-white shadow-[0_10px_25px_rgba(57,38,79,0.15)] transition active:scale-[0.99] '+className}><BookOpen size={21}/><span className="flex-1"><span className="block text-[14px] font-bold">{label}</span><span className="block text-xs text-white/65">Músicas, momentos e orientações</span></span><span aria-hidden="true">→</span></button>;
 }
 function Detail({label,value}){return <div className="rounded-xl bg-[#faf6ef] p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-[#806847]">{label}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-[#453b38]">{value}</p></div>;}
 function MusicRow({row,index}){

@@ -27,3 +27,26 @@ test('catalog matches and explicit version search',()=>{
  assert.equal(found[0].videoId,'12345678901');
  assert.equal(referenceQuery(row),'Ordinary Alex Warren instrumental');
 });
+
+test('freeform PDF: nested headings, seven songs, line wraps, duplicate tribute, pending decision and medley ambiguity',()=>{
+ const input='ENTRADA: CRIANÇA COM A PLAQUINHA: Canção A\n\nMÃE DA NOIVA + PAI DO NOIVO: Canção B.\n\nDEPOIS PADRINHOS E MADRINHAS:\n\nCanção 1.\nCanção 2\nCanção 3.\nANDREA BOCELLI – COM TE PARTIRÓ.\nCanção 5.\nCanção 6.\nCanção 7\nOUTROS LOUVORES CASO NECESSITE – INDICAÇÃO.\n\nHOMENAGEM PÓSTUMA: Canção C –\nTIAGO IORC – USA PARA AS DUAS ENTRADAS.\n\nENTRADA DO NOIVO + MÃE DO NOIVO: Canção D/Canção E.\n\nFLORISTA: Canção F.\nBÍBLIA: Canção G.\nPOMBA DO ESPÍRITO SANTO: Canção H.\n\nCRIANÇA ANUNCIANDO A MINHA ENTRADA: Canção I – Artista.\n\nEU ENTRO: MACHA NUPCIAL + ALELUIA.\n\nNO MOMENTO QUE SERÁ ORGANIZADO COM O PASTOR – A ENTRADA DAS\nALIANÇAS: SUGESTÃO DA BANDA ....\n\nFOGOS PARA ENCERRAMENTO E BEIJO: Canção J – Artista.\n\nASSINATURA DAS TESTEMUNHAS: PÉTALAS DE DJAVAN, AINDA BEM- VANESSA\nDA MATA E MUSICAS ROMANTICAS SIMILARES, CASO PRECISE.\n\nSAÍDA: ALIANÇA - TRIBALISTAS.';
+ const result=validateDraft(parseStructured(input));
+ assert.equal(result.rows.length,23);
+ assert.equal(result.rows.filter(r=>r.section==='cortejo').length,19);
+ assert.equal(result.rows.filter(r=>r.section==='cerimonia').length,3);
+ assert.equal(result.rows.filter(r=>r.section==='saida').length,1);
+ assert.equal(result.rows.filter(r=>r.moment.includes('PADRINHOS')).length,7);
+ assert.equal(result.rows.filter(r=>r.title==='Canção C').length,2);
+ assert.equal(result.rows.find(r=>r.title==='COM TE PARTIRÓ').artist,'ANDREA BOCELLI');
+ assert.equal(result.rows.find(r=>r.title==='AINDA BEM').artist,'VANESSA DA MATA');
+ assert.match(result.notes,/ALIANÇAS: SUGESTÃO DA BANDA/);
+ assert.match(result.notes,/CASO PRECISE/);
+ assert.match(result.warnings.join('\n'),/medley ou alternativas/);
+ assert.equal(referenceQuery(result.rows.find(r=>r.title==='MACHA NUPCIAL')),'Marcha Nupcial');
+});
+test('unknown prose is retained as a note instead of inventing music',()=>{
+ const result=parseStructured('Aviso importante para a equipe.\n\nO evento pode atrasar.');
+ assert.equal(result.rows.length,0);
+ assert.equal(result.needsAi,true);
+ assert.match(result.notes,/O evento pode atrasar/);
+});

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import EditableMusicalKey from './EditableMusicalKey';
 import { useCuratedSuggestions, CuratedCatalogSettings, AddCuratedSong } from './CuratedSuggestionsControls';
 import LyricsBrowserOverlay from './LyricsBrowserOverlay';
+import MemberRepertoireImport from './MemberRepertoireImport';
+import {FileUp} from 'lucide-react';
 
 const SECTION_ORDER = ['antessala', 'cortejo', 'cerimonia', 'saida', 'receptivo'];
 
@@ -111,8 +113,10 @@ function ConfigBlock({ title, rows = [], references = [] }) {
   return <div className="rounded-[18px] border border-white/10 bg-[#1e1535] px-4 py-4"><div className="space-y-2 break-words text-[14px] text-white/80">{title ? <div className="font-black text-white">{title}</div> : null}{visibleRows.map((row) => <div key={row.label}><span className="font-black text-white">{row.label}:</span> {row.value}</div>)}{references.length ? <div><div className="font-black text-white">Referências:</div><ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-violet-100/85">{references.map((ref) => <li className="break-all" key={ref}>{ref}</li>)}</ul></div> : null}</div></div>;
 }
 
-export default function MembroRepertorioResumoModal({ open, item, onClose, onOpenPdf, onOpenPlayer, onOpenTrack, onGoToRepertorios, canCurate = false }) {
+export default function MembroRepertorioResumoModal({ open, item, onClose, onOpenPdf, onOpenPlayer, onOpenTrack, onGoToRepertorios, canCurate = false, canImport = false, workspaceId, onImported }) {
   const [lyricsIndex, setLyricsIndex] = useState(null);
+  const [importing,setImporting]=useState(false);
+  useEffect(()=>{setImporting(false);},[open,item?.eventId]);
   const curatedControl = useCuratedSuggestions(open && canCurate);
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -179,6 +183,8 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
   const hasPdf = Boolean(item?.repertorioPdfUrl);
   const hasPlayer = repertorioData.rawInput.some((row) => Boolean(resolveTrackUrl(row)));
   const hasRepertorio = repertorioData.rawInput.length > 0 || Boolean(repertorioData.antessalaBlock.estilo || repertorioData.antessalaBlock.observacao || repertorioData.antessalaBlock.references.length || repertorioData.receptivoBlock.duracao || repertorioData.receptivoBlock.generos || repertorioData.receptivoBlock.artistas || repertorioData.receptivoBlock.observacao || repertorioData.receptivoBlock.references.length);
+  const generalNotes=String(item?.repertoireConfig?.general_notes||'').trim();
+  const emptyForImport=!hasRepertorio&&!generalNotes&&!hasPdf&&!item?.repertoireConfig?.is_locked&&!item?.repertoireConfig?.submitted_at&&(!item?.repertoireConfig?.status||['NAO_INICIADO','NAO_ENVIADO','RASCUNHO','EM_EDICAO','LIBERADO'].includes(String(item.repertoireConfig.status).toUpperCase()));
   if (!open || !item) return null;
 
   return (
@@ -188,6 +194,7 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
         <div className="flex h-[min(92dvh,calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] w-full max-w-[500px] flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-[#1a1230] text-white shadow-[0_24px_80px_rgba(0,0,0,0.42)] md:my-6 md:h-auto md:max-h-[88vh] md:rounded-[20px]" onClick={(e) => e.stopPropagation()}>
           <div className="shrink-0"><div className="mx-auto mt-3 h-1 w-9 rounded-full bg-white/15" /><div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#1a1230] px-5 py-4"><div className="min-w-0 flex-1"><div className="text-[18px] font-black tracking-[-0.03em] text-white">🎼 Repertório</div><div className="mt-1 truncate text-[12px] font-semibold text-white/55">{item?.clientName || 'Evento'}</div></div><button type="button" onClick={onClose} aria-label="Fechar repertório" className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-[12px] border border-white/10 bg-[#241b3d] px-3 py-2 text-[13px] font-extrabold text-white transition active:scale-[0.98]">✕</button></div></div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] pt-4 [-webkit-overflow-scrolling:touch]">
+            {importing&&canImport&&emptyForImport?<MemberRepertoireImport key={item.eventId} item={item} workspaceId={workspaceId} onBack={()=>setImporting(false)} onSaved={onImported}/>:<>
             {canCurate && curatedControl.data?.canManageSettings === true ? <CuratedCatalogSettings control={curatedControl} /> : null}
             {canCurate && curatedControl.data?.canManageSettings !== true && curatedControl.error ? <p role="alert" className="mb-3 text-xs text-red-200">{curatedControl.error}</p> : null}
             {hasRepertorio ? <div className="space-y-3">{repertorioData.orderedSections.map((section) => {
@@ -196,7 +203,10 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
               if (!section.items.length && !hasExtra) return null;
               return <div key={section.key} className="space-y-2"><div className="break-words px-1 pt-2 text-[13px] font-black uppercase tracking-[0.08em] text-violet-300">{section.label}</div>{isAntessala ? <ConfigBlock rows={[{ label: 'Estilo', value: repertorioData.antessalaBlock.estilo }, { label: 'Observações', value: repertorioData.antessalaBlock.observacao }]} references={repertorioData.antessalaBlock.references} /> : null}{isReceptivo ? <ConfigBlock rows={[{ label: 'Duração', value: repertorioData.receptivoBlock.duracao }, { label: 'Gêneros', value: repertorioData.receptivoBlock.generos }, { label: 'Artistas', value: repertorioData.receptivoBlock.artistas }, { label: 'Observações', value: repertorioData.receptivoBlock.observacao }]} references={repertorioData.receptivoBlock.references} /> : null}{section.items.map(({ row, displayNumber }, index) => <RepertorioLinha key={`${section.key}-${row?.ordem || row?.item_order || index}-${row?.musica || row?.song_name || index}`} row={row} index={index} displayNumber={displayNumber} curatedControl={canCurate ? curatedControl : null} onOpenLyrics={handleOpenLyrics} onOpenTrack={(selectedRow) => onOpenTrack?.(item, selectedRow)} />)}</div>;
             })}</div> : <div className="rounded-[16px] border border-dashed border-white/10 bg-white/5 px-4 py-5 text-center text-[14px] font-semibold leading-6 text-white/60">O cliente ainda não enviou o repertório deste evento.</div>}
+            {canImport&&emptyForImport&&item?.eventId&&<button type="button" onClick={()=>setImporting(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 text-[13px] font-semibold text-violet-200"><FileUp size={16}/> Importar repertório</button>}
+            {generalNotes&&<div className="mt-3 rounded-[18px] border border-white/10 bg-[#1e1535] p-4"><div className="text-xs font-bold uppercase tracking-wide text-violet-300">Falas e orientações gerais</div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-white/75">{generalNotes}</p></div>}
             <div className="mt-4 grid grid-cols-1 gap-3"><button type="button" onClick={() => onOpenPdf(item)} disabled={!hasPdf} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Baixar PDF</button><button type="button" onClick={() => onOpenPlayer(item)} disabled={!hasPlayer} className="min-h-11 touch-manipulation rounded-[14px] bg-[linear-gradient(135deg,#7c3aed,#8b5cf6)] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Abrir player</button><button type="button" onClick={onGoToRepertorios} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white">Ir para repertórios</button></div>
+            </>}
           </div>
         </div>
       </div>

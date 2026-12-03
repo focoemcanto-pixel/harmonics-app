@@ -130,7 +130,7 @@ export async function GET(request) {
     }
 
     const [
-      scalesResp,
+      scalesResult,
       memberInvitesResp,
       precontractsResp,
       contractsResp,
@@ -140,7 +140,11 @@ export async function GET(request) {
       supabase
         .from('event_musicians')
         .select('id, event_id, musician_id, musician_name, snapshot_name, role, status, notes, confirmed_at, is_active')
-        .in('event_id', eventIds),
+        .in('event_id', eventIds)
+        .then(async response => response.error ? { error: response.error, scales: [] } : {
+          error: null,
+          scales: await hydrateMemberRoster(supabase,auth.workspaceId,asArray(response.data)),
+        }),
       supabase
         .from('invites')
         .select(`
@@ -152,8 +156,7 @@ export async function GET(request) {
           status,
           sent_at,
           responded_at,
-          created_at,
-          events (*)
+          created_at
         `)
         .eq('contact_id', auth.contact?.id || auth.userId)
         .neq('status', 'removed')
@@ -179,7 +182,7 @@ export async function GET(request) {
     ]);
 
     const firstError = [
-      scalesResp.error,
+      scalesResult.error,
       memberInvitesResp.error,
       precontractsResp.error,
       contractsResp.error,
@@ -188,7 +191,7 @@ export async function GET(request) {
     ].find(Boolean);
     if (firstError) throw firstError;
 
-    const scales = await hydrateMemberRoster(supabase,auth.workspaceId,asArray(scalesResp.data));
+    const scales = scalesResult.scales;
     const personalInvites = asArray(memberInvitesResp.data);
     const personalInviteByEventId = new Map();
     for (const invite of personalInvites) {
@@ -224,6 +227,7 @@ export async function GET(request) {
             : personalInvite;
         return {
           ...effectiveInvite,
+          events: event,
           source_flags: {
             globalAgenda: true,
             personalInvite: true,

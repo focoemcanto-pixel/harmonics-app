@@ -29,6 +29,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 
 | REALTIME-01 | P1 | Em validação | Canal privado por agenda ou contato, apenas sinal de invalidação, sincronização serializada sem desmontar tela, retomada e fallback limitado. SQL em revisão (não aplicado); homologar acesso, revogação, conexão, volume e player. Escopo inicial: portal membro; notificações push, demais portais e atualização do editor de repertório ficam em etapas próprias. |
 
+| AVAIL-01 | P1 | Em validação | Bloqueio de dia/período por contato; perfil, seleção e sugestões da escala, checagem server-side pré-save e pré-envio. Preserva vínculos confirmados e indica conflitos. Flag desativada; SQL candidato e testes isolados pendentes. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

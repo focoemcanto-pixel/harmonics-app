@@ -1790,6 +1790,7 @@ export default function MembroPage() {
                 <MembroEscalasTab
   member={member}
   confirmados={agendaItems}
+  scaleRows={demoScaleRows}
   onOpenRepertoire={handleOpenRepertoireSummary}
   onOpenMaps={openMaps}
   onOpenScale={handleOpenScale}

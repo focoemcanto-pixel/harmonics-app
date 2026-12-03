@@ -9,6 +9,7 @@ import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/s
 import { formatDateBR } from '@/lib/membro/membro-invites';
 import ContactAvatar from '@/components/contacts/ContactAvatar';
 import MemberAvailability from './MemberAvailability';
+import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 
 const card='rounded-[22px] border border-violet-200/10 bg-[#1b142c]';
 const action='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-violet-100 active:bg-violet-500/15 disabled:opacity-40';
@@ -94,7 +95,7 @@ function ProfilePhoto({name,workspaceId}){
     <button type="button" disabled={busy||!eligible} aria-label={blob?'Alterar foto de perfil':'Adicionar foto de perfil'} onClick={()=>input.current?.click()} className="block w-fit rounded-full focus-visible:outline focus-visible:outline-violet-300 disabled:cursor-default">
       <ContactAvatar name={name} src={src} className="h-[88px] w-[88px] text-3xl"/>
     </button>
-    <input ref={input} type="file" accept="image/*" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{validateAvatarFile(file);setMessage('');setSelectedFile(file);}catch(error){setMessage(error.message);}}}/>
+    <input ref={input} type="file" accept="image/*,.heic,.heif" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{validateAvatarFile(file);setMessage('');setSelectedFile(file);}catch(error){setMessage(error.message);}}}/>
     {eligible&&<p className="text-[11px] text-violet-200">{blob?'Toque para alterar':'Toque para adicionar'}</p>}
     {selectedFile&&<AvatarCropEditor file={selectedFile} uploadError={message} busy={busy} onCancel={()=>setSelectedFile(null)} onConfirm={crop=>changePhoto(selectedFile,crop)}/>}
     {busy&&<p className="text-[11px] text-white/50" role="status">Carregando foto…</p>}
@@ -156,7 +157,7 @@ export default function MembroPerfilTab({member,workspaceId,events=[],repertorio
       <Panel Icon={UserRound} title="Dados pessoais" subtitle="Informações do cadastro"><Info label="Nome" value={member?.name}/><Info label="E-mail" value={member?.email}/><Info label="WhatsApp" value={member?.phone}/></Panel>
       <Panel Icon={Music2} title="Perfil musical" subtitle="Função registrada na equipe"><Info label="Função" value={role}/><p className="text-xs text-white/50">Informações sincronizadas com o cadastro central.</p></Panel>
       <Panel Icon={CalendarDays} title="Meus compromissos" subtitle="Agenda, convites e repertórios"><div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={onGoAgenda} className={action}><CalendarDays size={16}/> Agenda</button><button type="button" onClick={onGoPendentes} className={action}><Clock size={16}/> Convites ({model.pending})</button><button type="button" onClick={onGoRepertoire} className={action}><Music2 size={16}/> Repertórios</button></div></Panel>
-      {process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED==='1'&&workspaceId&&<Panel Icon={CalendarDays} title="Minha disponibilidade" subtitle="Bloquear datas ou períodos"><MemberAvailability key={String(member?.id)+'|'+workspaceId} workspaceId={workspaceId}/></Panel>}
+      {memberAvailabilityEnabled()&&workspaceId&&<Panel Icon={CalendarDays} title="Minha disponibilidade" subtitle="Bloquear datas ou períodos"><MemberAvailability key={String(member?.id)+'|'+workspaceId} workspaceId={workspaceId}/></Panel>}
       <Panel Icon={ShieldCheck} title="Segurança e acesso" subtitle="Conta vinculada ao login Harmonics"><Info label="E-mail da conta" value={member?.email}/><p className="text-xs text-white/50">A foto só pode ser alterada pelo titular do contato autenticado.</p></Panel>
     </section>
     {canShowSupport&&<a href={buildWhatsAppUrl(support.phone,'Olá! Sou '+(member?.name||'membro da Harmonics')+'. Preciso de ajuda com meu perfil.')} target="_blank" rel="noopener noreferrer" className={card+' flex min-h-[65px] items-center gap-3 p-4'}><MessageCircle size={23} className="shrink-0 text-emerald-300"/><div className="flex-1"><p className="text-sm font-bold text-white">Suporte Harmonics</p><p className="text-xs text-white/55">Fale com nossa equipe</p></div><ChevronRight size={17} className="text-white/45"/></a>}

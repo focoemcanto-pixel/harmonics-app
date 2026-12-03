@@ -712,6 +712,7 @@ export default function MembroPage() {
   const [scaleModalEvent, setScaleModalEvent] = useState(null);
   const [scaleModalMusicians, setScaleModalMusicians] = useState([]);
   const [demoScaleRows, setDemoScaleRows] = useState([]);
+  const [dashboardWorkspaceId, setDashboardWorkspaceId] = useState(null);
 
   const [repertorioResumoOpen, setRepertorioResumoOpen] = useState(false);
   const [repertorioResumoItem, setRepertorioResumoItem] = useState(null);
@@ -867,6 +868,7 @@ export default function MembroPage() {
     try {
       setLoadingData(true);
       setError('');
+      setDashboardWorkspaceId(currentMember.workspace_id || null);
 
       // Agenda global: admin e membros explicitamente autorizados usam endpoint server-side.
       // Isso mantém a leitura isolada por workspace sem conceder papel de administrador ao contato.
@@ -892,6 +894,7 @@ export default function MembroPage() {
             events: Array.isArray(payload.events) ? payload.events.length : 0,
           });
 
+          setDashboardWorkspaceId(payload.workspaceId || null);
           setDemoScaleRows(Array.isArray(payload.scales) ? payload.scales : []);
           setInvites(Array.isArray(payload.invites) ? payload.invites : []);
           setPrecontracts(Array.isArray(payload.precontracts) ? payload.precontracts : []);
@@ -1702,7 +1705,7 @@ export default function MembroPage() {
 
         <main className="min-w-0 flex-1">
           <div className="mx-auto max-w-6xl px-4 pt-4 pb-[220px] md:px-6 md:pt-6 md:pb-36 xl:max-w-none xl:px-8 xl:pt-8 xl:pb-28">
-            <div className="hidden xl:block">
+            <div className={activeTab === 'home' ? 'hidden' : 'hidden xl:block'}>
               <div className="mb-6 overflow-hidden rounded-[34px] border border-white/10 bg-[linear-gradient(135deg,rgba(124,58,237,0.18),rgba(17,24,39,0.55)_48%,rgba(59,130,246,0.10))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.28)]">
                 <div className="flex items-start justify-between gap-6">
                   <div className="max-w-3xl">
@@ -1764,7 +1767,13 @@ export default function MembroPage() {
               {!loadingData && activeTab === 'home' ? (
                 <MembroHomeTab
                   resumo={resumo}
-                  proximosConfirmados={proximosConfirmados}
+                  member={member}
+                  workspaceId={dashboardWorkspaceId}
+                  agendaItems={agendaItems}
+                  repertorios={repertorios}
+                  scaleRows={demoScaleRows}
+                  onOpenScale={handleOpenScale}
+                  onOpenMaps={openMaps}
                   onGoAgenda={() => setActiveTab('escalas')}
                   onGoPendentes={() => setActiveTab('pendentes')}
                   onGoRepertoire={(item) => {

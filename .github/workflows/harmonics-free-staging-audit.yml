@@ -1,0 +1,117 @@
+name: Harmonics free staging audit
+on:
+  push:
+    branches: [audit/harmonics-fase1-sem-custo]
+    paths: [.github/workflows/harmonics-free-staging-audit.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGPASSWORD: synthetic-ci-only
+      LOCAL_DB_URL: postgresql://postgres:synthetic-ci-only@127.0.0.1:5432/harmonics_local
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-tests-only
+      SUPABASE_SERVICE_ROLE_KEY: synthetic-tests-only
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Install repository and audit dependencies
+        id: install
+        run: |
+          npm ci
+          npm i --no-save --no-package-lock pg@8.13.3 playwright@1.56.1
+      - name: Official unit suite
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm test
+      - name: Client Zero on PostgreSQL with synthetic data
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: bash supabase/local/run.sh
+      - name: Inbox on PostgreSQL with simulated external services
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: bash supabase/local/run-ai-inbox.sh
+      - name: Build official Next application
+        id: build
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run build
+      - name: Chromium and WebKit public mobile
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: |
+          set -euo pipefail
+          npx --no-install playwright install --with-deps chromium webkit
+          npm start -- --hostname 127.0.0.1 --port 3100 >"$RUNNER_TEMP/harmonics-audit-server.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for _ in {1..45}; do
+            if curl -fsS http://127.0.0.1:3100/login >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3100/login >/dev/null
+          set +e
+          SMOKE_BASE_URL=http://127.0.0.1:3100 node tests/e2e/smoke.mjs
+          chromium_status=$?
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { webkit, devices } from 'playwright';
+          const browser = await webkit.launch();
+          let failures = 0;
+          try {
+            for (const name of ['iPhone SE', 'iPhone 13']) {
+              const context = await browser.newContext(devices[name]);
+              await context.route('**/*', route => {
+                const url = new URL(route.request().url());
+                return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
+              });
+              const page = await context.newPage();
+              for (const path of ['/login', '/membro', '/signup', '/planos']) {
+                try {
+                  const response = await page.goto('http://127.0.0.1:3100'+path);
+                  assert.equal(response.status(), 200);
+                  await page.locator('h1').first().waitFor({state:'visible',timeout:10000});
+                  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+                  const inputs = await page.locator('input:visible').evaluateAll(items => items.filter(el => ['email','text','password','tel'].includes(el.type)).map(el => parseFloat(getComputedStyle(el).fontSize)));
+                  assert.ok(inputs.every(px => px >= 16));
+                  console.log('PASS',name,path,'WebKit render/viewport/inputs');
+                } catch (error) {
+                  failures++;
+                  console.log('FAIL',name,path,error.message);
+                }
+              }
+              try {
+                await page.goto('http://127.0.0.1:3100/dashboard');
+                await page.waitForURL('**/login?next=%2Fdashboard',{timeout:6000});
+                console.log('PASS',name,'redirecionamento sem sessão');
+              } catch (error) {
+                failures++;
+                console.log('FAIL',name,'redirecionamento sem sessão',error.message);
+              }
+              await context.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          process.exitCode = failures ? 1 : 0;
+          NODE
+          webkit_status=$?
+          test "$chromium_status" -eq 0 && test "$webkit_status" -eq 0

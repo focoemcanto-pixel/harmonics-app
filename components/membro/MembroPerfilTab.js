@@ -1,127 +1,160 @@
 'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BadgeCheck, Camera, CalendarDays, CalendarCheck, ChevronDown, ChevronRight, Clock, Mail, MessageCircle, Music2, UserRound, LogOut, Trash2, ShieldCheck } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { buildMemberProfile } from '@/lib/membro/profile-model.mjs';
+import { prepareContactAvatar } from '@/lib/contacts/avatar-image.mjs';
+import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/support-config';
+import { formatDateBR } from '@/lib/membro/membro-invites';
+import ContactAvatar from '@/components/contacts/ContactAvatar';
 
-function StatCard({ label, value, tone = 'default' }) {
-  const tones = {
-    default: 'border-white/10 bg-white/5 text-white',
-    emerald: 'border-emerald-400/15 bg-emerald-500/10 text-emerald-100',
-    amber: 'border-amber-400/15 bg-amber-500/10 text-amber-100',
-    violet: 'border-violet-400/15 bg-violet-500/10 text-violet-100',
-    sky: 'border-sky-400/15 bg-sky-500/10 text-sky-100',
-  };
+const card='rounded-[22px] border border-violet-200/10 bg-[#1b142c]';
+const action='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-violet-100 active:bg-violet-500/15 disabled:opacity-40';
+const months=['J','F','M','A','M','J','J','A','S','O','N','D'];
 
-  return (
-    <div
-      className={`rounded-[22px] border px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.14)] ${tones[tone] || tones.default}`}
-    >
-      <div className="text-[10px] font-black uppercase tracking-[0.1em] text-white/45">
-        {label}
-      </div>
-      <div className="mt-2 text-[28px] font-black tracking-[-0.04em]">
-        {value}
-      </div>
+async function avatarRequest(workspaceId,options={}){
+  const {data,error}=await supabase.auth.getSession();
+  if(error||!data?.session?.access_token)throw Error('Sua sessão expirou. Entre novamente.');
+  return fetch('/api/membro/avatar?workspace='+encodeURIComponent(workspaceId),{
+    ...options,cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,...options.headers},
+  });
+}
+async function responseError(response){
+  const result=await response.json().catch(()=>({}));
+  return Error(result.error||'Não foi possível atualizar a foto.');
+}
+
+function ProfilePhoto({name,workspaceId}){
+  const input=useRef(null),abortRef=useRef(null),generation=useRef(0);
+  const [blob,setBlob]=useState(null);
+  const [src,setSrc]=useState('');
+  const [eligible,setEligible]=useState(false);
+  const [busy,setBusy]=useState(true);
+  const [message,setMessage]=useState('');
+  const [confirmRemove,setConfirmRemove]=useState(false);
+  useEffect(()=>{
+    if(!blob){setSrc('');return;}
+    const url=URL.createObjectURL(blob);setSrc(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[blob]);
+  useEffect(()=>{
+    const controller=new AbortController();abortRef.current=controller;
+    const sequence=++generation.current;
+    const active=()=>generation.current===sequence&&!controller.signal.aborted;
+    setBlob(null);setEligible(false);setMessage('');setBusy(true);
+    async function load(){
+      try{
+        if(!workspaceId)return;
+        const res=await avatarRequest(workspaceId,{signal:controller.signal});
+        if(!active())return;
+        if(res.ok){const photo=await res.blob();if(active()){setBlob(photo);setEligible(true);}}
+        else if(res.status===404)setEligible(true);
+        else if(res.status!==403)throw await responseError(res);
+      }catch(error){if(active())setMessage(error.message||'Foto indisponível.');}
+      finally{if(active())setBusy(false);}
+    }
+    void load();
+    return ()=>{controller.abort();generation.current++;};
+  },[workspaceId]);
+  async function changePhoto(file){
+    if(!file||busy||!eligible)return;
+    const sequence=generation.current;
+    const signal=abortRef.current?.signal;
+    const active=()=>sequence===generation.current&&!signal?.aborted;
+    setBusy(true);setMessage('');
+    try{
+      const jpeg=await prepareContactAvatar(file);
+      if(!active())return;
+      const res=await avatarRequest(workspaceId,{method:'PUT',body:jpeg,headers:{'Content-Type':'image/jpeg'},signal});
+      if(!res.ok)throw await responseError(res);
+      const verified=await avatarRequest(workspaceId,{signal});
+      if(!verified.ok)throw await responseError(verified);
+      const photo=await verified.blob();
+      if(active()){setBlob(photo);setMessage('Foto atualizada no seu cadastro.');}
+    }catch(error){if(active())setMessage(error.message||'Não foi possível atualizar a foto.');}
+    finally{if(active())setBusy(false);}
+  }
+  async function removePhoto(){
+    if(!eligible||busy)return;
+    const sequence=generation.current,signal=abortRef.current?.signal;
+    const active=()=>sequence===generation.current&&!signal?.aborted;
+    setBusy(true);setMessage('');
+    try{
+      const res=await avatarRequest(workspaceId,{method:'DELETE',signal});
+      if(!res.ok)throw await responseError(res);
+      if(active()){setBlob(null);setConfirmRemove(false);setMessage('Foto removida.');}
+    }catch(error){if(active())setMessage(error.message||'Não foi possível remover a foto.');}
+    finally{if(active())setBusy(false);}
+  }
+  return <div className="space-y-2">
+    <div className="relative w-fit">
+      <ContactAvatar name={name} src={src} className="h-[88px] w-[88px] text-3xl"/>
+      {eligible&&<button type="button" disabled={busy} aria-label="Alterar foto de perfil" onClick={()=>input.current?.click()} className="absolute -bottom-1 -right-1 grid h-11 w-11 place-items-center rounded-full border-[3px] border-[#1b142c] bg-violet-600 text-white disabled:opacity-60"><Camera size={18}/></button>}
     </div>
-  );
+    <input ref={input} type="file" accept="image/*" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';void changePhoto(file);}}/>
+    {eligible&&<button type="button" className="text-[11px] font-bold text-violet-200 underline disabled:opacity-50" disabled={busy} onClick={()=>input.current?.click()}>{blob?'Alterar foto':'Adicionar foto'}</button>}
+    {busy&&<p className="text-[11px] text-white/50" role="status">Carregando foto…</p>}
+    {message&&<p role="status" className="max-w-[140px] break-words text-[11px] leading-4 text-violet-100/80">{message}</p>}
+    {blob&&eligible&&!confirmRemove&&<button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)} className="flex min-h-8 items-center gap-1 text-[11px] text-red-300"><Trash2 size={12}/> Remover</button>}
+    {confirmRemove&&<div className="space-y-1"><p className="text-xs text-white/70">Remover foto?</p><button type="button" disabled={busy} onClick={removePhoto} className="mr-2 min-h-9 text-xs font-bold text-red-300">Remover</button><button type="button" disabled={busy} onClick={()=>setConfirmRemove(false)} className="min-h-9 text-xs text-white/70">Cancelar</button></div>}
+  </div>;
 }
-
-function InfoLine({ label, value }) {
-  return (
-    <div className="rounded-[18px] border border-white/10 bg-white/5 px-4 py-4">
-      <div className="text-[10px] font-black uppercase tracking-[0.1em] text-white/45">
-        {label}
+function Metric({value,label}){
+  return <div className="min-w-0 text-center"><div className="text-[25px] font-black tabular-nums tracking-tight text-violet-100">{value}</div><div className="mt-1 text-[11px] font-semibold leading-tight text-white/65">{label}</div></div>;
+}
+function Panel({Icon,title,subtitle,children}){
+  return <details className={card+' group overflow-hidden'}>
+    <summary className="flex min-h-[68px] cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-200"><Icon size={20}/></span><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-white">{title}</span><span className="block text-xs text-white/55">{subtitle}</span></span><ChevronDown size={17} className="shrink-0 text-violet-300 group-open:rotate-180"/>
+    </summary>
+    <div className="space-y-3 border-t border-white/10 px-4 py-4">{children}</div>
+  </details>;
+}
+function Info({label,value}){
+  return <div><p className="text-[11px] font-medium uppercase tracking-wide text-white/50">{label}</p><p className="mt-1 break-words text-sm font-semibold text-white">{value||'Não informado'}</p></div>;
+}
+export default function MembroPerfilTab({member,workspaceId,events=[],repertorios=[],scaleRows=[],onLogout,onGoAgenda,onGoPendentes,onGoRepertoire}){
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const [historyLimit,setHistoryLimit]=useState(12);
+  const model=useMemo(()=>buildMemberProfile({member,events,repertorios,scaleRows}),[member,events,repertorios,scaleRows]);
+  const max=Math.max(1,...model.months);
+  const support=resolveSupportWhatsAppConfig();
+  const canShowSupport=workspaceId==='f36dcd9b-22a9-487a-bf2e-691d17bd6294';
+  const role=member?.tag||'Membro';
+  return <section className="space-y-5">
+    <header><p className="text-[11px] font-bold uppercase tracking-[.14em] text-violet-200/65">Harmonics Member</p><h1 className="mt-1 text-[28px] font-black tracking-tight text-white">Meu perfil</h1><p className="mt-1 text-sm text-white/55">Sua identidade e trajetória na equipe.</p></header>
+    <div className="rounded-[26px] border border-violet-300/20 bg-[linear-gradient(145deg,#30204b_0%,#1e162e_60%,#171124_100%)] p-4 sm:p-5">
+      <div className="flex items-start gap-4">
+        <ProfilePhoto key={String(member?.id)+'|'+workspaceId} name={member?.name} workspaceId={workspaceId}/>
+        <div className="min-w-0 flex-1 pt-3"><h2 className="break-words text-2xl font-black tracking-tight text-white">{member?.name||'Membro'}</h2><p className="mt-1 break-words text-sm font-semibold text-violet-200">{role}</p><div className="mt-2 flex items-center gap-1.5 text-xs text-white/60"><BadgeCheck size={15} className="text-violet-300"/> Equipe Harmonics</div></div>
       </div>
-      <div className="mt-1 text-[15px] font-semibold text-white/85">
-        {value || '-'}
+      <div className="mt-5 grid grid-cols-3 gap-1 border-t border-white/10 pt-4">
+        <Metric value={model.previous.length} label="Anteriores"/><Metric value={model.upcoming.length} label="Próximos"/><Metric value={model.repertoireCount} label="Para estudar"/>
       </div>
+      <p className="mt-3 text-center text-[11px] text-white/45">Somente seus próprios vínculos confirmados.</p>
     </div>
-  );
-}
-
-function getRoleLabel(tag) {
-  const value = String(tag || '').trim();
-  if (!value) return 'Membro';
-  return value;
-}
-
-export default function MembroPerfilTab({
-  member,
-  onLogout,
-  stats = {},
-}) {
-  const eventosRealizados = Number(stats?.realizados || 0);
-  const eventosPendentes = Number(stats?.pendentes || 0);
-  const eventosConfirmados = Number(stats?.confirmados || 0);
-  const repertoriosDisponiveis = Number(stats?.repertorios || 0);
-
-  return (
-    <section className="space-y-5">
-      <div className="overflow-hidden rounded-[30px] border border-white/10 bg-[linear-gradient(180deg,#090414_0%,#0d061d_100%)] px-5 py-8 text-center text-white shadow-[0_18px_44px_rgba(0,0,0,0.22)]">
-        <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-full border-[5px] border-violet-300/20 bg-black shadow-[0_0_80px_rgba(139,92,246,0.22)]">
-          <span className="font-serif text-[60px] italic tracking-[-0.04em] text-white">
-            H
-          </span>
+    <section className="space-y-3"><h2 className="text-base font-black text-white">Minha trajetória</h2>
+      <div className={card+' p-4'}>
+        <div className="flex items-center justify-between"><div><p className="text-xs text-white/60">Eventos anteriores em {model.year}</p><p className="mt-1 text-2xl font-black text-white">{model.yearCount} <span className="text-base font-medium text-violet-200">eventos</span></p></div><CalendarCheck size={29} className="text-violet-300"/></div>
+        <div className="mt-4 grid grid-cols-12 gap-1.5" role="img" aria-label={'Eventos anteriores por mês: '+model.months.join(', ')}>
+          {model.months.map((v,i)=><div key={i} className="flex min-w-0 flex-col items-center gap-1"><div className="flex h-[65px] w-full items-end"><div title={String(v)} style={{height:(v?Math.max(5,Math.round(v/max*65)):2)+'px'}} className={'w-full rounded-t-md '+(v?'bg-violet-400/85':'bg-white/10')}/></div><span className="text-[10px] text-white/50">{months[i]}</span></div>)}
         </div>
-
-        <h2 className="mt-8 text-[34px] font-black tracking-[-0.05em] text-white">
-          {member?.name || 'Membro'}
-        </h2>
-
-        <div className="mt-3 text-[17px] font-semibold text-violet-200/80">
-          👑 {getRoleLabel(member?.tag)}
-        </div>
+        <p className="mt-3 text-[11px] leading-4 text-white/45">Histórico de escalas confirmadas em datas anteriores; não comprova presença.</p>
+        <button type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/10 pt-2 text-sm font-bold text-violet-200">Histórico de participações <ChevronRight size={18} className={historyOpen?'rotate-90':''}/></button>
+        {historyOpen&&<div className="mt-2 space-y-2">
+          {!model.previous.length&&<p className="py-2 text-sm text-white/55">Nenhum evento anterior confirmado.</p>}
+          {model.previous.slice(0,historyLimit).map(item=><div key={item.eventId} className="rounded-xl bg-white/[.04] p-3"><p className="text-xs text-violet-200/70">{formatDateBR(item.eventDate)}</p><p className="mt-1 text-sm font-bold text-white">{item.clientName||'Evento'}</p>{item.locationName&&<p className="text-xs text-white/55">{item.locationName}</p>}</div>)}
+          {model.previous.length>historyLimit&&<button type="button" className={action+' w-full'} onClick={()=>setHistoryLimit(v=>v+12)}>Mostrar mais</button>}
+        </div>}
       </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard
-          label="Realizados"
-          value={eventosRealizados}
-          tone="emerald"
-        />
-        <StatCard
-          label="Pendentes"
-          value={eventosPendentes}
-          tone="amber"
-        />
-        <StatCard
-          label="Confirmados"
-          value={eventosConfirmados}
-          tone="violet"
-        />
-        <StatCard
-          label="Repertórios"
-          value={repertoriosDisponiveis}
-          tone="sky"
-        />
-      </div>
-
-      <div className="space-y-3">
-        <InfoLine label="Nome" value={member?.name || '-'} />
-        <InfoLine label="E-mail" value={member?.email || '-'} />
-        <InfoLine label="WhatsApp" value={member?.phone || '-'} />
-        <InfoLine label="Função" value={getRoleLabel(member?.tag)} />
-      </div>
-
-      <button
-        type="button"
-        onClick={onLogout}
-        className="group flex w-full items-center justify-center gap-2 rounded-[20px] border border-red-400/30 bg-gradient-to-r from-red-500 to-red-600 px-5 py-4 text-[15px] font-bold text-white shadow-lg shadow-red-900/35 transition duration-200 hover:brightness-110 hover:shadow-[0_12px_30px_rgba(239,68,68,0.38)] active:scale-95"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-5 w-5 drop-shadow-[0_0_8px_rgba(255,255,255,0.25)]"
-          aria-hidden="true"
-        >
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <polyline points="16 17 21 12 16 7" />
-          <line x1="21" y1="12" x2="9" y2="12" />
-        </svg>
-        <span className="tracking-[0.01em]">Sair da conta</span>
-      </button>
     </section>
-  );
+    <section className="space-y-2"><h2 className="text-base font-black text-white">Minha conta</h2>
+      <Panel Icon={UserRound} title="Dados pessoais" subtitle="Informações do cadastro"><Info label="Nome" value={member?.name}/><Info label="E-mail" value={member?.email}/><Info label="WhatsApp" value={member?.phone}/></Panel>
+      <Panel Icon={Music2} title="Perfil musical" subtitle="Função registrada na equipe"><Info label="Função" value={role}/><p className="text-xs text-white/50">Informações sincronizadas com o cadastro central.</p></Panel>
+      <Panel Icon={CalendarDays} title="Meus compromissos" subtitle="Agenda, convites e repertórios"><div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={onGoAgenda} className={action}><CalendarDays size={16}/> Agenda</button><button type="button" onClick={onGoPendentes} className={action}><Clock size={16}/> Convites ({model.pending})</button><button type="button" onClick={onGoRepertoire} className={action}><Music2 size={16}/> Repertórios</button></div></Panel>
+      <Panel Icon={ShieldCheck} title="Segurança e acesso" subtitle="Conta vinculada ao login Harmonics"><Info label="E-mail da conta" value={member?.email}/><p className="text-xs text-white/50">A foto só pode ser alterada pelo titular do contato autenticado.</p></Panel>
+    </section>
+    {canShowSupport&&<a href={buildWhatsAppUrl(support.phone,'Olá! Sou '+(member?.name||'membro da Harmonics')+'. Preciso de ajuda com meu perfil.')} target="_blank" rel="noopener noreferrer" className={card+' flex min-h-[65px] items-center gap-3 p-4'}><MessageCircle size={23} className="shrink-0 text-emerald-300"/><div className="flex-1"><p className="text-sm font-bold text-white">Suporte Harmonics</p><p className="text-xs text-white/55">Fale com nossa equipe</p></div><ChevronRight size={17} className="text-white/45"/></a>}
+    <button type="button" onClick={onLogout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-red-400/20 bg-red-500/[.06] text-sm font-bold text-red-300"><LogOut size={18}/> Sair da conta</button>
+  </section>;
 }

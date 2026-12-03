@@ -1,5 +1,7 @@
 'use client';
 import EventServices from '@/components/contracts/EventServices';
+import { availabilityText } from '@/lib/contacts/availability-policy.mjs';
+const availabilityEnabled=process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED==='1';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -451,7 +453,8 @@ function SearchResultCard({ contact, onAdd }) {
     <button
       type="button"
       onClick={() => onAdd(contact)}
-      className="flex w-full min-w-0 items-start justify-between gap-3 rounded-[18px] border border-[#e7edf5] bg-white px-4 py-4 text-left transition hover:border-violet-200 hover:bg-[#fcfbff]"
+      disabled={Boolean(contact.availability_block)}
+      className="disabled:opacity-70 disabled:cursor-not-allowed flex w-full min-w-0 items-start justify-between gap-3 rounded-[18px] border border-[#e7edf5] bg-white px-4 py-4 text-left transition hover:border-violet-200 hover:bg-[#fcfbff]"
     >
       <div className="min-w-0">
         <div className="break-words text-[16px] font-black text-[#0f172a]">
@@ -463,10 +466,11 @@ function SearchResultCard({ contact, onAdd }) {
             .filter(Boolean)
             .join(' — ')}
         </div>
+        {availabilityEnabled&&<div className={'mt-1 text-xs font-bold '+(contact.availability_block?'text-red-700':'text-emerald-700')}>{availabilityText(contact.availability_block)}</div>}
       </div>
 
       <div className="shrink-0 rounded-[14px] bg-violet-50 px-3 py-2 text-[12px] font-black text-violet-700">
-        Adicionar
+        {contact.availability_block ? 'Bloqueado' : 'Adicionar'}
       </div>
     </button>
   );
@@ -522,7 +526,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
     }
 
     const cached = getCachedScale(eventId);
-    if (cached) {
+    if (cached && !availabilityEnabled) {
       applyScaleSnapshot(cached);
       setCarregando(false);
       setErro('');
@@ -739,7 +743,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
       .map((item) => {
         const contactId = item?.contact_id ?? item?.musician_id ?? null;
         const contact = contactId ? contatosMap.get(String(contactId)) : null;
-        if (!contact?.id) return null;
+        if (!contact?.id || contact.availability_block) return null;
 
         const role = String(item?.role || '').trim();
         const tagText = getContactTagText(contact);
@@ -774,7 +778,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
   const contatosDisponiveis = useMemo(() => {
     const baseLocal = safeEscalaLocal;
     const usados = new Set(baseLocal.map((item) => String(item.musician_id)));
-    return safeContatos.filter((contact) => !usados.has(String(contact.id)));
+    return safeContatos.filter((contact) => !usados.has(String(contact.id))).sort((a,b)=>Number(Boolean(a.availability_block))-Number(Boolean(b.availability_block)));
   }, [safeContatos, safeEscalaLocal]);
 
   const contatosFiltrados = useMemo(() => {
@@ -789,10 +793,11 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
   const suggestedContacts = useMemo(() => {
     if (busca.trim()) return [];
 
+    const eligible = contatosDisponiveis.filter(c=>!c.availability_block);
     const expectedTokens = safeInstrumentos.map((item) => normalizeText(item));
-    if (expectedTokens.length === 0) return contatosDisponiveis.slice(0, 6);
+    if (expectedTokens.length === 0) return eligible.slice(0, 6);
 
-    const scored = contatosDisponiveis
+    const scored = eligible
       .map((contact) => {
         const haystack = getContactSearchText(contact);
         let score = 0;
@@ -809,7 +814,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
       .map((item) => item.contact);
 
     if (scored.length > 0) return scored;
-    return contatosDisponiveis.slice(0, 6);
+    return eligible.slice(0, 6);
   }, [busca, contatosDisponiveis, safeInstrumentos]);
 
   const resumoStatus = useMemo(() => {
@@ -955,7 +960,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
   }
 
   function adicionarMusico(contact) {
-    if (!contact?.id) return;
+    if (!contact?.id || contact.availability_block) return;
 
     const alreadyExists = safeEscalaLocal.some(
       (item) => String(item?.musician_id) === String(contact.id)
@@ -1421,6 +1426,7 @@ async function salvarEEnviarConvites() {
               subtitle="Acompanhe quem já está escalado, quem ainda está pendente e quem recusou sem precisar entrar no modo de edição."
             >
               <div className="space-y-4">
+                {availabilityEnabled&&escalaOrdenadaPreview.some(item=>safeContatos.find(c=>String(c.id)===String(item.musician_id))?.availability_block)&&<div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Atenção: {escalaOrdenadaPreview.filter(item=>safeContatos.find(c=>String(c.id)===String(item.musician_id))?.availability_block).map(item=>item.musician_name||'Músico').join(', ')} declarou indisponibilidade nesta data. As escalas existentes foram preservadas.</div>}
                 {escalaOrdenadaPreview.map((item) => (
                   <PreviewScaleCard
                     key={`${item.musician_id}-${item.role}-${item.id || 'novo'}`}
@@ -1443,7 +1449,7 @@ async function salvarEEnviarConvites() {
               subtitle="Busque por nome, tag, WhatsApp ou email. O sistema já prioriza sugestões compatíveis com este evento."
               right={
                 <div className="text-[13px] font-semibold text-[#94a3b8]">
-                  {contatosDisponiveis.length} disponível(is)
+                  {contatosDisponiveis.filter(c=>!c.availability_block).length} sem bloqueio
                 </div>
               }
             >

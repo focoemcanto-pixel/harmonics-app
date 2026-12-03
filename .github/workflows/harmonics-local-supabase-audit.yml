@@ -1,0 +1,154 @@
+name: Harmonics local Supabase mobile audit
+on:
+  push:
+    branches: [audit/harmonics-fase1-sem-custo]
+    paths: [.github/workflows/harmonics-local-supabase-audit.yml]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Install application and Playwright
+        run: |
+          npm ci
+          npm i --no-save --no-package-lock playwright@1.56.1
+          npx --no-install playwright install --with-deps webkit
+      - name: Start isolated Supabase with schema only
+        run: |
+          set -euo pipefail
+          sb="$RUNNER_TEMP/harmonics-supabase"
+          mkdir "$sb"
+          cd "$sb"
+          supabase init
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor > "$RUNNER_TEMP/sb-start.log" 2>&1 || {
+            sed -E '/(sb_secret_|eyJ|postgresql:)/d' "$RUNNER_TEMP/sb-start.log" | tail -35
+            exit 1
+          }
+          status=$(supabase status -o json)
+          api_url=$(jq -er '.API_URL' <<< "$status")
+          db_url=$(jq -er '.DB_URL' <<< "$status")
+          anon=$(jq -er '.ANON_KEY // .PUBLISHABLE_KEY' <<< "$status")
+          service=$(jq -er '.SERVICE_ROLE_KEY // .SECRET_KEY' <<< "$status")
+          test "$api_url" = http://127.0.0.1:54321
+          case "$db_url" in postgresql://postgres:postgres@127.0.0.1:54322/postgres) ;; *) exit 1;; esac
+          echo "::add-mask::$anon"
+          echo "::add-mask::$service"
+          cd "$GITHUB_WORKSPACE"
+          psql "$db_url" -v ON_ERROR_STOP=1 -q <<'SQL'
+          create extension if not exists pgcrypto;
+          create extension if not exists "uuid-ossp";
+          create extension if not exists unaccent;
+          alter default privileges in schema public grant all on tables to service_role;
+          alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+          alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+          SQL
+          for source in supabase/local/{10,20,30,40}_*.sql supabase/migrations/20261016180000_tenant_scope_config_tables.sql; do
+            psql "$db_url" -v ON_ERROR_STOP=1 -q -f "$source"
+          done
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$api_url"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$anon"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$service"
+          } >> "$GITHUB_ENV"
+      - name: Build app against local Supabase
+        run: npm run build
+      - name: Login and workspace isolation with actual local Auth and RLS
+        run: |
+          set -euo pipefail
+          npm start -- --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/hx-next.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for _ in {1..35}; do
+            if curl -fsS http://127.0.0.1:3100/login >/dev/null; then break; fi
+            sleep 1
+          done
+          node --import ./tests/helpers/register-alias.mjs --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createClient } from '@supabase/supabase-js';
+          import { webkit, devices } from 'playwright';
+          import { bootstrapWorkspaceForUser } from './lib/workspaces/bootstrap-workspace.js';
+          const base = 'http://127.0.0.1:3100';
+          const api = process.env.NEXT_PUBLIC_SUPABASE_URL;
+          assert.equal(api, 'http://127.0.0.1:54321');
+          const service = createClient(api, process.env.SUPABASE_SERVICE_ROLE_KEY, {auth:{persistSession:false}});
+          const password='Harmonics-fixture%2026!';
+          const tenants=[];
+          for (const tenant of ['alpha','bravo']) {
+            const email=tenant+'@audit.example.test';
+            const created=await service.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{full_name:'Músico sintético '+tenant}});
+            assert.ifError(created.error);
+            const ws=await bootstrapWorkspaceForUser({supabase:service,userId:created.data.user.id,workspaceName:'Banda sintética '+tenant});
+            assert.equal(ws.ok,true,ws.error);
+            const eventName='Casamento fictício '+tenant;
+            const event=await service.from('events').insert({workspace_id:ws.workspace.id,client_name:eventName,event_date:'2035-06-09'}).select('id').single();
+            assert.ifError(event.error);
+            tenants.push({email,eventName,eventId:event.data.id});
+          }
+          let failed=0;
+          const browser=await webkit.launch();
+          for (const [index,tenant] of tenants.entries()) {
+            const anon=createClient(api,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{auth:{persistSession:false}});
+            const auth=await anon.auth.signInWithPassword({email:tenant.email,password});
+            assert.ifError(auth.error);
+            const read=await anon.from('events').select('id');
+            assert.ifError(read.error);
+            assert.ok(read.data.some(row=>row.id===tenant.eventId),'own synthetic event must be visible');
+            assert.ok(!read.data.some(row=>row.id===tenants[1-index].eventId),'other workspace event must be excluded');
+            console.log('PASS real Supabase Auth/PostgREST/RLS',index+1);
+            const name=index===0?'iPhone SE':'iPhone 13';
+            const context=await browser.newContext(devices[name]);
+            await context.route('**/*',route=> {
+              const url=new URL(route.request().url());
+              return [base,api].includes(url.origin)?route.continue():route.abort();
+            });
+            const page=await context.newPage();
+            await page.goto(base+'/login');
+            await page.locator('input[type=email]').fill(tenant.email);
+            await page.locator('input[type=password]').fill(password);
+            await page.getByRole('button',{name:'Entrar no painel'}).click();
+            try {
+              await page.waitForURL(u=>u.pathname!=='/login',{timeout:20000});
+              console.log('PASS WebKit real login',name,new URL(page.url()).pathname);
+            } catch (error) {
+              console.log('FAIL WebKit real login',name,error.message);
+              failed++;
+            }
+            for(const path of ['/dashboard','/eventos','/escalas','/repertorios','/pagamentos','/settings/workspace']) {
+              try {
+                const response=await page.goto(base+path);
+                assert.equal(response.status(),200);
+                await page.getByRole('heading').first().waitFor({state:'visible',timeout:10000});
+                assert.equal(new URL(page.url()).pathname,path);
+                assert.doesNotMatch(await page.locator('body').innerText(),/Application error|Acesso negado|Internal Server Error/i);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal scroll');
+                console.log('PASS WebKit shell',name,path);
+              } catch(error) {
+                failed++;
+                console.log('FAIL WebKit shell',name,path,error.message.split('\n')[0]);
+              }
+            }
+            await context.close();
+          }
+          await browser.close();
+          process.exitCode=failed?1:0;
+          NODE
+      - name: Stop isolated services
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/harmonics-supabase/supabase/config.toml"; then
+            cd "$RUNNER_TEMP/harmonics-supabase"
+            supabase stop --no-backup
+          fi

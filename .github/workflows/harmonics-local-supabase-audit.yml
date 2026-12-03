@@ -62,7 +62,7 @@ jobs:
           alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
           alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
           SQL
-          for source in supabase/local/{10,20,30,40}_*.sql supabase/migrations/20261016180000_tenant_scope_config_tables.sql; do
+          for source in supabase/local/{10,20,30,40}_*.sql supabase/migrations/20261016180000_tenant_scope_config_tables.sql supabase/migrations/20261020230338_contract_service_specs_and_revisions.sql; do
             psql "$db_url" -v ON_ERROR_STOP=1 -q -f "$source"
           done
           {
@@ -136,7 +136,11 @@ jobs:
               try {
                 const response=await page.goto(base+path);
                 assert.equal(response.status(),200);
-                if(path==='/eventos') {
+                if(path==='/contratos') {
+                  await page.getByRole('button',{name:'Novo contrato',exact:true}).waitFor({state:'visible',timeout:10000});
+                  const headings=await page.getByRole('heading').count();
+                  if(headings===0) console.log('A11Y_FAIL WebKit contracts heading',name);
+                } else if(path==='/eventos') {
                   const list = page.getByRole('button',{name:'Lista',exact:true}).or(page.getByRole('tab',{name:'Lista',exact:true}));
                   await list.waitFor({state:'visible',timeout:12000});
                   await list.click();

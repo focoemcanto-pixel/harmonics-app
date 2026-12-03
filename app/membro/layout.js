@@ -1,9 +1,11 @@
 import { Suspense } from 'react';
+import { shareMetadata } from '@/lib/share/preview.mjs';
 import MemberStartupShell from '../../components/membro/MemberStartupShell';
 
 // App instalado a partir do portal do membro abre sempre em /membro (manifest e escopo próprios),
 // nunca no painel administrativo do manifest global.
 export const metadata = {
+  ...shareMetadata('membro'),
   manifest: '/membro.webmanifest',
   appleWebApp: {
     capable: true,

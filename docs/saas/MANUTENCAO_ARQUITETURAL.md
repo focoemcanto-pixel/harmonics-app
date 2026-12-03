@@ -23,6 +23,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 
 | HOME-01 | P1 | Em validação | Home premium: busca na agenda autorizada, saudação Bahia, próximo evento, semana, preparação, Live, suporte WhatsApp existente e atenção operacional restrita. Sem cachês, alterações no player ou disparos. Validar build e experiência autenticada por perfil. |
 
+| PERF-01 | P1 | Em validação | Performance do portal: fase 1 elimina leitura redundante de sessão e sondagem pesada, adia abas secundárias e mede bootstrap/auth/dashboard/ready. Sem cache de dados privados ou alteração no player. Build e comparação autenticada iPhone ainda necessárias. Fases seguintes: shell, atualização não bloqueante, retomada, redução de payload. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

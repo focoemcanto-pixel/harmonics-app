@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
+import { attachAvailability } from '@/lib/contacts/availability-server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -68,7 +69,7 @@ export async function GET(request, context) {
     return NextResponse.json({
       ok: true,
       event,
-      contacts: contactsRes.data || [],
+      contacts: await attachAvailability(supabase,event,contactsRes.data || []),
       scale: scaleRes.data || [],
       templates: templatesRes.data || [],
       templateItems: templateItemsRes.data || [],

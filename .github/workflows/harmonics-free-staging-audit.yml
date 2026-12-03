@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -42,7 +42,10 @@ jobs:
         id: install
         run: |
           npm ci
-          npm i --no-save --no-package-lock pg@8.13.3 playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/hx-deps" --no-save --no-package-lock pg@8.13.3 playwright@1.56.1
+          ln -s "$RUNNER_TEMP/hx-deps/node_modules/pg" node_modules/pg
+          ln -s "$RUNNER_TEMP/hx-deps/node_modules/playwright" node_modules/playwright
+          ln -s "$RUNNER_TEMP/hx-deps/node_modules/.bin/playwright" node_modules/.bin/playwright
       - name: Official unit suite
         if: steps.install.outcome == 'success' && !cancelled()
         run: npm test
@@ -115,3 +118,10 @@ jobs:
           NODE
           webkit_status=$?
           test "$chromium_status" -eq 0 && test "$webkit_status" -eq 0
+      - name: Measure official staging Worker bundle without deploying
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx --no-install opennextjs-cloudflare build --config wrangler.staging.toml
+          npx --no-install wrangler deploy --config wrangler.staging.toml --dry-run --outdir "$RUNNER_TEMP/hx-worker"

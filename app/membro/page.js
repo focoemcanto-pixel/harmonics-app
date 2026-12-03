@@ -12,13 +12,12 @@ import MembroEscalasTab from '../../components/membro/MembroEscalasTab';
 import MembroBottomNav from '../../components/membro/MembroBottomNav';
 import MiniPlayerBar from '../../components/membro/MiniPlayerBar';
 import MembroPlayerModal from '../../components/membro/MembroPlayerModal';
-import MembroEscalaModal from '../../components/membro/MembroEscalaModal';
-import MembroRepertorioResumoModal from '../../components/membro/MembroRepertorioResumoModal';
+import MemberStartupShell from '../../components/membro/MemberStartupShell';
 import { canImportRepertoire } from '@/lib/repertorio/import-permissions.mjs';
 import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
 import { useAppToast } from '../../components/ui/ToastProvider';
 import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
-import OnboardingTourOverlay from '../../components/onboarding/OnboardingTourOverlay';
+
 
 // Keep Home and shared player eager; defer secondary tabs until opened.
 function MemberTabLoading() {
@@ -27,6 +26,12 @@ function MemberTabLoading() {
 const MembroSolicitacoesTab = dynamic(() => import('../../components/membro/MembroSolicitacoesTab'), { loading: MemberTabLoading });
 const MembroRepertoriosTab = dynamic(() => import('../../components/membro/MembroRepertoriosTab'), { loading: MemberTabLoading });
 const MembroPerfilTab = dynamic(() => import('../../components/membro/MembroPerfilTab'), { loading: MemberTabLoading });
+const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
+const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
+const OnboardingTourOverlay = dynamic(() => import('../../components/onboarding/OnboardingTourOverlay'), { loading: () => null });
+function MemberModalLoading() {
+  return <div role="status" className="fixed inset-x-4 bottom-24 z-[185] mx-auto max-w-sm rounded-xl border border-violet-200/20 bg-[#211831] p-3 text-center text-sm font-semibold text-white shadow-xl">Abrindo…</div>;
+}
 
 const DESKTOP_TABS = [
   { key: 'home', label: 'Início', icon: '🏠' },
@@ -731,12 +736,16 @@ export default function MembroPage() {
   } = useGlobalPlayer();
 
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
+  const [scaleModalMounted, setScaleModalMounted] = useState(false);
   const [scaleModalEvent, setScaleModalEvent] = useState(null);
   const [scaleModalMusicians, setScaleModalMusicians] = useState([]);
   const [demoScaleRows, setDemoScaleRows] = useState([]);
   const [dashboardWorkspaceId, setDashboardWorkspaceId] = useState(null);
 
   const [repertorioResumoOpen, setRepertorioResumoOpen] = useState(false);
+  const [repertoireModalMounted, setRepertoireModalMounted] = useState(false);
+  useEffect(() => { if (scaleModalOpen) setScaleModalMounted(true); }, [scaleModalOpen]);
+  useEffect(() => { if (repertorioResumoOpen) setRepertoireModalMounted(true); }, [repertorioResumoOpen]);
   const [repertorioResumoItem, setRepertorioResumoItem] = useState(null);
   const [repertoireConfigs, setRepertoireConfigs] = useState([]);
   const [repertoireItems, setRepertoireItems] = useState([]);
@@ -782,7 +791,13 @@ export default function MembroPage() {
       return;
     }
 
-    // ✅ VERIFICAR SE É ADMIN PRIMEIRO
+    // Independent RLS-protected lookups overlap. Admin precedence is unchanged;
+    // the contact result never confers admin rights, and admin need not await it.
+    const contactPromise = Promise.resolve(supabase
+      .from('contacts')
+      .select('id, workspace_id, name, email, phone, tag, is_active, can_view_all_events, can_manage_schedules')
+      .eq('email', sessionEmail)
+      .maybeSingle()).catch(error => ({ data: null, error }));
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role, id, name')
@@ -805,11 +820,7 @@ export default function MembroPage() {
     }
 
     // ✅ Se não é admin, continuar com validação normal em contacts
-    const { data, error: memberError } = await supabase
-      .from('contacts')
-      .select('id, workspace_id, name, email, phone, tag, is_active, can_view_all_events, can_manage_schedules')
-      .eq('email', sessionEmail)
-      .maybeSingle();
+    const { data, error: memberError } = await contactPromise;
 
     if (memberError) {
       setMember(null);
@@ -1151,6 +1162,9 @@ export default function MembroPage() {
     onRefresh: () => loadDashboardData(member),
   });
 
+  useEffect(() => {
+    if (sessionChecked && member?.id) memberPerfMark('shell');
+  }, [sessionChecked, member?.id]);
   useEffect(() => {
     if (sessionChecked && member?.id && !loadingData && !bootError && !error) memberPerfMark('ready');
   }, [sessionChecked, member?.id, loadingData, bootError, error]);
@@ -1669,7 +1683,7 @@ export default function MembroPage() {
   }
 
   if (!sessionChecked) {
-    return <MemberBootScreen />;
+    return <MemberStartupShell />;
   }
 
   if (!member) {
@@ -1684,7 +1698,9 @@ export default function MembroPage() {
     );
   }
 
-  if (member && loadingData) {
+  // The guide needs its complete scenario before the tour opens. Normal startup
+  // keeps the authorized app frame visible while the data snapshot loads.
+  if (member && loadingData && isMemberPanelDemoGuide) {
     return <MemberBootScreen memberName={member?.name || ''} />;
   }
 
@@ -1725,7 +1741,7 @@ export default function MembroPage() {
                   Pendentes
                 </p>
                 <p className="mt-2 text-[22px] font-black tracking-[-0.04em] text-white">
-                  {resumo?.pendentes || 0}
+                  {loadingData ? '—' : resumo?.pendentes || 0}
                 </p>
               </div>
 
@@ -1734,7 +1750,7 @@ export default function MembroPage() {
                   Confirmados
                 </p>
                 <p className="mt-2 text-[22px] font-black tracking-[-0.04em] text-white">
-                  {resumo?.confirmados || 0}
+                  {loadingData ? '—' : resumo?.confirmados || 0}
                 </p>
               </div>
 
@@ -1743,7 +1759,7 @@ export default function MembroPage() {
                   Repertórios ativos
                 </p>
                 <p className="mt-2 text-[24px] font-black tracking-[-0.04em] text-white">
-                  {resumo?.repertorios || 0}
+                  {loadingData ? '—' : resumo?.repertorios || 0}
                 </p>
               </div>
             </div>
@@ -1802,7 +1818,7 @@ export default function MembroPage() {
                         Próximos confirmados
                       </p>
                       <p className="mt-2 text-[26px] font-black tracking-[-0.04em] text-white">
-                        {proximosConfirmados.length}
+                        {loadingData ? '—' : proximosConfirmados.length}
                       </p>
                     </div>
 
@@ -1811,7 +1827,7 @@ export default function MembroPage() {
                         Painel pronto para uso
                       </p>
                       <p className="mt-2 text-[14px] font-semibold leading-6 text-white/70">
-                        Desktop refinado com navegação lateral e área principal premium.
+                        {loadingData ? 'Sincronizando informações…' : 'Informações sincronizadas.'}
                       </p>
                     </div>
                   </div>
@@ -1839,11 +1855,7 @@ export default function MembroPage() {
                   <span>{syncError}</span><button type="button" className="shrink-0 font-bold underline" onClick={() => loadDashboardData(member)}>Tentar novamente</button>
                 </div>
               ) : null}
-              {loadingData ? (
-                <div className="rounded-[24px] border border-white/10 bg-white/5 px-5 py-6 text-[15px] font-semibold text-white/70">
-                  Carregando seu painel...
-                </div>
-              ) : null}
+              {loadingData ? <MemberStartupShell embedded section={activeTab} memberName={member?.name} /> : null}
 
               {!loadingData && activeTab === 'home' ? (
                 <MembroHomeTab
@@ -1921,7 +1933,7 @@ export default function MembroPage() {
         />
       </div>
 
-      <MembroEscalaModal
+      {(scaleModalOpen || scaleModalMounted) && <MembroEscalaModal
         open={scaleModalOpen}
         syncRevision={syncRevision}
         eventTitle={scaleModalEvent?.clientName || 'Escala'}
@@ -1936,9 +1948,9 @@ export default function MembroPage() {
           setScaleModalEvent(null);
           setScaleModalMusicians([]);
         }}
-      />
+      />}
 
-      <MembroRepertorioResumoModal
+      {(repertorioResumoOpen || repertoireModalMounted) && <MembroRepertorioResumoModal
         canImport={Boolean((member?.isAdmin || member?.canImportRepertoire) && !isMemberPanelDemoGuide)}
         workspaceId={member?.workspace_id || member?.workspaceId || ''}
         onImported={()=>{setRepertorioResumoOpen(false);setRepertorioResumoItem(null);toast.success('Rascunho importado. Abra o repertório para conferir.');void loadDashboardData(member);}}
@@ -1969,7 +1981,7 @@ export default function MembroPage() {
           setRepertorioResumoOpen(false);
           setActiveTab('repertorios');
         }}
-      />
+      />}
 
       <MembroPlayerModal
         open={isPlayerModalOpen}

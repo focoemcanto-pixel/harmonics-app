@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   mobile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       NEXT_TELEMETRY_DISABLED: '1'
@@ -19,13 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.0'
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install verified Supabase CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/hx-bin"
+          curl -fsSL 'https://github.com/supabase/cli/releases/download/v3.5.0/supabase_linux_amd64.tar.gz' -o "$RUNNER_TEMP/hx-supabase.tar.gz"
+          echo 'bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c  '"$RUNNER_TEMP/hx-supabase.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/hx-supabase.tar.gz" -C "$RUNNER_TEMP/hx-bin" supabase
+          echo "$RUNNER_TEMP/hx-bin" >> "$GITHUB_PATH"
       - name: Install application and Playwright
         run: |
           npm ci
-          npm i --no-save --no-package-lock playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/hx-deps" --no-save --no-package-lock playwright@1.56.1
+          ln -s "$RUNNER_TEMP/hx-deps/node_modules/playwright" node_modules/playwright
+          ln -s "$RUNNER_TEMP/hx-deps/node_modules/.bin/playwright" node_modules/.bin/playwright
           npx --no-install playwright install --with-deps webkit
       - name: Start isolated Supabase with schema only
         run: |
@@ -148,7 +154,7 @@ jobs:
       - name: Stop isolated services
         if: always()
         run: |
-          if test -f "$RUNNER_TEMP/harmonics-supabase/supabase/config.toml"; then
+          if test -d "$RUNNER_TEMP/harmonics-supabase/supabase"; then
             cd "$RUNNER_TEMP/harmonics-supabase"
             supabase stop --no-backup
           fi

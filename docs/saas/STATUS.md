@@ -1,5 +1,7 @@
 # Finalização SaaS — checklist de progresso
 
+Manutenção recente (repertório, automações, escalas): [registro central arquitetural](./MANUTENCAO_ARQUITETURAL.md).
+
 Legenda: ✅ concluído · 🟡 parcial · ⛔ bloqueio externo · ⏳ pendente
 
 ## Fase 0 — Contenção de segurança

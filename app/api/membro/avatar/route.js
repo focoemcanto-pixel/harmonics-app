@@ -52,7 +52,7 @@ async function readBounded(request){
   return bytes;
 }
 function missingObject(error){
-  return /object not found|no such object|specified key does not exist/i.test(String(error?.message||''));
+  return /object not found|no such object|specified key does not exist/i.test(String(error?.message||'')) || error?.code==='NoSuchKey';
 }
 function unexpected(error){
   console.warn('[MEMBER_AVATAR]',error?.code||'operation_failed');

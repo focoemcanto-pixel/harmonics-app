@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, Camera, CalendarDays, CalendarCheck, ChevronDown, ChevronRight, Clock, Mail, MessageCircle, Music2, UserRound, LogOut, Trash2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { buildMemberProfile } from '@/lib/membro/profile-model.mjs';
-import { prepareContactAvatar } from '@/lib/contacts/avatar-image.mjs';
+import { prepareContactAvatar, validateAvatarFile } from '@/lib/contacts/avatar-image.mjs';
+import AvatarCropEditor from './AvatarCropEditor';
 import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/support-config';
 import { formatDateBR } from '@/lib/membro/membro-invites';
 import ContactAvatar from '@/components/contacts/ContactAvatar';
@@ -33,6 +34,7 @@ function ProfilePhoto({name,workspaceId}){
   const [busy,setBusy]=useState(true);
   const [message,setMessage]=useState('');
   const [confirmRemove,setConfirmRemove]=useState(false);
+  const [selectedFile,setSelectedFile]=useState(null);
   useEffect(()=>{
     if(!blob){setSrc('');return;}
     const url=URL.createObjectURL(blob);setSrc(url);
@@ -50,28 +52,29 @@ function ProfilePhoto({name,workspaceId}){
         if(!active())return;
         if(res.ok){const photo=await res.blob();if(active()){setBlob(photo);setEligible(true);}}
         else if(res.status===404)setEligible(true);
-        else if(res.status!==403)throw await responseError(res);
+        else if(res.status===403)setMessage('Foto disponível apenas para o titular de um contato ativo.');
+        else throw await responseError(res);
       }catch(error){if(active())setMessage(error.message||'Foto indisponível.');}
       finally{if(active())setBusy(false);}
     }
     void load();
     return ()=>{controller.abort();generation.current++;};
   },[workspaceId]);
-  async function changePhoto(file){
+  async function changePhoto(file,crop){
     if(!file||busy||!eligible)return;
     const sequence=generation.current;
     const signal=abortRef.current?.signal;
     const active=()=>sequence===generation.current&&!signal?.aborted;
     setBusy(true);setMessage('');
     try{
-      const jpeg=await prepareContactAvatar(file);
+      const jpeg=await prepareContactAvatar(file,crop);
       if(!active())return;
       const res=await avatarRequest(workspaceId,{method:'PUT',body:jpeg,headers:{'Content-Type':'image/jpeg'},signal});
       if(!res.ok)throw await responseError(res);
       const verified=await avatarRequest(workspaceId,{signal});
       if(!verified.ok)throw await responseError(verified);
       const photo=await verified.blob();
-      if(active()){setBlob(photo);setMessage('Foto atualizada no seu cadastro.');}
+      if(active()){setBlob(photo);setSelectedFile(null);setMessage('Foto atualizada no seu cadastro.');}
     }catch(error){if(active())setMessage(error.message||'Não foi possível atualizar a foto.');}
     finally{if(active())setBusy(false);}
   }
@@ -88,12 +91,12 @@ function ProfilePhoto({name,workspaceId}){
     finally{if(active())setBusy(false);}
   }
   return <div className="space-y-2">
-    <div className="relative w-fit">
+    <button type="button" disabled={busy||!eligible} aria-label={blob?'Alterar foto de perfil':'Adicionar foto de perfil'} onClick={()=>input.current?.click()} className="block w-fit rounded-full focus-visible:outline focus-visible:outline-violet-300 disabled:cursor-default">
       <ContactAvatar name={name} src={src} className="h-[88px] w-[88px] text-3xl"/>
-      {eligible&&<button type="button" disabled={busy} aria-label="Alterar foto de perfil" onClick={()=>input.current?.click()} className="absolute -bottom-1 -right-1 grid h-11 w-11 place-items-center rounded-full border-[3px] border-[#1b142c] bg-violet-600 text-white disabled:opacity-60"><Camera size={18}/></button>}
-    </div>
-    <input ref={input} type="file" accept="image/*" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';void changePhoto(file);}}/>
-    {eligible&&<button type="button" className="text-[11px] font-bold text-violet-200 underline disabled:opacity-50" disabled={busy} onClick={()=>input.current?.click()}>{blob?'Alterar foto':'Adicionar foto'}</button>}
+    </button>
+    <input ref={input} type="file" accept="image/*" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{validateAvatarFile(file);setMessage('');setSelectedFile(file);}catch(error){setMessage(error.message);}}}/>
+    {eligible&&<p className="text-[11px] text-violet-200">{blob?'Toque para alterar':'Toque para adicionar'}</p>}
+    {selectedFile&&<AvatarCropEditor file={selectedFile} uploadError={message} busy={busy} onCancel={()=>setSelectedFile(null)} onConfirm={crop=>changePhoto(selectedFile,crop)}/>}
     {busy&&<p className="text-[11px] text-white/50" role="status">Carregando foto…</p>}
     {message&&<p role="status" className="max-w-[140px] break-words text-[11px] leading-4 text-violet-100/80">{message}</p>}
     {blob&&eligible&&!confirmRemove&&<button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)} className="flex min-h-8 items-center gap-1 text-[11px] text-red-300"><Trash2 size={12}/> Remover</button>}

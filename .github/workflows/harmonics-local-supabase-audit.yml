@@ -99,9 +99,9 @@ jobs:
             const ws=await bootstrapWorkspaceForUser({supabase:service,userId:created.data.user.id,workspaceName:'Banda sintética '+tenant});
             assert.equal(ws.ok,true,ws.error);
             const eventName='Casamento fictício '+tenant;
-            const event=await service.from('events').insert({workspace_id:ws.workspace.id,client_name:eventName,event_date:'2035-06-09'}).select('id').single();
+            const event=await service.from('events').insert({workspace_id:ws.workspace.id,client_name:eventName,event_date:new Date(Date.now()+2*864e5).toISOString().slice(0,10)}).select('id').single();
             assert.ifError(event.error);
-            tenants.push({email,eventName,eventId:event.data.id});
+            tenants.push({email,eventName,eventId:event.data.id,workspaceId:ws.workspace.id});
           }
           let failed=0;
           const browser=await webkit.launch();
@@ -158,6 +158,37 @@ jobs:
             }
             await context.close();
           }
+
+          const memberEmail='musico@audit.example.test';
+          const member=await service.auth.admin.createUser({email:memberEmail,password,email_confirm:true,user_metadata:{full_name:'Músico sintético'}});
+          assert.ifError(member.error);
+          const contact=await service.from('contacts').insert({
+            workspace_id:tenants[0].workspaceId,name:'Músico sintético',email:memberEmail,contact_type:'musician',is_active:true
+          }).select('id').single();
+          assert.ifError(contact.error);
+          const assigned=await service.from('event_musicians').insert({
+            event_id:tenants[0].eventId,musician_id:contact.data.id,role:'teclado',status:'confirmed'
+          });
+          assert.ifError(assigned.error);
+          const memberContext=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+          await memberContext.route('**/*',route=>[base,api].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
+          const memberPage=await memberContext.newPage();
+          try {
+            await memberPage.goto(base+'/login');
+            await memberPage.locator('input[type=email]').fill(memberEmail);
+            await memberPage.locator('input[type=password]').fill(password);
+            await memberPage.getByRole('button',{name:'Entrar no painel'}).click();
+            await memberPage.waitForURL(url=>url.pathname==='/membro',{timeout:20000});
+            await memberPage.getByText(tenants[0].eventName,{exact:true}).first().waitFor({state:'visible',timeout:15000});
+            assert.doesNotMatch(await memberPage.locator('body').innerText(),/Casamento fictício bravo|Acesse seu painel/);
+            assert.ok(await memberPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal scroll');
+            console.log('PASS WebKit member login and assigned event');
+          } catch(error) {
+            failed++;
+            const state=(await memberPage.locator('body').innerText().catch(()=> '')).replace(/\s+/g,' ').slice(0,200);
+            console.log('FAIL WebKit member login or assigned event',error.message.split('\n')[0],state);
+          }
+          await memberContext.close();
           await browser.close();
           process.exitCode=failed?1:0;
           NODE

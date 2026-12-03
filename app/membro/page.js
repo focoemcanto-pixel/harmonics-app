@@ -14,6 +14,7 @@ import MembroEscalaModal from '../../components/membro/MembroEscalaModal';
 import MembroRepertorioResumoModal from '../../components/membro/MembroRepertorioResumoModal';
 import { canImportRepertoire } from '@/lib/repertorio/import-permissions.mjs';
 import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
+import { mergePersonalAgenda } from '@/lib/membro/personal-agenda.mjs';
 import { useAppToast } from '../../components/ui/ToastProvider';
 import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
 import OnboardingTourOverlay from '../../components/onboarding/OnboardingTourOverlay';
@@ -925,9 +926,19 @@ export default function MembroPage() {
         // Não zera o painel se a agenda global falhar: cai para as consultas pessoais abaixo.
         setError('');
       }
-      // ✅ SE NÃO FOR ADMIN: Código original do membro (com filtro .eq('contact_id', currentMember.id))
+      // Escalas confirmadas sem convite completam a agenda pessoal sob a RLS existente.
+      const assignmentsQuery = currentMember.workspace_id
+        ? supabase
+          .from('event_musicians')
+          .select('id,event_id,musician_id,status,is_active,role,confirmed_at,events!inner(*)')
+          .eq('musician_id', currentMember.id)
+          .eq('events.workspace_id', currentMember.workspace_id)
+          .eq('status', 'confirmed')
+          .or('is_active.is.null,is_active.eq.true')
+        : Promise.resolve({ data: [] });
      const [
   invitesResp,
+  assignmentsResp,
   precontractsResp,
   contractsResp,
   repertoireConfigsResp,
@@ -950,6 +961,7 @@ export default function MembroPage() {
     .eq('contact_id', currentMember.id)
     .neq('status', 'removed')
     .order('created_at', { ascending: false }),
+  assignmentsQuery,
 
         supabase
           .from('precontracts')
@@ -984,7 +996,14 @@ export default function MembroPage() {
         repertoireItems: repertoireItemsResp.data?.length || 0,
       });
 
-      setInvites(Array.isArray(invitesResp.data) ? invitesResp.data : []);
+      if (assignmentsResp.error) {
+        console.warn('[MEMBER_PANEL][PERSONAL_ASSIGNMENTS_ERROR]', { code: assignmentsResp.error.code });
+      }
+      setInvites(mergePersonalAgenda(
+        invitesResp.data || [],
+        assignmentsResp.data || [],
+        currentMember,
+      ));
       setPrecontracts(Array.isArray(precontractsResp.data) ? precontractsResp.data : []);
       setContracts(Array.isArray(contractsResp.data) ? contractsResp.data : []);
       setRepertoireConfigs(Array.isArray(repertoireConfigsResp.data) ? repertoireConfigsResp.data : []);
@@ -1395,6 +1414,7 @@ export default function MembroPage() {
   }
 
   async function updateInviteStatus(item, nextStatus) {
+    if (item?.sourceFlags?.confirmedAssignment) return;
     const key = `${item.id}:${nextStatus === 'confirmed' ? 'accept' : 'decline'}`;
 
     try {

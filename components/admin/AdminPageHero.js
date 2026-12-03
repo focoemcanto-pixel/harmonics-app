@@ -18,7 +18,7 @@ export default function AdminPageHero({
             <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--hx-text-3,#8b93a3)]">{eyebrow}</div>
           ) : null}
 
-          <h1 className="hidden text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--hx-text,#0c0d12)] md:block lg:text-[34px]">
+          <h1 className="sr-only text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--hx-text,#0c0d12)] md:not-sr-only lg:text-[34px]">
             {title}
           </h1>
 

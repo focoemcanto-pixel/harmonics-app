@@ -1,7 +1,8 @@
 'use client';
 import EventServices from '@/components/contracts/EventServices';
 import { availabilityText } from '@/lib/contacts/availability-policy.mjs';
-const availabilityEnabled=process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED==='1';
+import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
+const availabilityEnabled=memberAvailabilityEnabled();
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';

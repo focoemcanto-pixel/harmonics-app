@@ -1,0 +1,36 @@
+name: Member profile release gate
+on:
+  pull_request:
+    paths:
+      - 'components/membro/**'
+      - 'components/eventos/EventoEscalaTab.js'
+      - 'lib/contacts/**'
+      - 'app/api/membro/avatar/**'
+      - 'app/api/membro/availability/**'
+      - 'app/api/events/**'
+      - 'lib/ai/commercial/**'
+      - 'lib/automation/execute-automation-event.js'
+      - 'lib/whatsapp/send-invite*'
+      - 'tests/member-*'
+      - '.github/workflows/member-profile-release-gate.yml'
+  push:
+    branches: ['fix/profile-ios-availability-release']
+permissions:
+  contents: read
+concurrency:
+  group: member-profile-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Focused native Node tests
+        run: node --test tests/member-profile-ios-compat.test.mjs tests/member-avatar-crop.test.mjs tests/member-availability.test.mjs
+      - run: npm ci
+      - run: npm test

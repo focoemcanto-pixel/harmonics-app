@@ -877,13 +877,24 @@ export default function MembroPage() {
     const authId = resolvedUserIdRef.current;
     const identity = authId + ':' + currentMember.id + ':' + (currentMember.workspace_id || '') + ':' + (isMemberPanelDemoGuide ? demoEventId : '');
     return syncQueueRef.current.request(async(valid) => {
-      const active = () => valid() && resolvedUserIdRef.current === authId;
+      let requestFinished = false;
+      const active = () => !requestFinished && valid() && resolvedUserIdRef.current === authId;
       if (!active()) return;
       const background = snapshotIdentityRef.current === identity;
       if (!background) { setLoadingData(true); setBootError(''); setError(''); }
       const perf = memberPerfStart(background ? 'refresh' : 'dashboard');
+      let accessDowngraded = false;
+      const onAccessDowngrade = () => {
+        accessDowngraded = true;
+        if (!active()) return;
+        snapshotIdentityRef.current = null;
+        setGlobalAgendaLoaded(false); setLoadingData(true);
+        setDemoScaleRows([]); setInvites([]); setPrecontracts([]); setContracts([]);
+        setRepertoireConfigs([]); setRepertoireItems([]);
+        setScaleModalOpen(false); setRepertorioResumoOpen(false);
+      };
       try {
-        const payload = await withTimeout(loadDashboardDataCore(currentMember), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
+        const payload = await withTimeout(loadDashboardDataCore(currentMember, onAccessDowngrade), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
         if (!active()) return;
         const array = value => Array.isArray(value) ? value : [];
         // Commit all datasets together only after the original authorized read succeeds.
@@ -901,7 +912,7 @@ export default function MembroPage() {
       } catch (e) {
         if (!active()) return;
         const message = e?.code === 'MEMBER_TIMEOUT' ? 'A sincronização demorou mais que o esperado.' : e?.message || 'Não foi possível atualizar o painel.';
-        if (background && !e.authorization) {
+        if (background && !e.authorization && !accessDowngraded) {
           setSyncError('Não foi possível sincronizar agora. Tentaremos novamente.');
         } else {
           // Explicit access denial must not retain privileged data.
@@ -914,12 +925,13 @@ export default function MembroPage() {
         }
       } finally {
         if (active()) setLoadingData(false);
+        requestFinished = true;
         memberPerfEnd(perf);
       }
     });
   }
 
-  async function loadDashboardDataCore(currentMember) {
+  async function loadDashboardDataCore(currentMember, onAccessDowngrade) {
       let accessDowngraded = false;
 
       // Agenda global: admin e membros explicitamente autorizados usam endpoint server-side.
@@ -959,7 +971,9 @@ export default function MembroPage() {
         if (response.status === 401) {
           const e = Error('Sua sessão expirou. Entre novamente.'); e.authorization = true; throw e;
         }
+        if (snapshotIdentityRef.current && response.status !== 403) throw Error('Agenda global temporariamente indisponível.');
         accessDowngraded = response.status === 403;
+        if (accessDowngraded) onAccessDowngrade?.();
       }
       // ✅ SE NÃO FOR ADMIN: Código original do membro (com filtro .eq('contact_id', currentMember.id))
      const [

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
+import { attachAvailability } from '@/lib/contacts/availability-server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -23,7 +24,7 @@ export async function GET(request, context) {
 
     const { data: event, error: eventError } = await supabase
       .from('events')
-      .select('id, workspace_id')
+      .select('id, workspace_id, event_date')
       .eq('id', eventId)
       .maybeSingle();
     if (eventError) throw eventError;
@@ -40,7 +41,7 @@ export async function GET(request, context) {
       .order('name', { ascending: true });
     if (error) throw error;
 
-    return NextResponse.json({ ok: true, data: data || [], workspaceId: auth.workspaceId });
+    return NextResponse.json({ ok: true, data: await attachAvailability(supabase,event,data || []), workspaceId: auth.workspaceId });
   } catch (error) {
     console.error('[EVENT_SCALE_CONTACTS_API][ERROR]', error);
     return NextResponse.json({ ok: false, error: error?.message || 'Não foi possível carregar os membros disponíveis.' }, { status: 500 });

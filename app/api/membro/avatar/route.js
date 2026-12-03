@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
-import { AVATAR_MAX_BYTES, AVATAR_MIME, UUID, exactEmailPattern, ownAvatarContact, validAvatarJpeg } from '@/lib/contacts/avatar-policy.mjs';
+import { AVATAR_MAX_BYTES, AVATAR_MIME, UUID, exactEmailPattern, ownAvatarContact, normalizeAvatarJpeg } from '@/lib/contacts/avatar-policy.mjs';
 import { contactAvatarStorage } from '@/lib/contacts/avatar-storage.mjs';
 
 export const dynamic='force-dynamic';
@@ -75,8 +75,9 @@ export async function PUT(request){
     if(request.headers.get('content-type')!==AVATAR_MIME)return fail('Envie uma imagem JPEG.',415);
     const bytes=await readBounded(request);
     if(!bytes)return fail('A imagem excede 256 KB.',413);
-    if(!validAvatarJpeg(bytes))return fail('Imagem inválida. Escolha outra foto.',400);
-    const {error}=await auth.storage.upload(bytes);
+    const normalized=normalizeAvatarJpeg(bytes);
+    if(!normalized)return fail('Não foi possível validar a imagem JPEG. Selecione outra foto e confirme o enquadramento.',400);
+    const {error}=await auth.storage.upload(normalized);
     if(error)return unexpected(error);
     return reply({ok:true});
   }catch(error){return unexpected(error);}

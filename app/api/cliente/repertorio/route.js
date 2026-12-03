@@ -1,3 +1,4 @@
+import { repertoireSharePath, repertoireShareTitle } from '@/lib/share/preview.mjs';
 import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { isAntesalaAuthorized, isAntesalaSection } from '@/lib/cliente/antesala-authorization';
 import { NextResponse } from 'next/server';
@@ -953,7 +954,8 @@ export async function POST(request) {
 
       const pdfToken = normalizeText(precontractRow?.public_token) || normalizeText(clientTokenInput) || normalizeText(token);
       const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || '';
-      const pdfPath = pdfToken ? `/api/cliente/repertorio/pdf/${pdfToken}` : '';
+      // Only notification links use the presentation page. Stored PDF URLs remain unchanged.
+      const pdfPath = repertoireSharePath(pdfToken) || (pdfToken ? `/api/cliente/repertorio/pdf/${pdfToken}` : '');
       const pdfUrl = appBaseUrl ? `${appBaseUrl}${pdfPath}` : pdfPath;
 
       const alertMessage = [
@@ -961,7 +963,7 @@ export async function POST(request) {
         `📅 Evento: ${formatDateBR(eventRow?.event_date)}`,
         eventRow?.location_name ? `📍 Local: ${eventRow.location_name}` : null,
         `📝 Resumo: ${buildRepertoireSummary(itemsWithCatalogLink)}`,
-        pdfUrl ? `📄 PDF: ${pdfUrl}` : null,
+        pdfUrl ? `📄 ${repertoireShareTitle(eventRow?.event_date)}: ${pdfUrl}` : null,
       ]
         .filter(Boolean)
         .join('\n');

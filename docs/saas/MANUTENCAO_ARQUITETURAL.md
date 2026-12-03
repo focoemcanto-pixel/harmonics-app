@@ -33,6 +33,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 
 | PERF-02 | P0 | Em validação | Shell compartilhado na hidratação e carregamento de dados, navegação após auth sem bloquear a tela, módulos de escala/resumo/tour sob demanda, sobreposição das consultas RLS de identidade, hidratação de escalas concorrente com as demais consultas e reaproveitamento de eventos no endpoint. Sem persistência privada ou mudanças no player. Medir tempo até shell e ready; comparar iPhone autenticado antes de liberar. |
 
+| SHARE-01 | P1 | Em validação | Open Graph nativo e imagens genéricas para cliente, membro, repertório, PDF e convite. Preserva URLs/tokens existentes; apresentação do PDF usa o mesmo proxy. Sem dados pessoais nos metadados. Homologar build OpenNext, crawlers, links legados, PDF e WhatsApp antes de publicar. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

@@ -1,3 +1,4 @@
+import { shareMetadata } from '@/lib/share/preview.mjs';
 import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { isAntesalaAuthorized } from '@/lib/cliente/antesala-authorization';
 import { notFound, redirect } from 'next/navigation';
@@ -6,6 +7,8 @@ import { loadWorkspacePricing, loadWorkspaceOfficialPriceRules } from '@/lib/set
 import { receptionOffer } from '@/lib/quotes/official-prices.mjs';
 import ClienteHome from '../../../../components/cliente/ClienteHome';
 import { resolveSupportWhatsAppConfig } from '../../../../lib/whatsapp/support-config';
+
+export const metadata = shareMetadata('repertorio');
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
 const CLIENT_EVENT_SELECT_FIELDS = [

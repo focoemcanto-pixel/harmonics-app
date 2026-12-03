@@ -1,4 +1,6 @@
 import React from 'react';
+import { shareMetadata } from '@/lib/share/preview.mjs';
+export const metadata = shareMetadata('convite');
 
 function formatDateBR(value) {
   if (!value) return 'Data não informada';

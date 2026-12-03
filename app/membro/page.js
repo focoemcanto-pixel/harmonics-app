@@ -1133,7 +1133,7 @@ export default function MembroPage() {
     workspaceId: dashboardWorkspaceId,
     contactId: member?.isAdmin ? null : member?.id,
     globalAgenda: globalAgendaLoaded,
-    enabled: Boolean(sessionChecked && member?.id && !loadingData && !bootError && !isMemberPanelDemoGuide),
+    enabled: Boolean(process.env.NEXT_PUBLIC_MEMBER_REALTIME_ENABLED === '1' && sessionChecked && member?.id && !loadingData && !bootError && !isMemberPanelDemoGuide),
     onRefresh: () => loadDashboardData(member),
   });
 
@@ -1404,6 +1404,7 @@ export default function MembroPage() {
 
   async function handleLogout() {
     invalidateDashboardSync();
+    resolvedUserIdRef.current = null;
     try {
       // Só esta sessão: sair do portal do membro não derruba o acesso administrativo em outros aparelhos.
       await supabase.auth.signOut({ scope: 'local' });

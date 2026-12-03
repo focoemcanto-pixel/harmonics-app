@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import dynamic from 'next/dynamic';
+import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
 import { supabase } from '../../lib/supabase';
 import MembroHomeTab from '../../components/membro/MembroHomeTab';
-import MembroSolicitacoesTab from '../../components/membro/MembroSolicitacoesTab';
 import MembroEscalasTab from '../../components/membro/MembroEscalasTab';
-import MembroRepertoriosTab from '../../components/membro/MembroRepertoriosTab';
-import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 import MembroBottomNav from '../../components/membro/MembroBottomNav';
 import MiniPlayerBar from '../../components/membro/MiniPlayerBar';
 import MembroPlayerModal from '../../components/membro/MembroPlayerModal';
@@ -18,6 +17,14 @@ import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
 import { useAppToast } from '../../components/ui/ToastProvider';
 import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
 import OnboardingTourOverlay from '../../components/onboarding/OnboardingTourOverlay';
+
+// Keep Home and shared player eager; defer secondary tabs until opened.
+function MemberTabLoading() {
+  return <div role="status" className="rounded-[22px] border border-white/10 bg-white/5 p-5 text-sm text-white/60">Carregando seção…</div>;
+}
+const MembroSolicitacoesTab = dynamic(() => import('../../components/membro/MembroSolicitacoesTab'), { loading: MemberTabLoading });
+const MembroRepertoriosTab = dynamic(() => import('../../components/membro/MembroRepertoriosTab'), { loading: MemberTabLoading });
+const MembroPerfilTab = dynamic(() => import('../../components/membro/MembroPerfilTab'), { loading: MemberTabLoading });
 
 const DESKTOP_TABS = [
   { key: 'home', label: 'Início', icon: '🏠' },
@@ -718,9 +725,10 @@ export default function MembroPage() {
   const [repertorioResumoItem, setRepertorioResumoItem] = useState(null);
   const [repertoireConfigs, setRepertoireConfigs] = useState([]);
   const [repertoireItems, setRepertoireItems] = useState([]);
- async function resolveMemberFromSession() {
+ async function resolveMemberFromSession(knownSession = null) {
+  const perf = memberPerfStart('auth');
   try {
-    await withTimeout(resolveMemberCore(), MEMBER_AUTH_TIMEOUT_MS, 'Validação do acesso');
+    await withTimeout(resolveMemberCore(knownSession), MEMBER_AUTH_TIMEOUT_MS, 'Validação do acesso');
   } catch (e) {
     console.error('Erro ao resolver membro:', e);
     resolvedUserIdRef.current = null;
@@ -732,17 +740,19 @@ export default function MembroPage() {
     );
     setSessionChecked(true);
     setLoggingIn(false);
+  } finally {
+    memberPerfEnd(perf);
   }
  }
 
- async function resolveMemberCore() {
+ async function resolveMemberCore(knownSession = null) {
   try {
     setError('');
 
     const {
       data: { session },
       error: sessionError,
-    } = await supabase.auth.getSession();
+    } = knownSession ? { data: { session: knownSession }, error: null } : await supabase.auth.getSession();
 
     if (sessionError) {
       throw sessionError;
@@ -817,7 +827,7 @@ export default function MembroPage() {
     // staff and musician/member contacts alike and uses the authenticated session.
     if (!resolvedMember.canViewAllEvents) {
       try {
-        const agendaProbe = await fetch('/api/membro/global-dashboard', {
+        const agendaProbe = await fetch('/api/membro/global-dashboard?accessOnly=1', {
           method: 'GET',
           cache: 'no-store',
           headers: resolvedMember.workspace_id
@@ -850,6 +860,7 @@ export default function MembroPage() {
   async function loadDashboardData(currentMember) {
     if (!currentMember?.id) return;
     setBootError('');
+    const perf = memberPerfStart('dashboard');
     try {
       await withTimeout(loadDashboardDataCore(currentMember), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
     } catch (e) {
@@ -861,6 +872,7 @@ export default function MembroPage() {
       );
     } finally {
       setLoadingData(false);
+      memberPerfEnd(perf);
     }
   }
 
@@ -1015,7 +1027,7 @@ export default function MembroPage() {
         if (!mounted) return;
 
         if (session?.user?.email) {
-          await resolveMemberFromSession();
+          await resolveMemberFromSession(session);
         } else {
           setSessionChecked(true);
           setLoggingIn(false);
@@ -1032,6 +1044,7 @@ export default function MembroPage() {
       }
     }
 
+    memberPerfMark('bootstrap');
     bootstrapAuth();
 
     const {
@@ -1080,6 +1093,10 @@ export default function MembroPage() {
     if (!member?.id) return;
     loadDashboardData(member);
   }, [member]);
+
+  useEffect(() => {
+    if (sessionChecked && member?.id && !loadingData && !bootError && !error) memberPerfMark('ready');
+  }, [sessionChecked, member?.id, loadingData, bootError, error]);
 
   useEffect(() => {
     if (!member?.id) return;

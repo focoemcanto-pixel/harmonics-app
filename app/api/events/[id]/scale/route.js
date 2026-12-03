@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
 import { diffEscala } from '@/lib/escalas/escalas-sync';
+import { newlyAssigned } from '@/lib/contacts/availability-policy.mjs';
+import { availabilityEnabled, blocksOnDate } from '@/lib/contacts/availability-server';
 import { sendInviteService } from '@/lib/whatsapp/send-invite-service';
 
 function dedupeByMusician(list = []) {
@@ -133,7 +135,7 @@ export async function POST(request, context) {
 
     const { data: eventRow, error: eventError } = await supabase
       .from('events')
-      .select('id, workspace_id')
+      .select('id, workspace_id, event_date')
       .eq('id', eventId)
       .maybeSingle();
 
@@ -153,10 +155,15 @@ export async function POST(request, context) {
 
     const { data: escalaAtual, error: escalaAtualError } = await supabase
       .from('event_musicians')
-      .select('id, event_id, musician_id, role, status, notes, confirmed_at')
+      .select('id, event_id, musician_id, role, status, notes, confirmed_at, is_active')
       .eq('event_id', eventId);
 
     if (escalaAtualError) throw escalaAtualError;
+    if (availabilityEnabled()) {
+      const added = newlyAssigned(escalaAtual || [], escalaLocalDedupe);
+      const blocked = await blocksOnDate(supabase,{workspaceId:auth.workspaceId,date:eventRow.event_date,contactIds:added});
+      if (blocked.length) return NextResponse.json({ok:false,code:'MUSICIAN_UNAVAILABLE',error:'Um ou mais músicos bloquearam esta data. Atualize a seleção antes de salvar.',blockedContactIds:[...new Set(blocked.map(b=>b.contact_id))]}, {status:409});
+    }
 
     const { novos, alterados, removidos } = await syncEventMusicians({
       supabase,

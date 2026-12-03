@@ -1,215 +1,105 @@
 'use client';
 
-import { useMemo } from 'react';
-import { formatDateBR, formatTimeShort, getEventTimeBadge } from '../../lib/membro/membro-invites';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { CalendarDays, CalendarCheck, Bell, Music2, Search, MapPin, Clock, Users, PlayCircle, Radio, MessageCircle, ChevronRight, AlertTriangle, X } from 'lucide-react';
+import { formatDateBR, formatTimeShort, addHoursToTime } from '../../lib/membro/membro-invites';
+import { buildHome, greeting, searchEvents } from '@/lib/membro/home-model.mjs';
+import { scaleCoverage } from '@/lib/escalas/coverage-policy.mjs';
+import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/support-config';
+import { MemberAgendaEventCard } from './MembroEscalasTab';
 
-function HomeHeader() {
-  return (
-    <div className="rounded-[28px] border border-white/10 bg-[linear-gradient(135deg,#0f0a1e_0%,#1a1040_50%,#2d1b69_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(0,0,0,0.20)]">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black">
-            <span className="font-serif text-[13px] italic text-white">H</span>
-          </div>
+const panel='rounded-[22px] border border-violet-200/10 bg-[#1b142c]';
+const action='flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[.06] px-3 text-xs font-bold text-violet-100 transition active:scale-[.98] disabled:opacity-40';
+const labels={empty:'Escalas não montadas',partial:'Escalas incompletas',pending:'Repertórios pendentes',review:'Revisões solicitadas'};
+const tone={empty:'text-red-300 bg-red-500/10',partial:'text-orange-300 bg-orange-500/10',pending:'text-amber-300 bg-amber-500/10',review:'text-violet-200 bg-violet-500/10'};
+const dateLabel=day=>new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(day+'T12:00:00Z'));
 
-          <div className="min-w-0">
-            <div className="text-[18px] font-black text-white">Harmonics</div>
-            <div className="text-[11px] font-semibold text-[#a89ec8]">
-              Member
-            </div>
-          </div>
-        </div>
+function Metric({Icon,value,label,style,onClick}){
+  return <button type="button" onClick={onClick} className={'min-w-0 rounded-2xl border border-white/10 p-3 text-left transition active:scale-[.98] '+style}>
+    <Icon size={18} aria-hidden="true"/><div className="mt-2 text-[26px] font-black leading-none tabular-nums">{value}</div>
+    <div className="mt-2 text-[11px] font-semibold leading-tight text-white/70">{label}</div>
+  </button>;
+}
 
-        <span className="rounded-full bg-gradient-to-r from-violet-600 to-violet-300 px-3 py-1 text-[10px] font-extrabold tracking-[0.05em] text-white">
-          MEMBER
-        </span>
-      </div>
+function EventHero({item,member,scaleRows,onGoRepertoire,onOpenScale,onOpenMaps,ready,today}){
+  const coverage=scaleCoverage(item,scaleRows,member);
+  const role=(!item.isGlobalAgenda||item.isPersonalInvite)&&item.inviteStatus==='confirmed'?item.suggestedRoleName:'';
+  const arrival=item.eventTime?addHoursToTime(item.eventTime,-2):'';
+  const days=Math.round((Date.parse(item.eventDate)-Date.parse(today))/86400000);
+  const label=days===0?'Hoje':days===1?'Amanhã':'Em '+days+' dias';
+  return <article className="overflow-hidden rounded-[24px] border border-violet-300/20 bg-[linear-gradient(145deg,#322052_0%,#211636_48%,#171125_100%)] p-4 shadow-[0_15px_40px_rgba(0,0,0,.24)] sm:p-5">
+    <div className="flex items-center justify-between gap-2"><span className="rounded-full border border-violet-200/20 bg-violet-400/15 px-3 py-1 text-xs font-bold text-violet-100">{label}</span><CalendarDays size={20} className="text-violet-300"/></div>
+    <h3 className="mt-3 break-words text-2xl font-black tracking-tight text-white">{item.clientName||'Evento'}</h3>
+    <p className="mt-1 text-sm font-semibold text-violet-200 capitalize">{dateLabel(item.eventDate)} · {formatTimeShort(item.eventTime)}</p>
+    {item.locationName&&<div className="mt-3 flex items-start gap-2 text-sm text-white/70"><MapPin size={16} className="mt-0.5 shrink-0"/><span>{item.locationName}</span></div>}
+    <div className="my-4 grid grid-cols-2 gap-3 border-y border-white/10 py-3 text-sm">
+      {item.formation&&<div><div className="text-xs text-white/50">Formação</div><div className="font-bold text-white">{item.formation}</div></div>}
+      {arrival&&<div><div className="flex items-center gap-1 text-xs text-white/50"><Clock size={13}/> Chegada</div><div className="font-bold text-white">{arrival}</div></div>}
+      {role&&<div className="col-span-2"><div className="text-xs text-white/50">Minha função</div><div className="font-bold text-white">{role}</div></div>}
     </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  helper,
-  tone = 'default',
-  onClick,
-}) {
-  const tones = {
-    default: 'border-white/10 bg-white/5 text-white',
-    amber: 'border-amber-300/15 bg-amber-400/10 text-amber-100',
-    emerald: 'border-emerald-300/15 bg-emerald-400/10 text-emerald-100',
-    violet: 'border-violet-300/15 bg-violet-400/10 text-violet-100',
-  };
-
-  const content = (
-    <div className={`rounded-[18px] border px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.16)] transition active:scale-[0.985] ${tones[tone] || tones.default}`}>
-      <div className="text-[10px] font-black uppercase tracking-[0.1em] text-white/60">
-        {label}
-      </div>
-      <div className="mt-2 text-[24px] font-black tracking-[-0.04em]">
-        {value}
-      </div>
-      <div className="mt-1.5 text-[12px] leading-5 text-white/65">
-        {helper}
-      </div>
+    <button type="button" onClick={()=>onGoRepertoire(item)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-extrabold text-white active:bg-violet-500"><PlayCircle size={19}/>{ready?'Estudar repertório':'Ver repertório'}</button>
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      <button type="button" onClick={()=>onOpenScale(item)} title={coverage?.label} className={action+' '+(coverage?.state==='empty'?'!border-red-400/40 !bg-red-500/10 !text-red-300':coverage?.state==='partial'?'!border-orange-400/40 !bg-orange-500/10 !text-orange-300':'')}><Users size={16}/> Escala</button>
+      <button type="button" disabled={!item.locationName} onClick={()=>onOpenMaps(item)} className={action}><MapPin size={16}/> Rota</button>
     </div>
-  );
-
-  if (!onClick) return content;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="block w-full text-left"
-    >
-      {content}
-    </button>
-  );
+    <Link href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-400/10 px-3 py-2 text-violet-100"><Radio size={19}/><span className="flex-1 text-sm font-bold">Harmonics Live <span className="block text-[11px] font-normal text-white/55">Preparar e executar</span></span><ChevronRight size={16}/></Link>
+  </article>;
 }
 
-function EventSliderCard({ item, onOpen }) {
-  const badge = getEventTimeBadge(item);
-
-  const badgeClass =
-    badge.tone === 'today'
-      ? 'bg-rose-400/15 text-rose-200 border-rose-300/20'
-      : badge.tone === 'future' || badge.tone === 'soon'
-      ? 'bg-violet-400/15 text-violet-100 border-violet-300/20'
-      : badge.tone === 'past'
-      ? 'bg-amber-400/15 text-amber-100 border-amber-300/20'
-      : 'bg-emerald-400/15 text-emerald-100 border-emerald-300/20';
-
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(item)}
-      className="block w-[280px] shrink-0 text-left"
-    >
-      <article className="rounded-[16px] border border-[#352a55] bg-[#1e1535] p-4 text-white shadow-[0_4px_20px_rgba(0,0,0,.3)] transition active:scale-[0.99]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[13px] font-black text-violet-300">
-              📅 {formatDateBR(item?.eventDate)} • {item?.weekday || '-'} • {formatTimeShort(item?.eventTime)}
-            </div>
-          </div>
-
-          <span className={`inline-flex shrink-0 rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-[0.06em] ${badgeClass}`}>
-            {badge.label}
-          </span>
-        </div>
-
-        <div className="mt-3 line-clamp-1 text-[18px] font-black tracking-[-0.03em] text-white">
-          {item?.clientName || 'Evento'}
-        </div>
-      </article>
-    </button>
-  );
-}
-
-function EmptyNextEvent({ onGoAgenda }) {
-  return (
-    <div className="rounded-[16px] border border-dashed border-white/10 bg-white/5 px-5 py-7 text-white">
-      <div className="text-[18px] font-black">Nada na agenda por enquanto</div>
-      <p className="mt-2 text-[14px] leading-6 text-white/60">
-        Quando você confirmar novos eventos, eles aparecem aqui para consulta rápida.
-      </p>
-
-      <button
-        type="button"
-        onClick={onGoAgenda}
-        className="mt-4 rounded-[14px] border border-white/10 bg-white/10 px-4 py-3 text-[14px] font-black text-white"
-      >
-        Abrir agenda
+function ResultList({items,member,scaleRows,onOpenScale,onGoRepertoire,onOpenMaps}){
+  const [expanded,setExpanded]=useState('');
+  return <div className="space-y-2">
+    {items.length===0&&<p className="rounded-xl bg-white/[.04] p-4 text-sm text-white/55">Nenhum evento encontrado.</p>}
+    {items.map(item=><div key={item.eventId} className={panel+' overflow-hidden'}>
+      <button type="button" aria-expanded={expanded===item.eventId} onClick={()=>setExpanded(old=>old===item.eventId?'':item.eventId)} className="flex min-h-16 w-full items-center gap-3 p-3 text-left">
+        <div className="grid h-12 w-12 shrink-0 place-content-center rounded-xl bg-violet-500/15 text-center text-violet-200"><span className="text-lg font-black leading-none">{item.eventDate.slice(8)}</span><span className="mt-1 text-[10px] font-bold">{item.eventDate.slice(5,7)}/{item.eventDate.slice(0,4)}</span></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-white">{item.clientName||'Evento'}</p><p className="truncate text-xs text-white/55">{formatTimeShort(item.eventTime)} · {item.locationName||item.formation||'Evento'}</p></div><ChevronRight size={17} className={'shrink-0 text-violet-300 transition '+(expanded===item.eventId?'rotate-90':'')}/>
       </button>
-    </div>
-  );
+      {expanded===item.eventId&&<div className="border-t border-white/10 p-2"><MemberAgendaEventCard item={item} member={member} scaleRows={scaleRows} onOpenScale={onOpenScale} onOpenRepertoire={onGoRepertoire} onOpenMaps={onOpenMaps} onOpenDetails={onOpenScale}/></div>}
+    </div>)}
+  </div>;
 }
 
-export default function MembroHomeTab({
-  resumo,
-  proximosConfirmados = [],
-  onGoAgenda,
-  onGoRepertoire,
-  onGoPendentes,
-}) {
-  const orderedEvents = useMemo(() => {
-    return Array.isArray(proximosConfirmados) ? proximosConfirmados : [];
-  }, [proximosConfirmados]);
-
-  const openEventDetails = (item) => {
-    if (item) {
-      onGoRepertoire?.(item);
-      return;
-    }
-    onGoAgenda?.();
-  };
-
-  return (
-    <section className="space-y-5">
-      <HomeHeader />
-
-      <div className="space-y-3">
-        <div className="text-[12px] font-black uppercase tracking-[0.14em] text-violet-200/70">
-          Resumo rápido
+export default function MembroHomeTab({member,workspaceId,agendaItems=[],repertorios=[],scaleRows=[],resumo,onGoAgenda,onGoRepertoire,onGoPendentes,onOpenScale,onOpenMaps}){
+  const [now,setNow]=useState(()=>new Date());
+  const [query,setQuery]=useState('');
+  const [filter,setFilter]=useState('');
+  const [limit,setLimit]=useState(12);
+  useEffect(()=>{const id=setInterval(()=>setNow(new Date()),60000);return ()=>clearInterval(id);},[]);
+  const model=useMemo(()=>buildHome({agendaItems,repertorios,scaleRows,member,now}),[agendaItems,repertorios,scaleRows,member,now]);
+  const {today,next,study,week,attention}=model;
+  const results=useMemo(()=>query.trim()?searchEvents(model.events,query):filter==='study'?study:filter==='month'?model.events.filter(i=>i.eventDate.slice(0,7)===today.slice(0,7)):attention?.[filter]||[],[query,filter,model,study,today,attention]);
+  const showResults=!!query.trim()||!!filter;
+  const selectFilter=value=>{setQuery('');setFilter(value);setLimit(12);};
+  const changeQuery=value=>{setQuery(value);setFilter('');setLimit(12);};
+  const support=resolveSupportWhatsAppConfig();
+  const supportUrl=buildWhatsAppUrl(support.phone,'Olá! Sou '+(member?.name||'membro da Harmonics')+'. Preciso de ajuda com o painel do membro.');
+  // The existing support destination belongs to Harmonics, not other SaaS workspaces.
+  const showSupport=workspaceId==='f36dcd9b-22a9-487a-bf2e-691d17bd6294';
+  const resultProps={member,scaleRows,onOpenScale,onGoRepertoire,onOpenMaps};
+  return <section className="space-y-5">
+    <header className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl border border-violet-200/15 bg-violet-600/15 font-serif text-xl italic text-white">H</div><div><div className="text-lg font-black tracking-tight text-white">Harmonics</div><div className="text-xs text-violet-200/65">Central do membro</div></div></div>
+      {showSupport&&<a href={supportUrl} target="_blank" rel="noopener noreferrer" aria-label="Suporte pelo WhatsApp" className="grid h-11 w-11 place-items-center rounded-2xl border border-emerald-300/20 bg-emerald-500/10 text-emerald-300"><MessageCircle size={21}/></a>}
+    </header>
+    <div><p className="text-[11px] font-bold uppercase tracking-[.12em] text-violet-200/65">{dateLabel(today)}</p><h1 className="mt-1 break-words text-[30px] font-black tracking-[-.045em] text-white sm:text-4xl">{greeting(member?.name,now)}</h1><p className="mt-1 text-sm text-white/60">Sua agenda e preparação musical em um só lugar.</p></div>
+    <div className="space-y-2">
+      <div className="flex min-h-12 items-center gap-3 rounded-2xl border border-violet-200/15 bg-[#1b142c] px-4 focus-within:border-violet-400"><Search size={20} className="shrink-0 text-violet-300"/><input aria-label="Buscar evento por data, nome ou local" value={query} onChange={e=>changeQuery(e.target.value)} placeholder="Buscar por data, nome ou local..." className="min-w-0 flex-1 bg-transparent py-3 text-base text-white outline-none placeholder:text-white/40"/>{showResults&&<button type="button" aria-label="Limpar busca" onClick={()=>selectFilter('')} className="grid h-9 w-9 shrink-0 place-items-center text-white/60"><X size={18}/></button>}</div>
+      <div className="flex items-center gap-2"><label className="flex min-h-10 items-center gap-2 text-xs font-medium text-violet-200"><CalendarDays size={16}/> Escolher data <input type="date" aria-label="Escolher data do evento" value={/^\d{4}-\d{2}-\d{2}$/.test(query)?query:''} onChange={e=>changeQuery(e.target.value)} className="min-w-0 rounded-lg border border-white/10 bg-[#1b142c] p-2 text-xs text-white [color-scheme:dark]"/></label></div>
+    </div>
+    {showResults?<section className="space-y-3" aria-label="Resultados da busca"><div className="flex items-center justify-between"><h2 className="text-base font-black text-white">{query.trim()?'Resultados':labels[filter]||(filter==='study'?'Para estudar':'Eventos do mês')}</h2><span className="text-xs text-white/55">{results.length} evento(s)</span></div><ResultList key={query+'|'+filter} items={results.slice(0,limit)} {...resultProps}/>{results.length>limit&&<button type="button" className={action+' w-full'} onClick={()=>setLimit(v=>v+12)}>Mostrar mais</button>}<button type="button" className={action+' w-full'} onClick={()=>selectFilter('')}>Voltar ao início</button></section>:<>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3"><Metric Icon={Bell} label="Convites" value={resumo?.pendentes||0} style="bg-amber-500/10 text-amber-200" onClick={onGoPendentes}/><Metric Icon={CalendarCheck} label="Este mês" value={model.monthCount} style="bg-emerald-500/10 text-emerald-200" onClick={()=>selectFilter('month')}/><Metric Icon={Music2} label="Para estudar" value={study.length} style="bg-violet-500/15 text-violet-200" onClick={()=>selectFilter('study')}/></div>
+      <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
+        <div className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-base font-black text-white">Próximo evento</h2><button type="button" onClick={onGoAgenda} className="text-xs font-bold text-violet-300">Ver agenda</button></div>
+          {next?<EventHero item={next} member={member} scaleRows={scaleRows} onGoRepertoire={onGoRepertoire} onOpenScale={onOpenScale} onOpenMaps={onOpenMaps} ready={study.some(i=>i.eventId===next.eventId)} today={today}/>:<div className={panel+' p-5 text-sm text-white/60'}>Nenhum evento futuro na sua agenda. <button type="button" onClick={onGoAgenda} className="mt-3 block font-bold text-violet-300">Abrir agenda</button></div>}
         </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <SummaryCard
-            label="Solicitações pendentes"
-            value={resumo?.pendentes || 0}
-            helper="Toque para responder"
-            tone="amber"
-            onClick={onGoPendentes}
-          />
-
-          <SummaryCard
-            label="Escalas confirmadas"
-            value={resumo?.confirmados || 0}
-            helper="Toque para abrir agenda"
-            tone="emerald"
-            onClick={onGoAgenda}
-          />
-
-          <SummaryCard
-            label="Repertórios disponíveis"
-            value={resumo?.repertorios || 0}
-            helper="Toque para estudar"
-            tone="violet"
-            onClick={() => onGoRepertoire?.()}
-          />
+        <div className="space-y-5">
+          <section className="space-y-3"><h2 className="text-base font-black text-white">Sua semana</h2><div className="grid grid-cols-7 gap-1.5">{week.map((day,i)=><button type="button" key={day.date} aria-label={formatDateBR(day.date)+', '+day.events.length+' eventos'} onClick={()=>changeQuery(day.date)} className={'flex min-h-[72px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border '+(day.date===today?'border-violet-400 bg-violet-600/40':'border-white/10 bg-[#1b142c]')}><span className="text-[10px] font-bold text-white/60">{['SEG','TER','QUA','QUI','SEX','SÁB','DOM'][i]}</span><span className="text-base font-black text-white">{Number(day.date.slice(8))}</span><span className={'h-1.5 w-1.5 rounded-full '+(day.events.length?'bg-violet-300':'bg-transparent')}/></button>)}</div></section>
+          <section className="space-y-3"><h2 className="text-base font-black text-white">Preparação musical</h2>{study.length?<button type="button" onClick={()=>onGoRepertoire(study[0])} className={panel+' flex w-full items-center gap-3 p-4 text-left'}><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-500/20 text-violet-300"><Music2 size={22}/></div><div className="min-w-0 flex-1"><div className="text-sm font-bold text-white">Estudar repertório</div><div className="truncate text-xs text-white/55">{study[0].clientName}</div></div><PlayCircle size={22} className="shrink-0 text-violet-300"/></button>:<p className={panel+' p-4 text-sm text-white/55'}>Ainda não há repertórios disponíveis para os próximos eventos.</p>}</section>
+          {attention&&<section className="space-y-3"><div className="flex items-center gap-2"><AlertTriangle size={17} className="text-violet-300"/><h2 className="text-base font-black text-white">Atenção operacional</h2></div><div className="space-y-2">{Object.keys(labels).map(key=><button type="button" key={key} onClick={()=>selectFilter(key)} className={'flex min-h-12 w-full items-center gap-3 rounded-xl border border-white/10 px-3 py-2 text-left '+tone[key]}>{key==='empty'||key==='partial'?<Users size={18}/>:<Music2 size={18}/>}<span className="flex-1 text-sm font-bold">{labels[key]}</span><span className="text-xl font-black tabular-nums">{attention[key].length}</span><ChevronRight size={16}/></button>)}</div><p className="text-xs text-white/45">Próximos eventos da agenda autorizada.</p></section>}
         </div>
       </div>
-
-      <div className="space-y-3">
-        <div>
-          <div className="text-[12px] font-black uppercase tracking-[0.14em] text-violet-200/70">
-            Visão geral
-          </div>
-          <h2 className="mt-2 text-[28px] font-black tracking-[-0.04em] text-white">
-            Início
-          </h2>
-        </div>
-
-        {orderedEvents.length === 0 ? (
-          <EmptyNextEvent onGoAgenda={onGoAgenda} />
-        ) : (
-          <div className="space-y-3">
-            <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden snap-x snap-mandatory">
-              {orderedEvents.map((item) => (
-                <div key={item.id} className="snap-start">
-                  <EventSliderCard item={item} onOpen={openEventDetails} />
-                </div>
-              ))}
-            </div>
-
-            <div className="text-[12px] font-semibold text-white/45">
-              Deslize para ver os próximos eventos
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
+    </>}
+  </section>;
 }

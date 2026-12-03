@@ -25,6 +25,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 
 | PERF-01 | P1 | Em validação | Performance do portal: fase 1 elimina leitura redundante de sessão e sondagem pesada, adia abas secundárias e mede bootstrap/auth/dashboard/ready. Sem cache de dados privados ou alteração no player. Build e comparação autenticada iPhone ainda necessárias. Fases seguintes: shell, atualização não bloqueante, retomada, redução de payload. |
 
+| PROFILE-01 | P1 | Em validação | Perfil compacto, trajetória pessoal (sem agenda sintética), avatar de contato privado e compartilhável por chave workspace/contact. Upload/remove somente pelo titular autenticado, JPEG 512px/256KB, bucket novo provisionado explicitamente em homologação. Sem alteração das escalas, player, permissões existentes ou dados de produção. Validar upload real, iPhone, isolamento de tenants e regressão antes de publicar. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

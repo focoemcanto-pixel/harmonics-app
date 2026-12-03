@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Radio, ChevronRight, BookOpen } from 'lucide-react';
+import { Radio, ChevronRight, BookOpen, Users } from 'lucide-react';
 import ServiceSpecsSummary from '@/components/contracts/ServiceSpecsSummary';
 
 import { useMemo, useState } from 'react';
@@ -286,7 +286,14 @@ function MonthPicker({
   );
 }
 
-function EventActionButton({ children, onClick }) {
+function rolesFrom(value){return (Array.isArray(value)?value:[value]).flatMap(v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[()]/g,' ').replace(/\b(voz|vocal) masculina e feminina\b/g,'voz masculina, voz feminina').replace(/\bvocal masculino e feminino\b/g,'voz masculina, voz feminina').replace(/\bvoz\s+(?=piano\b|teclado\b)/g,'voz, ').split(/[,;|/]|\s+e\s+/).map(s=>s.trim()).filter(Boolean)).map(s=>{if(/^(piano|pianista|teclado|tecladista|tecado|keys|keyboard)$/.test(s))return 'teclado';if(/^(voz masculina|vocal masculino|cantor masculino|cantor|voz homem)$/.test(s))return 'voz masculina';if(/^(voz feminina|vocal feminino|cantora feminina|cantora|voz mulher)$/.test(s))return 'voz feminina';if(/^(voz|vocal|solo vocal)$/.test(s))return 'voz';if(/^(violino|violinista|violin)$/.test(s))return 'violino';if(/^(violao|violonista)$/.test(s))return 'violao';if(/^(sax|saxofone|saxofonista)$/.test(s))return 'sax';if(/^(guitarra|guitarrista)$/.test(s))return 'guitarra';if(/^(baixo|baixista|contrabaixo)$/.test(s))return 'baixo';if(/^(bateria|baterista)$/.test(s))return 'bateria';return s;});}
+
+function canSeeScaleCoverage(member){return member?.isAdmin===true||(member?.is_active===true&&member?.workspace_id==='f36dcd9b-22a9-487a-bf2e-691d17bd6294'&&['b74d3a6a-5565-4602-892f-7f9a9e29c13d','8bb955e4-6f67-487c-9beb-f124ab264d80'].includes(member?.id));}
+
+function scaleCoverage(item,rows,member){if(!canSeeScaleCoverage(member)||!item?.isGlobalAgenda||!Array.isArray(rows)||!item.eventId)return null;const available=new Map();for(const row of rows){if(String(row.event_id)!==String(item.eventId)||row.is_active===false||!['confirmed','pending'].includes(String(row.status||'').toLowerCase())||!row.musician_id)continue;const roles=rolesFrom(row.role);if(roles.length&&roles.every(r=>/^(som|sonorizacao|tecnico de som|operador de som)$/.test(r)))continue;available.set(String(row.musician_id),roles);}if(!available.size)return {state:'empty',label:'Escala não montada'};const services=Array.isArray(item.serviceSpecs)?item.serviceSpecs.filter(s=>rolesFrom(s.roles).length):[];const requirements=services.length?services.map(s=>({roles:rolesFrom(s.roles),formation:s.formation})): [{roles:rolesFrom(item.instruments),formation:item.formation}];const formationCount=v=>({solo:1,duo:2,trio:3,quarteto:4,quinteto:5,sexteto:6,septeto:7,octeto:8}[String(v||'').trim().toLowerCase()]||0);let hasRequirements=false;const missing=[];for(const req of requirements){const required=req.roles.slice().sort((a,b)=>Number(a==='voz')-Number(b==='voz'));const roster=[...available.values()];const count=Math.max(required.length,formationCount(req.formation));if(!count)continue;hasRequirements=true;const assigned=new Map();function match(i,seen){for(let j=0;j<roster.length;j++){if(seen.has(j)||!roster[j].some(r=>r===required[i]||(required[i]==='voz'&&['voz masculina','voz feminina'].includes(r))))continue;seen.add(j);if(!assigned.has(j)||match(assigned.get(j),seen)){assigned.set(j,i);return true;}}return false;}for(let i=0;i<required.length;i++)if(!match(i,new Set()))missing.push(required[i]);if(available.size<count)missing.push('músicos faltantes');}if(!hasRequirements)return null;return missing.length?{state:'partial',label:'Escala parcial: '+[...new Set(missing)].join(', ')}:{state:'complete',label:'Escala montada'};}
+
+function EventActionButton({ children, onClick, scaleState }) {
+  const tone = scaleState?.state === 'empty' ? 'border-red-400/55 bg-red-500/15 text-red-300' : scaleState?.state === 'partial' ? 'border-orange-400/55 bg-orange-500/15 text-orange-300' : 'border-[#352a55] bg-[#241b3d] text-[#f1eeff]';
   return (
     <button
       type="button"
@@ -294,7 +301,9 @@ function EventActionButton({ children, onClick }) {
         e.stopPropagation();
         onClick?.();
       }}
-      className="flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-[12px] border border-[#352a55] bg-[#241b3d] px-3 py-2 text-[12px] font-extrabold text-[#f1eeff] transition active:scale-[0.98]"
+      title={scaleState?.label}
+      aria-label={scaleState?.label}
+      className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-[12px] border px-3 py-2 text-[12px] font-extrabold transition active:scale-[0.98] ${tone}`}
     >
       {children}
     </button>
@@ -366,6 +375,7 @@ function getAgendaVisualMeta(item) {
 function EventCard({
   item,
   member,
+  scaleRows,
   onOpenScale,
   onOpenRepertoire,
   onOpenMaps,
@@ -376,6 +386,7 @@ function EventCard({
   const arrivalTime = addHoursToTime(item?.eventTime, -2);
   const formationTone = getFormationTone(item?.formation);
   const agendaVisual = getAgendaVisualMeta(item);
+  const scaleState = !done ? scaleCoverage(item, scaleRows, member) : null;
   const canEditBandNotes = member?.isAdmin === true || member?.canManageSchedules === true;
   const workspaceId = member?.workspaceId || member?.workspace_id || '';
 
@@ -476,8 +487,8 @@ function EventCard({
       </div>
 
       <div className="mt-[14px] flex flex-wrap gap-2">
-        <EventActionButton onClick={() => onOpenScale(item)}>
-          👥 Escala
+        <EventActionButton onClick={() => onOpenScale(item)} scaleState={scaleState}>
+          {scaleState && scaleState.state !== 'complete' ? <Users size={15} aria-hidden="true" /> : '👥'} Escala
         </EventActionButton>
 
         <EventActionButton onClick={() => onOpenRepertoire(item)}>
@@ -534,6 +545,7 @@ function sortByEventDateAsc(items = []) {
 export default function MembroEscalasTab({
   member,
   confirmados = [],
+  scaleRows,
   onOpenRepertoire,
   onOpenMaps,
   onOpenScale,
@@ -670,6 +682,7 @@ export default function MembroEscalasTab({
               key={item.id}
               item={item}
               member={member}
+              scaleRows={scaleRows}
               onOpenScale={onOpenScale}
               onOpenRepertoire={onOpenRepertoire}
               onOpenMaps={onOpenMaps}
@@ -683,6 +696,7 @@ export default function MembroEscalasTab({
               key={item.id}
               item={item}
               member={member}
+              scaleRows={scaleRows}
               onOpenScale={onOpenScale}
               onOpenRepertoire={onOpenRepertoire}
               onOpenMaps={onOpenMaps}
@@ -696,6 +710,7 @@ export default function MembroEscalasTab({
               key={item.id}
               item={item}
               member={member}
+              scaleRows={scaleRows}
               onOpenScale={onOpenScale}
               onOpenRepertoire={onOpenRepertoire}
               onOpenMaps={onOpenMaps}

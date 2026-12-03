@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ReferenceSearchInput from '../repertorio/ReferenceSearchInput';
+import ShareRepertoireButton from './ShareRepertoireButton';
 import ClientFullRepertoireReview, { ClientReviewButton } from './ClientFullRepertoireReview';
 import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import {
@@ -4037,6 +4038,7 @@ async function handleRequestReview() {
                 📄 Baixar PDF do repertório
               </a>
             ) : null}
+            {repertorioPdfUrl ? <ShareRepertoireButton pdfUrl={repertorioPdfUrl} date={data.dataEvento}/> : null}
 
             <button
               type="button"

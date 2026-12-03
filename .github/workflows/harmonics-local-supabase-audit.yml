@@ -115,7 +115,7 @@ jobs:
             assert.ok(!read.data.some(row=>row.id===tenants[1-index].eventId),'other workspace event must be excluded');
             console.log('PASS real Supabase Auth/PostgREST/RLS',index+1);
             const name=index===0?'iPhone SE':'iPhone 13';
-            const context=await browser.newContext(devices[name]);
+            const context=await browser.newContext({...devices[name], serviceWorkers:'block'});
             await context.route('**/*',route=> {
               const url=new URL(route.request().url());
               return [base,api].includes(url.origin)?route.continue():route.abort();
@@ -132,18 +132,28 @@ jobs:
               console.log('FAIL WebKit real login',name,error.message);
               failed++;
             }
-            for(const path of ['/dashboard','/eventos','/escalas','/repertorios','/pagamentos','/settings/workspace']) {
+            for(const path of ['/dashboard','/eventos','/eventos/'+tenant.eventId,'/escalas','/repertorios','/contratos','/contatos','/pagamentos','/settings/workspace']) {
               try {
                 const response=await page.goto(base+path);
                 assert.equal(response.status(),200);
-                await page.getByRole('heading').first().waitFor({state:'visible',timeout:10000});
+                if(path==='/eventos') {
+                  const list = page.getByRole('button',{name:'Lista',exact:true}).or(page.getByRole('tab',{name:'Lista',exact:true}));
+                  await list.waitFor({state:'visible',timeout:12000});
+                  await list.click();
+                  await page.getByRole('heading',{name:'Eventos',exact:true}).first().waitFor({state:'visible',timeout:8000});
+                } else if(path==='/eventos/'+tenant.eventId) {
+                  await page.getByRole('heading',{name:tenant.eventName,exact:true}).waitFor({state:'visible',timeout:12000});
+                } else {
+                  await page.getByRole('heading').first().waitFor({state:'visible',timeout:10000});
+                }
                 assert.equal(new URL(page.url()).pathname,path);
                 assert.doesNotMatch(await page.locator('body').innerText(),/Application error|Acesso negado|Internal Server Error/i);
                 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal scroll');
-                console.log('PASS WebKit shell',name,path);
+                console.log('PASS WebKit shell',name,path.startsWith('/eventos/')?'/eventos/[id]':path);
               } catch(error) {
                 failed++;
-                console.log('FAIL WebKit shell',name,path,error.message.split('\n')[0]);
+                const state=(await page.locator('body').innerText().catch(()=> '')).replace(/\s+/g,' ').slice(0,200);
+                console.log('FAIL WebKit shell',name,path.startsWith('/eventos/')?'/eventos/[id]':path,error.message.split('\n')[0],state);
               }
             }
             await context.close();

@@ -1853,13 +1853,14 @@ export default function MembroPage() {
               {!loadingData && activeTab === 'perfil' ? (
                 <MembroPerfilTab
                   member={member}
+                  workspaceId={dashboardWorkspaceId}
+                  events={[...confirmados, ...pendentes, ...recusados]}
+                  repertorios={repertorios}
+                  scaleRows={demoScaleRows}
+                  onGoAgenda={() => setActiveTab('escalas')}
+                  onGoPendentes={() => setActiveTab('pendentes')}
+                  onGoRepertoire={() => setActiveTab('repertorios')}
                   onLogout={handleLogout}
-                  stats={{
-                    realizados: confirmados.filter((item) => item?.isDone).length,
-                    pendentes: pendentes.length,
-                    confirmados: confirmados.length,
-                    repertorios: resumo?.repertorios || 0,
-                  }}
                 />
               ) : null}
             </div>

@@ -61,7 +61,7 @@ function ResultList({items,member,scaleRows,onOpenScale,onGoRepertoire,onOpenMap
   </div>;
 }
 
-export default function MembroHomeTab({member,workspaceId,agendaItems=[],repertorios=[],scaleRows=[],resumo,onGoAgenda,onGoRepertoire,onGoPendentes,onOpenScale,onOpenMaps}){
+export default function MembroHomeTab({member,workspaceId,syncStatus,agendaItems=[],repertorios=[],scaleRows=[],resumo,onGoAgenda,onGoRepertoire,onGoPendentes,onOpenScale,onOpenMaps}){
   const [now,setNow]=useState(()=>new Date());
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState('');
@@ -80,7 +80,7 @@ export default function MembroHomeTab({member,workspaceId,agendaItems=[],reperto
   const resultProps={member,scaleRows,onOpenScale,onGoRepertoire,onOpenMaps};
   return <section className="space-y-5">
     <header className="flex items-center justify-between gap-3">
-      <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl border border-violet-200/15 bg-violet-600/15 font-serif text-xl italic text-white">H</div><div><div className="text-lg font-black tracking-tight text-white">Harmonics</div><div className="text-xs text-violet-200/65">Central do membro</div></div></div>
+      <div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl border border-violet-200/15 bg-violet-600/15 font-serif text-xl italic text-white">H</div><div><div className="text-lg font-black tracking-tight text-white">Harmonics</div><div className="flex items-center gap-1.5 text-xs text-violet-200/65">Central do membro {syncStatus==='live'&&<span title="Conectado em tempo real" aria-label="Conectado em tempo real" className="h-1.5 w-1.5 rounded-full bg-emerald-400"/>}{syncStatus==='offline'&&<span className="text-amber-200">· Offline</span>}</div></div></div>
       {showSupport&&<a href={supportUrl} target="_blank" rel="noopener noreferrer" aria-label="Suporte pelo WhatsApp" className="grid h-11 w-11 place-items-center rounded-2xl border border-emerald-300/20 bg-emerald-500/10 text-emerald-300"><MessageCircle size={21}/></a>}
     </header>
     <div><p className="text-[11px] font-bold uppercase tracking-[.12em] text-violet-200/65">{dateLabel(today)}</p><h1 className="mt-1 break-words text-[30px] font-black tracking-[-.045em] text-white sm:text-4xl">{greeting(member?.name,now)}</h1><p className="mt-1 text-sm text-white/60">Sua agenda e preparação musical em um só lugar.</p></div>

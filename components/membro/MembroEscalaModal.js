@@ -79,7 +79,7 @@ function MusicianRow({ item, eventTitle }) {
   );
 }
 
-export default function MembroEscalaModal({ open, eventTitle, eventId = null, musicians = [], canManageSchedule = false, workspaceId, onRosterUpdated, onClose }) {
+export default function MembroEscalaModal({ open, syncRevision = 0, eventTitle, eventId = null, musicians = [], canManageSchedule = false, workspaceId, onRosterUpdated, onClose }) {
   const [fresh,setFresh]=useState(null);
   const [fallbackLoading,setFallbackLoading]=useState(true);
   const [fallbackError,setFallbackError]=useState('');
@@ -108,7 +108,7 @@ export default function MembroEscalaModal({ open, eventTitle, eventId = null, mu
   }, [open]);
 
   useEffect(()=>{
-    if(!open||!eventId)return undefined;
+    if(!open||!eventId||builderOpen)return undefined;
     const controller=new AbortController();
     let cancelled=false;
     setFallbackLoading(true);setFallbackError('');
@@ -126,7 +126,7 @@ export default function MembroEscalaModal({ open, eventTitle, eventId = null, mu
     }
     load();
     return()=>{cancelled=true;controller.abort();};
-  },[open,eventId,workspaceId,refreshKey]);
+  },[open,eventId,workspaceId,refreshKey,syncRevision,builderOpen]);
   if (!open) return null;
   function handleBackdropClick(e) { if (e.target === e.currentTarget) onClose?.(); }
   function closeBuilderAndRefresh() { setBuilderOpen(false); setFallbackLoading(true); setRefreshKey(value=>value+1); }

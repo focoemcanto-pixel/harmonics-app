@@ -27,6 +27,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 
 | PROFILE-01 | P1 | Em validação | Perfil compacto, trajetória pessoal (sem agenda sintética), avatar de contato privado e compartilhável por chave workspace/contact. Upload/remove somente pelo titular autenticado, JPEG 512px/256KB, bucket novo provisionado explicitamente em homologação. Sem alteração das escalas, player, permissões existentes ou dados de produção. Validar upload real, iPhone, isolamento de tenants e regressão antes de publicar. |
 
+| REALTIME-01 | P1 | Em validação | Canal privado por agenda ou contato, apenas sinal de invalidação, sincronização serializada sem desmontar tela, retomada e fallback limitado. SQL em revisão (não aplicado); homologar acesso, revogação, conexão, volume e player. Escopo inicial: portal membro; notificações push, demais portais e atualização do editor de repertório ficam em etapas próprias. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

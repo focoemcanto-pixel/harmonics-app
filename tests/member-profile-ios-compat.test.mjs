@@ -34,3 +34,24 @@ test('shared release config supports an explicit emergency disable and local opt
     delete process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED;assert.equal(memberAvailabilityEnabled(),false);
   }finally{if(old===undefined)delete process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED;else process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED=old;if(node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=node;}
 });
+
+import {guardDeclaredAvailability,blocksOnDate} from '../lib/contacts/availability-data.mjs';
+import {assessCommitments} from '../lib/ai/commercial/vocalists.mjs';
+const w='11111111-1111-4111-8111-111111111111',c='22222222-2222-4222-8222-222222222222',other='33333333-3333-4333-8333-333333333333';
+function fakeDb({blocked=false,mismatch=false,failed=false}={}){
+  return {from(table){const filters={};const query={select(){return query},eq(k,v){filters[k]=v;return query},neq(){return query},in(k,v){filters[k]=v;return query},lte(){return query},gte(){return query},order(){return query},maybeSingle(){return Promise.resolve({data:{contact_id:c,event:{workspace_id:mismatch?other:w,event_date:'2026-12-25'}}});},then(resolve,reject){let value={data:[]};if(table==='contacts')value={data:filters.workspace_id===w?[{id:c}]:[]};if(table==='contact_availability_blocks')value=failed?{error:Error('db failed')}:{data:blocked?[{contact_id:c,start_date:'2026-12-21',end_date:'2026-12-28'}]:[]};return Promise.resolve(value).then(resolve,reject);}};return query;}};
+}
+test('declared availability central dispatch fails closed and blocks only when necessary',async()=>{
+  const old=process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED;process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED='1';
+  try{
+    assert.equal((await guardDeclaredAvailability(fakeDb(),'invite',w)).allow,true);
+    assert.equal((await guardDeclaredAvailability(fakeDb({blocked:true}),'invite',w)).reason,'declared_unavailable');
+    assert.equal((await guardDeclaredAvailability(fakeDb({mismatch:true}),'invite',w)).reason,'availability_unverified');
+    assert.equal((await guardDeclaredAvailability(fakeDb({failed:true}),'invite',w)).allow,false);
+    await assert.rejects(blocksOnDate(fakeDb(),{workspaceId:other,date:'2026-12-25',contactIds:[c]}));
+  }finally{if(old===undefined)delete process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED;else process.env.NEXT_PUBLIC_MEMBER_AVAILABILITY_ENABLED=old;}
+});
+test('commercial schedule treats full-day block as a conflict regardless of event time',()=>{
+  const result=assessCommitments({target:{event_id:'ev',time:'17:00'},commitments:[{event_id:'availability:1',source:'availability_block',status:'blocked'}]});
+  assert.equal(result.state,'conflict');assert.equal(result.conflicts[0].kind,'indisponibilidade_declarada');
+});

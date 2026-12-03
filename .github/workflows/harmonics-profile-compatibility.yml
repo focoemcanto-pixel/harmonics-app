@@ -133,12 +133,12 @@ jobs:
             assert.ifError(existingInvite.error);
             assert.equal(existingInvite.data.length,0);
             console.log('PASS WebKit confirmed assignment without invitation');
-            await memberPage.getByRole('button',{name:'Perfil',exact:true}).click();
+            await memberPage.getByRole('navigation',{name:'Navegação do painel do membro'}).getByRole('button',{name:/Perfil/}).click();
             await memberPage.getByRole('heading',{name:'Meu perfil',exact:true}).waitFor({state:'visible',timeout:12000});
             await memberPage.getByText(tenants[0].eventName,{exact:true}).first().waitFor({state:'visible',timeout:12000});
             assert.doesNotMatch(await memberPage.locator('body').innerText(),/Casamento fictício bravo/);
             console.log('PASS Profile and personal confirmed assignment coexist after #883');
-            await memberPage.getByRole('button',{name:'Início',exact:true}).click();
+            await memberPage.getByRole('navigation',{name:'Navegação do painel do membro'}).getByRole('button',{name:/Home/}).click();
             const existing=await service.from('invites').insert({event_id:tenants[0].eventId,contact_id:contact.data.id,suggested_role_name:'teclado',status:'confirmed'});
             assert.ifError(existing.error);
             await memberPage.reload();

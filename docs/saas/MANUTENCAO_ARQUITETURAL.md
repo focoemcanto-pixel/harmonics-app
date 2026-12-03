@@ -21,6 +21,8 @@ Atualizado em 02/12/2026 (Bahia). Complementa o checklist SaaS em [STATUS.md](./
 | ARCH-07 | P1 | Parcial | Aviso de revisão liberada: regra e template existentes ativos; texto atualizado no workspace com link direto. Alinhar defaults/fallback de código, validar token ausente e testagem sem WhatsApp real. Não sobrescrever templates personalizados. |
 | ARCH-08 | P1 | Preparado nesta branch | Incluir testes de importação, autorização, aviso aos músicos e cobertura de escala em npm test; ampliar regressão do player e CI/preview. Execução completa do CI/build ainda não comprovada. |
 
+| HOME-01 | P1 | Em validação | Home premium: busca na agenda autorizada, saudação Bahia, próximo evento, semana, preparação, Live, suporte WhatsApp existente e atenção operacional restrita. Sem cachês, alterações no player ou disparos. Validar build e experiência autenticada por perfil. |
+
 ## Ordem de execução
 1. Homologar o que já está publicado/mesclado (#878/#879), incluindo perfis permitidos e membro comum.
 2. Concluir extração/testes desta branch (ARCH-02/08), depois normalizador e capacidade configurável (ARCH-03/04) em PRs independentes.

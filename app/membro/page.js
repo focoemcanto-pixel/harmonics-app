@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
+import { createRefreshQueue } from '@/lib/membro/realtime-sync.mjs';
+import { useMemberRealtime } from '@/lib/membro/use-member-realtime';
 import { supabase } from '../../lib/supabase';
 import MembroHomeTab from '../../components/membro/MembroHomeTab';
 import MembroEscalasTab from '../../components/membro/MembroEscalasTab';
@@ -688,6 +690,19 @@ export default function MembroPage() {
   const [bootError, setBootError] = useState('');
   // Usuário cuja ficha de membro já foi resolvida nesta aba (evita reprocessar a cada renovação de token).
   const resolvedUserIdRef = useRef(null);
+  const syncQueueRef = useRef(null);
+  if (!syncQueueRef.current) syncQueueRef.current = createRefreshQueue();
+  const snapshotIdentityRef = useRef(null);
+  const [syncError, setSyncError] = useState('');
+  const [globalAgendaLoaded, setGlobalAgendaLoaded] = useState(false);
+  const [syncRevision, setSyncRevision] = useState(0);
+  function invalidateDashboardSync() {
+    syncQueueRef.current.invalidate();
+    syncQueueRef.current = createRefreshQueue();
+    snapshotIdentityRef.current = null;
+    setGlobalAgendaLoaded(false);
+    setSyncError('');
+  }
 
   const [activeTab, setActiveTab] = useState('home');
   const [loadingKey, setLoadingKey] = useState('');
@@ -858,29 +873,54 @@ export default function MembroPage() {
 }
 
   async function loadDashboardData(currentMember) {
-    if (!currentMember?.id) return;
-    setBootError('');
-    const perf = memberPerfStart('dashboard');
-    try {
-      await withTimeout(loadDashboardDataCore(currentMember), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
-    } catch (e) {
-      console.error('Erro ao carregar painel do membro:', e);
-      setBootError(
-        e?.code === 'MEMBER_TIMEOUT'
-          ? 'O carregamento demorou mais que o esperado. Verifique a conexão e tente novamente.'
-          : e?.message || 'Não foi possível carregar seu painel.'
-      );
-    } finally {
-      setLoadingData(false);
-      memberPerfEnd(perf);
-    }
+    if (!currentMember?.id || !resolvedUserIdRef.current) return;
+    const authId = resolvedUserIdRef.current;
+    const identity = authId + ':' + currentMember.id + ':' + (currentMember.workspace_id || '') + ':' + (isMemberPanelDemoGuide ? demoEventId : '');
+    return syncQueueRef.current.request(async(valid) => {
+      const active = () => valid() && resolvedUserIdRef.current === authId;
+      if (!active()) return;
+      const background = snapshotIdentityRef.current === identity;
+      if (!background) { setLoadingData(true); setBootError(''); setError(''); }
+      const perf = memberPerfStart(background ? 'refresh' : 'dashboard');
+      try {
+        const payload = await withTimeout(loadDashboardDataCore(currentMember), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
+        if (!active()) return;
+        const array = value => Array.isArray(value) ? value : [];
+        // Commit all datasets together only after the original authorized read succeeds.
+        setDashboardWorkspaceId(payload.workspaceId || null);
+        setGlobalAgendaLoaded(payload.globalAgenda === true);
+        setDemoScaleRows(array(payload.scales));
+        setInvites(array(payload.invites));
+        setPrecontracts(array(payload.precontracts));
+        setContracts(array(payload.contracts));
+        setRepertoireConfigs(array(payload.repertoireConfigs));
+        setRepertoireItems(array(payload.repertoireItems));
+        snapshotIdentityRef.current = identity;
+        setSyncError('');
+        setSyncRevision(v => v + 1);
+      } catch (e) {
+        if (!active()) return;
+        const message = e?.code === 'MEMBER_TIMEOUT' ? 'A sincronização demorou mais que o esperado.' : e?.message || 'Não foi possível atualizar o painel.';
+        if (background && !e.authorization) {
+          setSyncError('Não foi possível sincronizar agora. Tentaremos novamente.');
+        } else {
+          // Explicit access denial must not retain privileged data.
+          snapshotIdentityRef.current = null;
+          setGlobalAgendaLoaded(false);
+          setDemoScaleRows([]); setInvites([]); setPrecontracts([]); setContracts([]);
+          setRepertoireConfigs([]); setRepertoireItems([]);
+          setScaleModalOpen(false); setRepertorioResumoOpen(false);
+          setBootError(message);
+        }
+      } finally {
+        if (active()) setLoadingData(false);
+        memberPerfEnd(perf);
+      }
+    });
   }
 
   async function loadDashboardDataCore(currentMember) {
-    try {
-      setLoadingData(true);
-      setError('');
-      setDashboardWorkspaceId(currentMember.workspace_id || null);
+      let accessDowngraded = false;
 
       // Agenda global: admin e membros explicitamente autorizados usam endpoint server-side.
       // Isso mantém a leitura isolada por workspace sem conceder papel de administrador ao contato.
@@ -906,14 +946,7 @@ export default function MembroPage() {
             events: Array.isArray(payload.events) ? payload.events.length : 0,
           });
 
-          setDashboardWorkspaceId(payload.workspaceId || null);
-          setDemoScaleRows(Array.isArray(payload.scales) ? payload.scales : []);
-          setInvites(Array.isArray(payload.invites) ? payload.invites : []);
-          setPrecontracts(Array.isArray(payload.precontracts) ? payload.precontracts : []);
-          setContracts(Array.isArray(payload.contracts) ? payload.contracts : []);
-          setRepertoireConfigs(Array.isArray(payload.repertoireConfigs) ? payload.repertoireConfigs : []);
-          setRepertoireItems(Array.isArray(payload.repertoireItems) ? payload.repertoireItems : []);
-          return;
+          return { ...payload, globalAgenda: true };
         }
 
         console.warn('[MEMBER_PANEL][GLOBAL_AGENDA_FALLBACK]', {
@@ -923,7 +956,10 @@ export default function MembroPage() {
           error: payload?.error || 'Agenda global indisponível',
         });
         // Não zera o painel se a agenda global falhar: cai para as consultas pessoais abaixo.
-        setError('');
+        if (response.status === 401) {
+          const e = Error('Sua sessão expirou. Entre novamente.'); e.authorization = true; throw e;
+        }
+        accessDowngraded = response.status === 403;
       }
       // ✅ SE NÃO FOR ADMIN: Código original do membro (com filtro .eq('contact_id', currentMember.id))
      const [
@@ -969,11 +1005,11 @@ export default function MembroPage() {
           .order('item_order', { ascending: true }),
       ]);
 
-      if (invitesResp.error) throw invitesResp.error;
-      if (precontractsResp.error) throw precontractsResp.error;
-      if (contractsResp.error) throw contractsResp.error;
-      if (repertoireConfigsResp.error) throw repertoireConfigsResp.error;
-      if (repertoireItemsResp.error) throw repertoireItemsResp.error;
+      if (invitesResp.error) { const e = Error(invitesResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(invitesResp.error.code || invitesResp.status)); throw e; }
+      if (precontractsResp.error) { const e = Error(precontractsResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(precontractsResp.error.code || precontractsResp.status)); throw e; }
+      if (contractsResp.error) { const e = Error(contractsResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(contractsResp.error.code || contractsResp.status)); throw e; }
+      if (repertoireConfigsResp.error) { const e = Error(repertoireConfigsResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(repertoireConfigsResp.error.code || repertoireConfigsResp.status)); throw e; }
+      if (repertoireItemsResp.error) { const e = Error(repertoireItemsResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(repertoireItemsResp.error.code || repertoireItemsResp.status)); throw e; }
 
       console.log('[MEMBRO_PANEL][RAW_QUERY_RESULT]', {
         mode: 'member',
@@ -984,22 +1020,12 @@ export default function MembroPage() {
         repertoireItems: repertoireItemsResp.data?.length || 0,
       });
 
-      setInvites(Array.isArray(invitesResp.data) ? invitesResp.data : []);
-      setPrecontracts(Array.isArray(precontractsResp.data) ? precontractsResp.data : []);
-      setContracts(Array.isArray(contractsResp.data) ? contractsResp.data : []);
-      setRepertoireConfigs(Array.isArray(repertoireConfigsResp.data) ? repertoireConfigsResp.data : []);
-      setRepertoireItems(Array.isArray(repertoireItemsResp.data) ? repertoireItemsResp.data : []);
-    } catch (e) {
-      console.error('Erro ao carregar painel do membro:', e);
-      setError(e?.message || 'Não foi possível carregar seu painel.');
-      setInvites([]);
-      setPrecontracts([]);
-      setContracts([]);
-      setRepertoireConfigs([]);
-      setRepertoireItems([]);
-    } finally {
-      setLoadingData(false);
-    }
+      return {
+        workspaceId: currentMember.workspace_id || null, globalAgenda: false,
+        scales: [], invites: invitesResp.data, precontracts: precontractsResp.data,
+        contracts: contractsResp.data, repertoireConfigs: repertoireConfigsResp.data,
+        repertoireItems: repertoireItemsResp.data,
+      };
   }
 
   useEffect(() => {
@@ -1056,6 +1082,12 @@ export default function MembroPage() {
       if (session?.user?.email) {
         // Renovação de token / foco na aba do mesmo usuário: nada a refazer.
         if (resolvedUserIdRef.current === session.user.id) return;
+        invalidateDashboardSync();
+        resolvedUserIdRef.current = null;
+        setMember(null); setLoadingData(true);
+        setInvites([]); setPrecontracts([]); setContracts([]);
+        setRepertoireConfigs([]); setRepertoireItems([]);
+        setRepertorioResumoOpen(false); setRepertorioResumoItem(null);
         setDemoScaleRows([]);
         setScaleModalOpen(false);
         setScaleModalEvent(null);
@@ -1068,6 +1100,7 @@ export default function MembroPage() {
         return;
       }
 
+      invalidateDashboardSync();
       resolvedUserIdRef.current = null;
       setMember(null);
       setDemoScaleRows([]);
@@ -1085,6 +1118,7 @@ export default function MembroPage() {
 
     return () => {
       mounted = false;
+      syncQueueRef.current.invalidate();
       subscription?.unsubscribe?.();
     };
   }, []);
@@ -1093,6 +1127,15 @@ export default function MembroPage() {
     if (!member?.id) return;
     loadDashboardData(member);
   }, [member]);
+
+  const realtimeStatus = useMemberRealtime({
+    supabase,
+    workspaceId: dashboardWorkspaceId,
+    contactId: member?.isAdmin ? null : member?.id,
+    globalAgenda: globalAgendaLoaded,
+    enabled: Boolean(sessionChecked && member?.id && !loadingData && !bootError && !isMemberPanelDemoGuide),
+    onRefresh: () => loadDashboardData(member),
+  });
 
   useEffect(() => {
     if (sessionChecked && member?.id && !loadingData && !bootError && !error) memberPerfMark('ready');
@@ -1360,6 +1403,7 @@ export default function MembroPage() {
   }
 
   async function handleLogout() {
+    invalidateDashboardSync();
     try {
       // Só esta sessão: sair do portal do membro não derruba o acesso administrativo em outros aparelhos.
       await supabase.auth.signOut({ scope: 'local' });
@@ -1775,6 +1819,11 @@ export default function MembroPage() {
                 </div>
               ) : null}
 
+              {syncError ? (
+                <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-500/10 p-3 text-xs text-amber-100">
+                  <span>{syncError}</span><button type="button" className="shrink-0 font-bold underline" onClick={() => loadDashboardData(member)}>Tentar novamente</button>
+                </div>
+              ) : null}
               {loadingData ? (
                 <div className="rounded-[24px] border border-white/10 bg-white/5 px-5 py-6 text-[15px] font-semibold text-white/70">
                   Carregando seu painel...
@@ -1784,6 +1833,7 @@ export default function MembroPage() {
               {!loadingData && activeTab === 'home' ? (
                 <MembroHomeTab
                   resumo={resumo}
+                  syncStatus={realtimeStatus}
                   member={member}
                   workspaceId={dashboardWorkspaceId}
                   agendaItems={agendaItems}
@@ -1858,6 +1908,7 @@ export default function MembroPage() {
 
       <MembroEscalaModal
         open={scaleModalOpen}
+        syncRevision={syncRevision}
         eventTitle={scaleModalEvent?.clientName || 'Escala'}
         eventId={scaleModalEvent?.eventId || null}
         musicians={scaleModalMusicians}

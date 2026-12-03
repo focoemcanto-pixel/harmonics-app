@@ -778,7 +778,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
   const contatosDisponiveis = useMemo(() => {
     const baseLocal = safeEscalaLocal;
     const usados = new Set(baseLocal.map((item) => String(item.musician_id)));
-    return safeContatos.filter((contact) => !usados.has(String(contact.id)));
+    return safeContatos.filter((contact) => !usados.has(String(contact.id))).sort((a,b)=>Number(Boolean(a.availability_block))-Number(Boolean(b.availability_block)));
   }, [safeContatos, safeEscalaLocal]);
 
   const contatosFiltrados = useMemo(() => {

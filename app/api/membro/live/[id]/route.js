@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import {prepareBatch} from '@/lib/live/preparation.mjs';
 import {lookupVersions} from '@/lib/live/lrclib-pilot.mjs';
 import {providerConfig,sourceCandidates,fetchAuthorizedCatalog} from '@/lib/live/authorized-source.mjs';
+import {signingSecret,issueSourceReceipt,verifySourceReceipt,declaredProvenance} from '@/lib/live/material-provenance.mjs';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -91,7 +92,7 @@ async function view({db,event,auth,session}){
   const index=await getMusicIndex(db,event.workspace_id);
   const materials=await readMaterials(db,event,s,index);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
-  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
+  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id)&&!!signingSecret(process.env),serverNow:new Date().toISOString()});
 }
 export async function GET(req,ctx){
   try{const x=await load(req,ctx);return x.error||await view(x);}
@@ -125,13 +126,16 @@ export async function POST(req,ctx){
     if(body.action==='suggest_materials'){
       if(!auth.canControl)return fail('Apenas o responsável pode consultar a fonte.',403);
       const config=providerConfig(process.env,event.workspace_id);
-      if(!config)return fail('Nenhuma fonte autorizada configurada.',503);
+      const secret=signingSecret(process.env);
+      if(!config||!secret)return fail('Nenhuma fonte autorizada configurada.',503);
       const s=session||await snapshot(db,event);
       const index=await getMusicIndex(db,event.workspace_id);
       const materials=await readMaterials(db,event,s,index);
       try{
         const catalog=await fetchAuthorizedCatalog(config);
-        return reply({ok:true,candidates:sourceCandidates(catalog,s.tracks,index,materials)});
+        const scope={workspaceId:event.workspace_id,eventId:event.id,userId:auth.userId};
+        const candidates=sourceCandidates(catalog,s.tracks,index,materials).map(candidate=>({...candidate,receipt:issueSourceReceipt(candidate,scope,secret)}));
+        return reply({ok:true,candidates});
       }catch(e){console.error('[LIVE_AUTHORIZED_SOURCE]',e.message);return fail('Não foi possível consultar a fonte autorizada.',502);}
     }
     if(body.action==='material_batch'){
@@ -139,7 +143,19 @@ export async function POST(req,ctx){
       if(body.authorized!==true)return fail('Confirme a autorização de uso do material.');
       const source=session||await snapshot(db,event);
       const index=await getMusicIndex(db,event.workspace_id,true);
-      let batch;try{batch=prepareBatch(body.items,source.tracks,index,materialKeys);}catch(e){return fail(e.message);}
+      let batch;try{
+        batch=prepareBatch(body.items,source.tracks,index,materialKeys);
+        const provenance=new Map();
+        for(const item of body.items){
+          const t=source.tracks.find(t=>t.id===item.trackId);
+          const key=materialKeys(t,index).canonical+'|'+item.kind;
+          const scope={workspaceId:event.workspace_id,eventId:event.id,userId:auth.userId,trackId:item.trackId,kind:item.kind};
+          const record=item.receipt?verifySourceReceipt(item.receipt,scope,signingSecret(process.env),item.body):declaredProvenance(item,auth.userId);
+          if(provenance.has(key)&&provenance.get(key).type!==record.type)throw Error('Escolha uma única procedência para cada música.');
+          provenance.set(key,record);
+        }
+        batch=batch.map(r=>({...r,source_provenance:provenance.get(r.song_key+'|'+r.kind)}));
+      }catch(e){return fail(e.message);}
       if(batch.reduce((sum,r)=>sum+r.body.length,0)>2000000)return fail('Lote muito grande.');
       const keys=[...new Set(batch.flatMap(r=>r.keys))];
       const existing=[];

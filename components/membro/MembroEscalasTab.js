@@ -367,7 +367,7 @@ function getAgendaVisualMeta(item) {
   };
 }
 
-function EventCard({
+export function MemberAgendaEventCard({
   item,
   member,
   scaleRows,
@@ -673,7 +673,7 @@ export default function MembroEscalasTab({
         <div className="space-y-3">
           {hojeDoMes.length > 0 ? <SectionDivider label="⚡ Hoje" /> : null}
           {hojeDoMes.map((item) => (
-            <EventCard
+            <MemberAgendaEventCard
               key={item.id}
               item={item}
               member={member}
@@ -687,7 +687,7 @@ export default function MembroEscalasTab({
 
           {proximosDoMes.length > 0 ? <SectionDivider label="🗓 Próximos" /> : null}
           {proximosDoMes.map((item) => (
-            <EventCard
+            <MemberAgendaEventCard
               key={item.id}
               item={item}
               member={member}
@@ -701,7 +701,7 @@ export default function MembroEscalasTab({
 
           {concluidosDoMes.length > 0 ? <SectionDivider label="✅ Concluídos" /> : null}
           {concluidosDoMes.map((item) => (
-            <EventCard
+            <MemberAgendaEventCard
               key={item.id}
               item={item}
               member={member}

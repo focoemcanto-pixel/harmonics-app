@@ -81,7 +81,7 @@ jobs:
           let failures = 0;
           try {
             for (const name of ['iPhone SE', 'iPhone 13']) {
-              const context = await browser.newContext(devices[name]);
+              const context = await browser.newContext({...devices[name], serviceWorkers:'block'});
               await context.route('**/*', route => {
                 const url = new URL(route.request().url());
                 return url.hostname === '127.0.0.1' ? route.continue() : route.abort();
@@ -91,7 +91,11 @@ jobs:
                 try {
                   const response = await page.goto('http://127.0.0.1:3100'+path);
                   assert.equal(response.status(), 200);
-                  await page.locator('h1').first().waitFor({state:'visible',timeout:10000});
+                  if(path==='/login') {
+                    await page.getByRole('button',{name:'Entrar no painel'}).waitFor({state:'visible',timeout:10000});
+                  } else {
+                    await page.locator('h1').first().waitFor({state:'visible',timeout:10000});
+                  }
                   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
                   const inputs = await page.locator('input:visible').evaluateAll(items => items.filter(el => ['email','text','password','tel'].includes(el.type)).map(el => parseFloat(getComputedStyle(el).fontSize)));
                   assert.ok(inputs.every(px => px >= 16));
@@ -102,8 +106,14 @@ jobs:
                 }
               }
               try {
-                await page.goto('http://127.0.0.1:3100/dashboard');
-                await page.waitForURL('**/login?next=%2Fdashboard',{timeout:6000});
+                const redirect = await context.newPage();
+                try {
+                  await redirect.goto('http://127.0.0.1:3100/dashboard',{waitUntil:'domcontentloaded'});
+                } catch (error) {
+                  if (!String(error.message).includes('WebKit encountered an internal error')) throw error;
+                  await redirect.goto('http://127.0.0.1:3100/dashboard',{waitUntil:'domcontentloaded'});
+                }
+                await redirect.waitForURL('**/login?next=%2Fdashboard',{timeout:6000});
                 console.log('PASS',name,'redirecionamento sem sessão');
               } catch (error) {
                 failures++;

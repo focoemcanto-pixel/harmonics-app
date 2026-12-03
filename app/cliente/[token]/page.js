@@ -1,3 +1,4 @@
+import { shareMetadata } from '@/lib/share/preview.mjs';
 import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import { buildPaymentProofHref } from '@/lib/payments/public-proof-url';
 import { buildContractPdfHref } from '@/lib/contracts/public-file-url';
@@ -9,6 +10,8 @@ import { receptionOffer } from '@/lib/quotes/official-prices.mjs';
 import ClienteHome from '../../../components/cliente/ClienteHome';
 import { resolveSupportWhatsAppConfig } from '../../../lib/whatsapp/support-config';
 import { calculateEventFinance, isConfirmedPayment, normalizeFinanceStatus, toMoneyNumber } from '../../../lib/finance/event-finance';
+
+export const metadata = shareMetadata('cliente');
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
 const CLIENT_EVENT_SELECT_FIELDS = [

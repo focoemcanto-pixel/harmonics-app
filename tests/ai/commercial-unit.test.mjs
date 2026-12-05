@@ -344,3 +344,17 @@ test('compareWithOfficial: classifica propostas contra regras oficiais sintétic
   assert.equal(st({ category: 'other', item_key: 'show:duo_1h', amount: 10 }), 'new');
   assert.deepEqual(compareWithOfficial({ category: 'sound', item_key: 'church', amount: 300 }, rules).official, [{ amount: 333, valid_from: '2031-01-01', valid_until: null }]);
 });
+
+test('artist reference URLs preserve video identifiers, reject unsafe schemes and deduplicate', () => {
+  const url = 'https://youtu.be/AbCdEf123?list=MixCASE';
+  const instagram = 'https://www.instagram.com/reel/AbCDeF/';
+  const profile = parseMusicianInput({
+    contact_id: 'artist-1', display_name: 'Artista', roles: ['vocal'],
+    video_urls: [url, url, 'javascript:alert(1)', 'http://example.test/video'],
+    presentation_urls: instagram + '\n' + url + '\n' + instagram,
+    client_presentable: false,
+  });
+  assert.deepEqual(profile.video_urls, [url]);
+  assert.deepEqual(profile.presentation_urls, [instagram, url]);
+  assert.equal(profile.client_presentable, false);
+});

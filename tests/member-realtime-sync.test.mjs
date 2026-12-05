@@ -12,4 +12,31 @@ test('burst debounce and rate cap',async()=>{const time=clock();let runs=0;const
 test('hidden/offline pauses work, foreground catches up',async()=>{const time=clock();let visible=false,runs=0;const s=createSyncScheduler({...time,visible:()=>visible,refresh:async()=>{runs++;}});s.signal();assert.equal(time.count(),0);visible=true;s.signal();assert.equal(time.count(),1);visible=false;s.pause();await time.advance(10000);assert.equal(runs,0);visible=true;s.signal();await time.advance(SYNC_DEBOUNCE_MS);assert.equal(runs,1);s.close();});
 test('notification during request schedules follow-up, no overlap',async()=>{const time=clock(),gate=deferred();let runs=0;const s=createSyncScheduler({...time,refresh:async()=>{runs++;if(runs===1)await gate.promise;}});s.signal();const inflight=time.advance(SYNC_DEBOUNCE_MS);await Promise.resolve();s.signal();assert.equal(time.count(),0);gate.resolve();await inflight;assert.equal(time.count(),1);await time.advance(SYNC_MIN_INTERVAL_MS);assert.equal(runs,2);s.close();});
 test('subscription private, authenticated, cleaned up and guarded by feature flag',()=>{const h=readFileSync(new URL('../lib/membro/use-member-realtime.js',import.meta.url),'utf8'),p=readFileSync(new URL('../app/membro/page.js',import.meta.url),'utf8');assert.ok(h.includes('await supabase.realtime.setAuth()'));assert.ok(h.includes('config:{private:true}'));assert.ok(h.includes("event:'invalidate'"));assert.ok(h.includes('removeChannel(channel)'));assert.ok(h.includes('visibilitychange'));assert.ok(p.includes("NEXT_PUBLIC_MEMBER_REALTIME_ENABLED === '1'"));assert.ok(p.includes('if (!active()) return;'));assert.ok(p.includes('onAccessDowngrade'));assert.ok(p.includes('if (!background) { setLoadingData(true)'));assert.ok(p.includes("import MembroPlayerModal from '../../components/membro/MembroPlayerModal'"));});
-test('SQL candidate only sends empty private signals, validates namespace and has no client-send grant',()=>{const s=readFileSync(new URL('../docs/saas/realtime/member-sync-v1.candidate.sql',import.meta.url),'utf8');assert.ok(s.includes('auth.uid() is not null'));assert.ok(s.includes("w.status='active'"));assert.ok(s.includes("realtime.send('{}'::jsonb,'invalidate'"));assert.ok(s.includes('as restrictive for insert to authenticated,anon'));assert.ok(s.includes('for each statement'));assert.ok(!s.includes('alter publication'));assert.ok(!s.includes('using (true)'));});
+test('SQL candidate only sends empty private signals, validates namespace and has no client-send grant',()=>{const s=readFileSync(new URL('../docs/saas/realtime/member-sync-v1.candidate.sql',import.meta.url),'utf8');assert.ok(s.includes('auth.uid() is not null'));assert.ok(s.includes("w.status='active'"));assert.ok(s.includes("realtime.send('{}'::jsonb,signal_event"));assert.ok(s.includes('as restrictive for insert to authenticated,anon'));assert.ok(s.includes('for each statement'));assert.ok(!s.includes('alter publication'));assert.ok(!s.includes('using (true)'));});
+
+test('a full invalidation subsumes repertoire changes in the same burst', async () => {
+  const time = clock();
+  const sections = [];
+  const scheduler = createSyncScheduler({ ...time, refresh: async section => sections.push(section) });
+  scheduler.signal('repertoire');
+  scheduler.signal('repertoire');
+  await time.advance(SYNC_DEBOUNCE_MS);
+  scheduler.signal('repertoire');
+  scheduler.signal();
+  scheduler.signal('repertoire');
+  await time.advance(SYNC_MIN_INTERVAL_MS);
+  assert.deepEqual(sections, ['repertoire', 'all']);
+});
+
+test('pending full refresh takes precedence over a later partial request', async () => {
+  const queue = createRefreshQueue();
+  const gate = deferred();
+  const calls = [];
+  const running = queue.request(() => gate.promise, 'repertoire');
+  await Promise.resolve();
+  const full = queue.request(() => calls.push('all'));
+  queue.request(() => calls.push('repertoire'), 'repertoire');
+  gate.resolve();
+  await Promise.all([running, full]);
+  assert.deepEqual(calls, ['all']);
+});

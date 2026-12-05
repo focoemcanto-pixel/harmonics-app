@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
 import { createRefreshQueue } from '@/lib/membro/realtime-sync.mjs';
-import { clearHomeSnapshot, getHomeStorage, makeHomeSnapshot, readHomeSnapshot, writeHomeSnapshot } from '@/lib/membro/home-snapshot.mjs';
+import { clearHomeSnapshot, getHomeStorage, isHomeSnapshotAuthorized, makeHomeSnapshot, readHomeSnapshot, writeHomeSnapshot } from '@/lib/membro/home-snapshot.mjs';
+import { MEMBER_EVENT_FIELDS } from '@/lib/membro/dashboard-fields.mjs';
 import { useMemberRealtime } from '@/lib/membro/use-member-realtime';
 import { supabase } from '../../lib/supabase';
 import MembroHomeTab from '../../components/membro/MembroHomeTab';
@@ -696,6 +697,9 @@ export default function MembroPage() {
   const [bootError, setBootError] = useState('');
   // Usuário cuja ficha de membro já foi resolvida nesta aba (evita reprocessar a cada renovação de token).
   const resolvedUserIdRef = useRef(null);
+  const authAttemptRef = useRef(0);
+  const authInFlightRef = useRef(null);
+  const dashboardAbortRef = useRef(null);
   const syncQueueRef = useRef(null);
   if (!syncQueueRef.current) syncQueueRef.current = createRefreshQueue();
   const snapshotIdentityRef = useRef(null);
@@ -704,14 +708,16 @@ export default function MembroPage() {
   const [syncError, setSyncError] = useState('');
   const [globalAgendaLoaded, setGlobalAgendaLoaded] = useState(false);
   const [syncRevision, setSyncRevision] = useState(0);
-  function invalidateDashboardSync() {
+  function invalidateDashboardSync({ clearPersisted = true } = {}) {
+    dashboardAbortRef.current?.abort();
     syncQueueRef.current.invalidate();
     syncQueueRef.current = createRefreshQueue();
     snapshotIdentityRef.current = null;
     pendingHomeDetail.current = null;
     setHomeSnapshot(null);
-    clearHomeSnapshot(getHomeStorage());
+    if (clearPersisted) clearHomeSnapshot(getHomeStorage());
     setGlobalAgendaLoaded(false);
+    setDashboardWorkspaceId(null);
     setSyncError('');
   }
 
@@ -757,9 +763,14 @@ export default function MembroPage() {
   const [repertoireItems, setRepertoireItems] = useState([]);
  async function resolveMemberFromSession(knownSession = null) {
   const perf = memberPerfStart('auth');
+  const attempt = ++authAttemptRef.current;
+  const active = () => authAttemptRef.current === attempt;
   try {
-    await withTimeout(resolveMemberCore(knownSession), MEMBER_AUTH_TIMEOUT_MS, 'Validação do acesso');
+    await withTimeout(resolveMemberCore(knownSession, active), MEMBER_AUTH_TIMEOUT_MS, 'Validação do acesso');
   } catch (e) {
+    if (!active()) return;
+    authAttemptRef.current++;
+    authInFlightRef.current = null;
     console.error('Erro ao resolver membro:', e);
     resolvedUserIdRef.current = null;
     setMember(null);
@@ -775,7 +786,7 @@ export default function MembroPage() {
   }
  }
 
- async function resolveMemberCore(knownSession = null) {
+ async function resolveMemberCore(knownSession, active) {
   try {
     setError('');
 
@@ -784,6 +795,8 @@ export default function MembroPage() {
       error: sessionError,
     } = knownSession ? { data: { session: knownSession }, error: null } : await supabase.auth.getSession();
 
+    if (!active()) return;
+    authInFlightRef.current = session?.user?.id || null;
     if (sessionError) {
       throw sessionError;
     }
@@ -811,6 +824,7 @@ export default function MembroPage() {
       .eq('id', session.user.id)
       .maybeSingle();
 
+    if (!active()) return;
     // Se for admin, permitir acesso direto
     if (!profileError && profile?.role === 'admin') {
       setMember({
@@ -828,6 +842,7 @@ export default function MembroPage() {
 
     // ✅ Se não é admin, continuar com validação normal em contacts
     const { data, error: memberError } = await contactPromise;
+    if (!active()) return;
 
     if (memberError) {
       setMember(null);
@@ -871,10 +886,9 @@ export default function MembroPage() {
         });
         if (agendaProbe.ok) {
           const access = await agendaProbe.json().catch(() => null);
-          resolvedMember = {
+          if (access?.ok && access.userId === session.user.id) resolvedMember = {
             ...resolvedMember,
             canViewAllEvents: true,
-            verifiedAgendaWorkspace: access?.userId === session.user.id ? access.workspaceId : null,
           };
         }
       } catch (agendaProbeError) {
@@ -882,19 +896,24 @@ export default function MembroPage() {
       }
     }
 
+    if (!active()) return;
     setMember(resolvedMember);
     resolvedUserIdRef.current = session.user.id;
   } catch (e) {
+    if (!active()) return;
     console.error('Erro ao resolver membro:', e);
     setMember(null);
     setError('Não foi possível validar seu acesso.');
   } finally {
-    setSessionChecked(true);
-    setLoggingIn(false);
+    if (active()) {
+      authInFlightRef.current = null;
+      setSessionChecked(true);
+      setLoggingIn(false);
+    }
   }
 }
 
-  async function loadDashboardData(currentMember) {
+  async function loadDashboardData(currentMember, section = 'all') {
     if (!currentMember?.id || !resolvedUserIdRef.current) return;
     const authId = resolvedUserIdRef.current;
     const identity = authId + ':' + currentMember.id + ':' + (currentMember.workspace_id || '') + ':' + (isMemberPanelDemoGuide ? demoEventId : '');
@@ -902,11 +921,14 @@ export default function MembroPage() {
       let requestFinished = false;
       const active = () => !requestFinished && valid() && resolvedUserIdRef.current === authId;
       if (!active()) return;
+      const controller = new AbortController();
+      dashboardAbortRef.current = controller;
       const background = snapshotIdentityRef.current === identity;
       if (!background) { setLoadingData(true); setBootError(''); setError(''); }
       const perf = memberPerfStart(background ? 'refresh' : 'dashboard');
       let accessDowngraded = false;
       let restoredHome = null;
+      let restorePersonalHome;
       const discardHome = () => {
         restoredHome = null;
         pendingHomeDetail.current = null;
@@ -926,38 +948,70 @@ export default function MembroPage() {
       try {
         if (!background && !isMemberPanelDemoGuide) {
           const globalAgenda = Boolean(currentMember.isAdmin || currentMember.canViewAllEvents);
-          const cached = readHomeSnapshot(getHomeStorage(), { userId: authId, memberId: currentMember.id, globalAgenda });
-          if (cached) {
-            const restore = workspaceId => {
-              if (!active() || accessDowngraded) return;
-              if (workspaceId !== cached.workspaceId) { discardHome(); return; }
-              restoredHome = cached;
-              setHomeSnapshot(cached);
-            };
-            if (!globalAgenda) restore(currentMember.workspace_id);
-            else if (currentMember.verifiedAgendaWorkspace) restore(currentMember.verifiedAgendaWorkspace);
-            else {
-              // Validate the active workspace while the full agenda loads in parallel.
-              void fetch('/api/membro/global-dashboard?accessOnly=1', {
-                cache: 'no-store',
-                headers: currentMember.workspace_id ? { 'x-workspace-id': currentMember.workspace_id } : undefined,
-              }).then(async response => {
-                if (!response.ok) {
-                  if (active() && [401, 403].includes(response.status)) discardHome();
-                  return;
-                }
-                const access = await response.json();
-                if (access.ok && access.userId === authId) restore(access.workspaceId);
-              }).catch(() => {});
+          const scope = { userId: authId, memberId: currentMember.id, globalAgenda };
+          const cached = readHomeSnapshot(getHomeStorage(), scope);
+          const restore = (workspaceId, eventIds) => {
+            if (!active() || accessDowngraded) return;
+            if (workspaceId !== cached.workspaceId || !isHomeSnapshotAuthorized(cached, eventIds)) {
+              discardHome();
+              return;
             }
+            restoredHome = cached;
+            setHomeSnapshot(cached);
+          };
+          if (cached && !globalAgenda) {
+            restorePersonalHome = invites => {
+              const eventIds = invites.filter(invite => {
+                const event = Array.isArray(invite.events) ? invite.events[0] : invite.events;
+                return invite.status === 'confirmed' && event?.workspace_id === currentMember.workspace_id;
+              }).map(invite => invite.event_id);
+              restore(currentMember.workspace_id, eventIds);
+            };
+          } else if (cached) {
+            void fetch('/api/membro/global-dashboard?section=home-access', {
+              cache: 'no-store',
+              signal: controller.signal,
+              headers: currentMember.workspace_id ? { 'x-workspace-id': currentMember.workspace_id } : undefined,
+            }).then(async response => {
+              if (!response.ok) {
+                if (active() && [401, 403].includes(response.status)) discardHome();
+                return;
+              }
+              const access = await response.json();
+              if (access.ok && access.userId === authId) restore(access.workspaceId, access.eventIds);
+            }).catch(() => {});
+          }
+        }
+        if (background && section === 'repertoire' && globalAgendaLoaded) {
+          const params = new URLSearchParams({ section });
+          const response = await withTimeout(fetch('/api/membro/global-dashboard?' + params, {
+            cache: 'no-store', signal: controller.signal,
+            headers: { 'x-workspace-id': dashboardWorkspaceId },
+          }), MEMBER_DATA_TIMEOUT_MS, 'Atualização do repertório');
+          if (!active()) return;
+          if (response.ok) {
+            const payload = await withTimeout(response.json(), MEMBER_DATA_TIMEOUT_MS, 'Leitura do repertório');
+            if (!active()) return;
+            if (payload.ok && payload.userId === authId && payload.workspaceId === dashboardWorkspaceId) {
+              setRepertoireConfigs(payload.repertoireConfigs);
+              setRepertoireItems(payload.repertoireItems);
+              setSyncError('');
+              return;
+            }
+            onAccessDowngrade();
+          } else if ([401, 403].includes(response.status)) {
+            onAccessDowngrade();
+          } else {
+            throw Error('Repertórios temporariamente indisponíveis.');
           }
         }
         const payload = await withTimeout(
-          loadDashboardDataCore(currentMember, onAccessDowngrade, () => background || Boolean(restoredHome)),
+          loadDashboardDataCore(currentMember, onAccessDowngrade, () => background || Boolean(restoredHome), { authId, background, signal: controller.signal, restorePersonalHome }),
           MEMBER_DATA_TIMEOUT_MS,
           'Carregamento do painel',
         );
         if (!active()) return;
+        if (restoredHome && restoredHome.workspaceId !== payload.workspaceId) discardHome();
         restoredHome = null;
         setHomeSnapshot(null);
         const array = value => Array.isArray(value) ? value : [];
@@ -987,28 +1041,37 @@ export default function MembroPage() {
           setDemoScaleRows([]); setInvites([]); setPrecontracts([]); setContracts([]);
           setRepertoireConfigs([]); setRepertoireItems([]);
           setScaleModalOpen(false); setRepertorioResumoOpen(false);
+          if (e.authorization) {
+            closeSession();
+            setPlayerEventTitle('');
+            setIsPlayerModalOpen(false);
+            setIsMiniPlayerVisible(false);
+          }
           setBootError(message);
         }
       } finally {
         if (active()) setLoadingData(Boolean(restoredHome));
         requestFinished = true;
+        controller.abort();
+        if (dashboardAbortRef.current === controller) dashboardAbortRef.current = null;
         memberPerfEnd(perf);
       }
-    });
+    }, section);
   }
 
-  async function loadDashboardDataCore(currentMember, onAccessDowngrade, hasVisibleAgenda) {
+  async function loadDashboardDataCore(currentMember, onAccessDowngrade, hasVisibleAgenda, { authId, background, signal, restorePersonalHome }) {
       let accessDowngraded = false;
 
       // Agenda global: admin e membros explicitamente autorizados usam endpoint server-side.
       // Isso mantém a leitura isolada por workspace sem conceder papel de administrador ao contato.
       if (currentMember.isAdmin || currentMember.canViewAllEvents) {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ compact: '1' });
         if (isMemberPanelDemoGuide && demoEventId) params.set('eventId', demoEventId);
         const suffix = params.toString() ? '?' + params.toString() : '';
         const response = await fetch('/api/membro/global-dashboard' + suffix, {
           method: 'GET',
           cache: 'no-store',
+          signal,
           headers: currentMember.workspace_id
             ? { 'x-workspace-id': String(currentMember.workspace_id) }
             : undefined,
@@ -1016,12 +1079,18 @@ export default function MembroPage() {
         const payload = await response.json().catch(() => ({}));
 
         if (response.ok && payload?.ok) {
+          if (payload.userId !== authId) {
+            const error = Error('Sua sessão mudou. Entre novamente.');
+            error.authorization = true;
+            throw error;
+          }
+          if (background && dashboardWorkspaceId !== payload.workspaceId) onAccessDowngrade();
           console.info('[MEMBER_PANEL][GLOBAL_AGENDA_API]', {
             memberId: currentMember.id,
             isAdmin: Boolean(currentMember.isAdmin),
             delegated: Boolean(currentMember.canViewAllEvents && !currentMember.isAdmin),
             workspaceId: payload.workspaceId || null,
-            events: Array.isArray(payload.events) ? payload.events.length : 0,
+            events: Array.isArray(payload.invites) ? payload.invites.length : 0,
           });
 
           return { ...payload, globalAgenda: true };
@@ -1040,6 +1109,11 @@ export default function MembroPage() {
         accessDowngraded = response.status === 403;
         if (accessDowngraded) onAccessDowngrade?.();
       }
+      const contactCheck = background && !currentMember.isAdmin
+        ? supabase.from('contacts').select('id, is_active')
+          .eq('id', currentMember.id).eq('workspace_id', currentMember.workspace_id)
+          .eq('email', currentMember.email).abortSignal(signal).maybeSingle()
+        : null;
       // ✅ SE NÃO FOR ADMIN: Código original do membro (com filtro .eq('contact_id', currentMember.id))
      const [
   invitesResp,
@@ -1047,6 +1121,7 @@ export default function MembroPage() {
   contractsResp,
   repertoireConfigsResp,
   repertoireItemsResp,
+  contact,
 ] = await Promise.all([
   supabase
     .from('invites')
@@ -1060,29 +1135,45 @@ export default function MembroPage() {
       sent_at,
       responded_at,
       created_at,
-      events (*)
+      events (${MEMBER_EVENT_FIELDS})
     `)
     .eq('contact_id', currentMember.id)
     .neq('status', 'removed')
-    .order('created_at', { ascending: false }),
+    .order('created_at', { ascending: false }).abortSignal(signal)
+    .then(response => {
+      if (!response.error && Array.isArray(response.data)) restorePersonalHome?.(response.data);
+      return response;
+    }),
 
         supabase
           .from('precontracts')
-          .select('id, event_id, public_token, service_specs, formation, instruments, duration_min, reception_formation, reception_instruments, reception_hours, has_sound, has_transport'),
+          .select('id, event_id, public_token, service_specs, formation, instruments, duration_min, reception_formation, reception_instruments, reception_hours, has_sound, has_transport').abortSignal(signal),
 
         supabase
         .from('contracts')
-        .select(CONTRACTS_SELECT),
+        .select(CONTRACTS_SELECT).abortSignal(signal),
 
         supabase
           .from('repertoire_config')
-          .select(REPERTOIRE_CONFIG_SELECT),
+          .select(REPERTOIRE_CONFIG_SELECT).abortSignal(signal),
 
         supabase
           .from('repertoire_items')
           .select(REPERTOIRE_ITEMS_SELECT)
-          .order('item_order', { ascending: true }),
+          .order('item_order', { ascending: true }).abortSignal(signal),
+        contactCheck,
       ]);
+
+      if (contact) {
+        if (contact.error && !['401', '403', '42501', 'PGRST301'].includes(String(contact.error.code || contact.status))) {
+          throw contact.error;
+        }
+        if (!contact.data || contact.data.is_active === false) {
+          const error = Error('Seu acesso está inativo no momento.');
+          error.authorization = true;
+          throw error;
+        }
+      }
 
       if (invitesResp.error) { const e = Error(invitesResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(invitesResp.error.code || invitesResp.status)); throw e; }
       if (precontractsResp.error) { const e = Error(precontractsResp.error.message || 'Falha de sincronização.'); e.authorization = accessDowngraded || ['401','403','42501','PGRST301'].includes(String(precontractsResp.error.code || precontractsResp.status)); throw e; }
@@ -1111,6 +1202,7 @@ export default function MembroPage() {
     let mounted = true;
 
     async function bootstrapAuth() {
+      const attempt = authAttemptRef.current;
       try {
         setError('');
 
@@ -1129,7 +1221,7 @@ export default function MembroPage() {
           throw sessionError;
         }
 
-        if (!mounted) return;
+        if (!mounted || attempt !== authAttemptRef.current) return;
 
         if (session?.user?.email) {
           await resolveMemberFromSession(session);
@@ -1140,7 +1232,7 @@ export default function MembroPage() {
         }
       } catch (e) {
         console.error('Erro no bootstrap de auth:', e);
-        if (mounted) {
+        if (mounted && attempt === authAttemptRef.current) {
           setError('Não foi possível concluir o login. Tente entrar novamente.');
           setSessionChecked(true);
           setLoggingIn(false);
@@ -1156,13 +1248,20 @@ export default function MembroPage() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!authBootstrappedRef.current) return;
-      if (!mounted) return;
+      if (!mounted || (_event === 'INITIAL_SESSION' && !authBootstrappedRef.current)) return;
 
       if (session?.user?.email) {
         // Renovação de token / foco na aba do mesmo usuário: nada a refazer.
-        if (resolvedUserIdRef.current === session.user.id) return;
-        invalidateDashboardSync();
+        if (resolvedUserIdRef.current === session.user.id || authInFlightRef.current === session.user.id) return;
+        const previousUserId = resolvedUserIdRef.current || authInFlightRef.current;
+        authAttemptRef.current++;
+        authInFlightRef.current = session.user.id;
+        const attempt = authAttemptRef.current;
+        invalidateDashboardSync({ clearPersisted: Boolean(previousUserId) });
+        closeSession();
+        setPlayerEventTitle('');
+        setIsPlayerModalOpen(false);
+        setIsMiniPlayerVisible(false);
         resolvedUserIdRef.current = null;
         setMember(null); setLoadingData(true);
         setInvites([]); setPrecontracts([]); setContracts([]);
@@ -1175,12 +1274,18 @@ export default function MembroPage() {
         // Nunca aguardar chamadas do Supabase dentro deste callback: o lock de auth ainda está
         // preso e getSession()/consultas ficariam esperando para sempre (painel carregando sem fim).
         setTimeout(() => {
-          if (mounted) resolveMemberFromSession();
+          if (mounted && attempt === authAttemptRef.current) resolveMemberFromSession(session);
         }, 0);
         return;
       }
 
+      authAttemptRef.current++;
+      authInFlightRef.current = null;
       invalidateDashboardSync();
+      closeSession();
+      setPlayerEventTitle('');
+      setIsPlayerModalOpen(false);
+      setIsMiniPlayerVisible(false);
       resolvedUserIdRef.current = null;
       setMember(null);
       setDemoScaleRows([]);
@@ -1198,6 +1303,9 @@ export default function MembroPage() {
 
     return () => {
       mounted = false;
+      authAttemptRef.current++;
+      authInFlightRef.current = null;
+      dashboardAbortRef.current?.abort();
       syncQueueRef.current.invalidate();
       subscription?.unsubscribe?.();
     };
@@ -1214,8 +1322,33 @@ export default function MembroPage() {
     contactId: member?.isAdmin ? null : member?.id,
     globalAgenda: globalAgendaLoaded,
     enabled: Boolean(process.env.NEXT_PUBLIC_MEMBER_REALTIME_ENABLED === '1' && sessionChecked && member?.id && !loadingData && !bootError && !isMemberPanelDemoGuide),
-    onRefresh: () => loadDashboardData(member),
+    userId: resolvedUserIdRef.current,
+    onRefresh: section => loadDashboardData(member, section),
   });
+
+  useEffect(() => {
+    if (!homeSnapshot && loadingData) return;
+    if (!member?.id || bootError || isMemberPanelDemoGuide) return;
+    memberPerfMark('content');
+  }, [homeSnapshot, member?.id, loadingData, bootError, isMemberPanelDemoGuide]);
+
+  useEffect(() => {
+    if (!member?.id || loadingData || bootError || navigator.connection?.saveData ||
+        ['slow-2g', '2g'].includes(navigator.connection?.effectiveType)) return;
+    const prefetch = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      void Promise.allSettled([
+        import('../../components/membro/MembroSolicitacoesTab'),
+        import('../../components/membro/MembroRepertoriosTab'),
+      ]);
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(prefetch);
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(prefetch, 1200);
+    return () => clearTimeout(timer);
+  }, [member?.id, loadingData, bootError]);
 
   useEffect(() => {
     if (sessionChecked && member?.id) memberPerfMark('shell');
@@ -1532,6 +1665,8 @@ export default function MembroPage() {
   }
 
   async function handleLogout() {
+    authAttemptRef.current++;
+    authInFlightRef.current = null;
     invalidateDashboardSync();
     resolvedUserIdRef.current = null;
     try {

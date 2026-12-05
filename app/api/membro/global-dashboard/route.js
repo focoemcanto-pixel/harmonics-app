@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireMemberAgendaAccess } from '@/lib/api/require-schedule-manager-access';
 import { hydrateMemberRoster } from '@/lib/escalas/member-roster-server';
+import { MEMBER_EVENT_FIELDS } from '@/lib/membro/dashboard-fields.mjs';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -90,6 +91,12 @@ export async function GET(request) {
     }
 
     const url = new URL(request.url);
+    if (auth.delegatedAgendaViewer) {
+      const { data: workspace, error: workspaceError } = await supabase.from('workspaces')
+        .select('id').eq('id', auth.workspaceId).eq('status', 'active').maybeSingle();
+      if (workspaceError) throw workspaceError;
+      if (!workspace) return NextResponse.json({ ok: false, error: 'Workspace indisponível.' }, { status: 403 });
+    }
     // Permission discovery must use the exact same server guard as the full agenda,
     // but must not read or serialize any private event, scale or repertoire rows.
     if (url.searchParams.get('accessOnly') === '1') {
@@ -98,11 +105,18 @@ export async function GET(request) {
         { headers: { 'Cache-Control': 'private, no-store' } },
       );
     }
+    const repertoireOnly = url.searchParams.get('section') === 'repertoire';
+    const compact = url.searchParams.get('compact') === '1';
+    const privateResponse = payload => NextResponse.json(payload, { headers: { 'Cache-Control': 'private, no-store' } });
     const selectedEventId = String(url.searchParams.get('eventId') || '').trim();
 
+    const homeAccess = url.searchParams.get('section') === 'home-access';
+    const eventFields = repertoireOnly || homeAccess
+      ? 'id, status, event_date'
+      : compact ? MEMBER_EVENT_FIELDS : '*';
     let eventsQuery = supabase
       .from('events')
-      .select('*')
+      .select(eventFields)
       .eq('workspace_id', auth.workspaceId)
       .order('event_date', { ascending: true })
       .order('event_time', { ascending: true });
@@ -117,12 +131,30 @@ export async function GET(request) {
     );
     const eventIds = events.map((event) => event.id).filter(Boolean);
 
+    if (homeAccess) {
+      return privateResponse({ ok: true, workspaceId: auth.workspaceId, userId: auth.userId, eventIds });
+    }
+
+    if (repertoireOnly) {
+      if (!eventIds.length) return privateResponse({ ok: true, workspaceId: auth.workspaceId, userId: auth.userId, repertoireConfigs: [], repertoireItems: [] });
+      const [configs, items] = await Promise.all([
+        supabase.from('repertoire_config').select(REPERTOIRE_CONFIG_SELECT).in('event_id', eventIds),
+        supabase.from('repertoire_items').select(REPERTOIRE_ITEMS_SELECT).in('event_id', eventIds).order('item_order', { ascending: true }),
+      ]);
+      if (configs.error || items.error) throw configs.error || items.error;
+      return privateResponse({
+        ok: true, workspaceId: auth.workspaceId, userId: auth.userId,
+        repertoireConfigs: asArray(configs.data), repertoireItems: asArray(items.data),
+      });
+    }
+
     if (eventIds.length === 0) {
-      return NextResponse.json({
+      return privateResponse({
         ok: true,
         workspaceId: auth.workspaceId,
+        userId: auth.userId,
         delegatedAgendaViewer: auth.delegatedAgendaViewer === true,
-        events: [],
+        ...(compact ? {} : { events: [] }),
         scales: [],
         invites: [],
         precontracts: [],
@@ -203,9 +235,16 @@ export async function GET(request) {
         personalInviteByEventId.set(eventId, invite);
       }
     }
-    const scaleByEventId = new Map(
-      scales.map((row) => [String(row?.event_id || '').trim(), row])
-    );
+    const scaleByEventId = new Map();
+    const ownScaleByEventId = new Map();
+    const contactId = auth.contact?.id || auth.userId;
+    for (const row of scales) {
+      const eventId = String(row?.event_id || '').trim();
+      scaleByEventId.set(eventId, row);
+      if (!ownScaleByEventId.has(eventId) && String(row?.musician_id || '') === String(contactId)) {
+        ownScaleByEventId.set(eventId, row);
+      }
+    }
 
     // Global agenda must not erase the member's original requests/history.
     // For events where the member has a real invite, preserve that invite and its status.
@@ -214,10 +253,7 @@ export async function GET(request) {
       const eventId = String(event?.id || '').trim();
       const personalInvite = personalInviteByEventId.get(eventId);
       if (personalInvite) {
-        const ownScale = scales.find((row) =>
-          String(row?.event_id || '') === eventId &&
-          String(row?.musician_id || '') === String(auth.contact?.id || auth.userId)
-        );
+        const ownScale = ownScaleByEventId.get(eventId);
         const scaleStatus = String(ownScale?.status || '').trim().toLowerCase();
         const effectiveInvite =
           scaleStatus === 'confirmed' &&
@@ -262,11 +298,12 @@ export async function GET(request) {
       };
     });
 
-    return NextResponse.json({
+    return privateResponse({
       ok: true,
       workspaceId: auth.workspaceId,
+      userId: auth.userId,
       delegatedAgendaViewer: auth.delegatedAgendaViewer === true,
-      events,
+      ...(compact ? {} : { events }),
       scales,
       invites,
       precontracts: asArray(precontractsResp.data),

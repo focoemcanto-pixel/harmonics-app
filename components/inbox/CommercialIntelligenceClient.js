@@ -393,9 +393,33 @@ function VenuesTab({ toast }) {
   );
 }
 
+function artistForm(contact, profile) {
+  const voice = /feminino/i.test(contact?.tag || '') ? 'feminino' : /masculino/i.test(contact?.tag || '') ? 'masculino' : '';
+  return {
+    contact_id: contact?.id || profile?.contact_id || '', display_name: profile?.display_name || contact?.name || '',
+    instruments: (profile?.instruments || []).join(', '), roles: (profile?.roles || (voice ? ['vocal'] : [])).join(', '),
+    is_primary_vocal: Boolean(profile?.is_primary_vocal), fee: profile?.fee ?? '',
+    video_urls: (profile?.video_urls || []).join('\n'), portfolio_url: profile?.portfolio_url || '',
+    voice: profile?.voice || voice, client_presentable: profile?.client_presentable === true,
+    presentation_urls: (profile?.presentation_urls || []).join('\n'), active: profile?.active !== false, notes: profile?.notes || '',
+  };
+}
+
+function ArtistLinks({ links, label }) {
+  const valid = (links || []).filter((link) => {
+    try { const url = new URL(link); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
+  });
+  return <div className="space-y-1">
+    <p className="text-xs font-semibold text-slate-600">{label} · {valid.length}</p>
+    {valid.length === 0 ? <p className="text-xs text-slate-500">Nenhum vídeo cadastrado</p> : valid.map((link, index) =>
+      <a key={link + index} href={link} target="_blank" rel="noopener noreferrer" className="block break-all rounded-lg border border-slate-200 p-2 text-xs text-slate-700 hover:underline">▶ Vídeo {index + 1} · {new URL(link).hostname}</a>
+    )}
+  </div>;
+}
+
 function MusiciansTab({ toast }) {
   const [data, setData] = useState({ profiles: [], contacts: [] });
-  const [form, setForm] = useState({ contact_id: '', display_name: '', instruments: '', roles: '', is_primary_vocal: false, fee: '', video_urls: '', portfolio_url: '', voice: '', client_presentable: false, presentation_urls: '' });
+  const [form, setForm] = useState(() => artistForm(null, null));
   const load = useCallback(async () => { const { ok, body } = await api('/api/ai/musicians'); if (ok) setData(body); }, []);
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
   async function save() {
@@ -405,10 +429,10 @@ function MusiciansTab({ toast }) {
   }
   return (
     <div className="space-y-4">
-      <Card title="Catálogo de músicos">
+      <Card title="Banco de referências artísticas">
         <p className="text-xs text-slate-500">Ligado aos contatos e à escala do Harmonics. A assistente só gerencia vocalistas; a disponibilidade vem sempre da escala real. Só aparece para a cliente quem estiver autorizado e com links de apresentação.</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Contato"><select className={INPUT} value={form.contact_id} onChange={(e) => { const c = data.contacts.find((x) => x.id === e.target.value); setForm({ ...form, contact_id: e.target.value, display_name: form.display_name || c?.name || '' }); }}><option value="">Selecione…</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="Contato"><select className={INPUT} value={form.contact_id} onChange={(e) => { const contact = data.contacts.find((x) => x.id === e.target.value); setForm(artistForm(contact, data.profiles.find((p) => p.contact_id === contact?.id))); }}><option value="">Selecione…</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           <Field label="Nome exibido"><input className={INPUT} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} /></Field>
           <Field label="Cachê (R$)"><input type="number" className={INPUT} value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })} /></Field>
           <Field label="Instrumentos"><input className={INPUT} placeholder="voz, violão" value={form.instruments} onChange={(e) => setForm({ ...form, instruments: e.target.value })} /></Field>
@@ -417,19 +441,26 @@ function MusiciansTab({ toast }) {
           <Field label="Voz"><select className={INPUT} value={form.voice || ''} onChange={(e) => setForm({ ...form, voice: e.target.value })}><option value="">—</option><option value="masculino">Masculina</option><option value="feminino">Feminina</option></select></Field>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(form.client_presentable)} onChange={(e) => setForm({ ...form, client_presentable: e.target.checked })} />Autorizado a ser apresentado à cliente</label>
         </div>
-        <Field label="Links individuais de apresentação (https, vírgula)"><input className={INPUT} value={form.presentation_urls} onChange={(e) => setForm({ ...form, presentation_urls: e.target.value })} /></Field>
-        <Field label="Vídeos (URLs https, vírgula)"><input className={INPUT} value={form.video_urls} onChange={(e) => setForm({ ...form, video_urls: e.target.value })} /></Field>
+        <Field label="Vídeos comerciais (HTTPS, um por linha; até 6)"><textarea rows={3} className={INPUT} value={form.presentation_urls} onChange={(e) => setForm({ ...form, presentation_urls: e.target.value })} /></Field>
+        <Field label="Referências internas (HTTPS, uma por linha; até 6)"><textarea rows={3} className={INPUT} value={form.video_urls} onChange={(e) => setForm({ ...form, video_urls: e.target.value })} /></Field>
         <Field label="Portfólio (https)"><input className={INPUT} value={form.portfolio_url} onChange={(e) => setForm({ ...form, portfolio_url: e.target.value })} /></Field>
         <button type="button" onClick={save} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Salvar músico</button>
       </Card>
-      <Card title="Perfis">
-        {data.profiles.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 py-2 text-sm">
-            <strong>{p.display_name}</strong>{p.is_primary_vocal ? <span className="rounded-full bg-violet-100 px-2 text-[11px] font-semibold text-violet-700">Vocalista principal</span> : null}
-            <span className="text-xs text-slate-500">{(p.instruments || []).join(', ')} · {(p.roles || []).join(', ')} · {(p.video_urls || []).length} vídeo(s)</span>
-            <button type="button" onClick={() => setForm({ ...p, instruments: (p.instruments || []).join(', '), roles: (p.roles || []).join(', '), video_urls: (p.video_urls || []).join(', '), presentation_urls: (p.presentation_urls || []).join(', '), voice: p.voice || '', fee: p.fee ?? '', portfolio_url: p.portfolio_url || '' })} className="ml-auto rounded-lg border px-2 py-1 text-xs">Editar</button>
-          </div>
-        ))}
+      <Card title="Referências por artista">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {data.contacts.filter((contact) => /vocal|voz|cantor/i.test(contact.tag || '') || data.profiles.some((p) => p.contact_id === contact.id)).map((contact) => {
+            const p = data.profiles.find((profile) => profile.contact_id === contact.id);
+            return <div key={contact.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>{p?.display_name || contact.name}</strong>
+                <button type="button" onClick={() => setForm(artistForm(contact, p))} className="rounded-lg border px-3 py-2 text-xs">Editar referências</button>
+              </div>
+              <p className="text-xs text-slate-500">{p?.client_presentable ? 'Apresentação comercial autorizada' : 'Somente uso interno'}</p>
+              <ArtistLinks label="Apresentação comercial" links={p?.presentation_urls} />
+              <ArtistLinks label="Referências internas" links={p?.video_urls} />
+            </div>;
+          })}
+        </div>
       </Card>
     </div>
   );

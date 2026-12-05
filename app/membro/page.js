@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
 import { createRefreshQueue } from '@/lib/membro/realtime-sync.mjs';
+import { clearHomeSnapshot, getHomeStorage, makeHomeSnapshot, readHomeSnapshot, writeHomeSnapshot } from '@/lib/membro/home-snapshot.mjs';
 import { useMemberRealtime } from '@/lib/membro/use-member-realtime';
 import { supabase } from '../../lib/supabase';
 import MembroHomeTab from '../../components/membro/MembroHomeTab';
@@ -698,6 +699,8 @@ export default function MembroPage() {
   const syncQueueRef = useRef(null);
   if (!syncQueueRef.current) syncQueueRef.current = createRefreshQueue();
   const snapshotIdentityRef = useRef(null);
+  const [homeSnapshot, setHomeSnapshot] = useState(null);
+  const pendingHomeDetail = useRef(null);
   const [syncError, setSyncError] = useState('');
   const [globalAgendaLoaded, setGlobalAgendaLoaded] = useState(false);
   const [syncRevision, setSyncRevision] = useState(0);
@@ -705,6 +708,9 @@ export default function MembroPage() {
     syncQueueRef.current.invalidate();
     syncQueueRef.current = createRefreshQueue();
     snapshotIdentityRef.current = null;
+    pendingHomeDetail.current = null;
+    setHomeSnapshot(null);
+    clearHomeSnapshot(getHomeStorage());
     setGlobalAgendaLoaded(false);
     setSyncError('');
   }
@@ -787,6 +793,7 @@ export default function MembroPage() {
       .toLowerCase();
 
     if (!sessionEmail) {
+      clearHomeSnapshot(getHomeStorage());
       setMember(null);
       return;
     }
@@ -829,12 +836,14 @@ export default function MembroPage() {
     }
 
     if (!data) {
+      clearHomeSnapshot(getHomeStorage());
       setMember(null);
       setError('Este e-mail não está autorizado no painel do membro.');
       return;
     }
 
     if (data.is_active === false) {
+      clearHomeSnapshot(getHomeStorage());
       setMember(null);
       setError('Seu acesso está inativo no momento.');
       return;
@@ -861,9 +870,11 @@ export default function MembroPage() {
             : undefined,
         });
         if (agendaProbe.ok) {
+          const access = await agendaProbe.json().catch(() => null);
           resolvedMember = {
             ...resolvedMember,
             canViewAllEvents: true,
+            verifiedAgendaWorkspace: access?.userId === session.user.id ? access.workspaceId : null,
           };
         }
       } catch (agendaProbeError) {
@@ -895,9 +906,17 @@ export default function MembroPage() {
       if (!background) { setLoadingData(true); setBootError(''); setError(''); }
       const perf = memberPerfStart(background ? 'refresh' : 'dashboard');
       let accessDowngraded = false;
+      let restoredHome = null;
+      const discardHome = () => {
+        restoredHome = null;
+        pendingHomeDetail.current = null;
+        setHomeSnapshot(null);
+        clearHomeSnapshot(getHomeStorage());
+      };
       const onAccessDowngrade = () => {
         accessDowngraded = true;
         if (!active()) return;
+        discardHome();
         snapshotIdentityRef.current = null;
         setGlobalAgendaLoaded(false); setLoadingData(true);
         setDemoScaleRows([]); setInvites([]); setPrecontracts([]); setContracts([]);
@@ -905,8 +924,42 @@ export default function MembroPage() {
         setScaleModalOpen(false); setRepertorioResumoOpen(false);
       };
       try {
-        const payload = await withTimeout(loadDashboardDataCore(currentMember, onAccessDowngrade), MEMBER_DATA_TIMEOUT_MS, 'Carregamento do painel');
+        if (!background && !isMemberPanelDemoGuide) {
+          const globalAgenda = Boolean(currentMember.isAdmin || currentMember.canViewAllEvents);
+          const cached = readHomeSnapshot(getHomeStorage(), { userId: authId, memberId: currentMember.id, globalAgenda });
+          if (cached) {
+            const restore = workspaceId => {
+              if (!active() || accessDowngraded) return;
+              if (workspaceId !== cached.workspaceId) { discardHome(); return; }
+              restoredHome = cached;
+              setHomeSnapshot(cached);
+            };
+            if (!globalAgenda) restore(currentMember.workspace_id);
+            else if (currentMember.verifiedAgendaWorkspace) restore(currentMember.verifiedAgendaWorkspace);
+            else {
+              // Validate the active workspace while the full agenda loads in parallel.
+              void fetch('/api/membro/global-dashboard?accessOnly=1', {
+                cache: 'no-store',
+                headers: currentMember.workspace_id ? { 'x-workspace-id': currentMember.workspace_id } : undefined,
+              }).then(async response => {
+                if (!response.ok) {
+                  if (active() && [401, 403].includes(response.status)) discardHome();
+                  return;
+                }
+                const access = await response.json();
+                if (access.ok && access.userId === authId) restore(access.workspaceId);
+              }).catch(() => {});
+            }
+          }
+        }
+        const payload = await withTimeout(
+          loadDashboardDataCore(currentMember, onAccessDowngrade, () => background || Boolean(restoredHome)),
+          MEMBER_DATA_TIMEOUT_MS,
+          'Carregamento do painel',
+        );
         if (!active()) return;
+        restoredHome = null;
+        setHomeSnapshot(null);
         const array = value => Array.isArray(value) ? value : [];
         // Commit all datasets together only after the original authorized read succeeds.
         setDashboardWorkspaceId(payload.workspaceId || null);
@@ -923,10 +976,12 @@ export default function MembroPage() {
       } catch (e) {
         if (!active()) return;
         const message = e?.code === 'MEMBER_TIMEOUT' ? 'A sincronização demorou mais que o esperado.' : e?.message || 'Não foi possível atualizar o painel.';
-        if (background && !e.authorization && !accessDowngraded) {
-          setSyncError('Não foi possível sincronizar agora. Tentaremos novamente.');
+        pendingHomeDetail.current = null;
+        if ((background || restoredHome) && !e.authorization && !accessDowngraded) {
+          setSyncError('Não foi possível atualizar os dados agora.');
         } else {
           // Explicit access denial must not retain privileged data.
+          discardHome();
           snapshotIdentityRef.current = null;
           setGlobalAgendaLoaded(false);
           setDemoScaleRows([]); setInvites([]); setPrecontracts([]); setContracts([]);
@@ -935,14 +990,14 @@ export default function MembroPage() {
           setBootError(message);
         }
       } finally {
-        if (active()) setLoadingData(false);
+        if (active()) setLoadingData(Boolean(restoredHome));
         requestFinished = true;
         memberPerfEnd(perf);
       }
     });
   }
 
-  async function loadDashboardDataCore(currentMember, onAccessDowngrade) {
+  async function loadDashboardDataCore(currentMember, onAccessDowngrade, hasVisibleAgenda) {
       let accessDowngraded = false;
 
       // Agenda global: admin e membros explicitamente autorizados usam endpoint server-side.
@@ -978,11 +1033,10 @@ export default function MembroPage() {
           status: response.status,
           error: payload?.error || 'Agenda global indisponível',
         });
-        // Não zera o painel se a agenda global falhar: cai para as consultas pessoais abaixo.
         if (response.status === 401) {
           const e = Error('Sua sessão expirou. Entre novamente.'); e.authorization = true; throw e;
         }
-        if (snapshotIdentityRef.current && response.status !== 403) throw Error('Agenda global temporariamente indisponível.');
+        if (hasVisibleAgenda() && response.status !== 403) throw Error('Agenda global temporariamente indisponível.');
         accessDowngraded = response.status === 403;
         if (accessDowngraded) onAccessDowngrade?.();
       }
@@ -1080,6 +1134,7 @@ export default function MembroPage() {
         if (session?.user?.email) {
           await resolveMemberFromSession(session);
         } else {
+          clearHomeSnapshot(getHomeStorage());
           setSessionChecked(true);
           setLoggingIn(false);
         }
@@ -1248,6 +1303,52 @@ export default function MembroPage() {
         (Array.isArray(row?.repertorioItems) && row.repertorioItems.length > 0)
     );
   }, [confirmados]);
+
+  useEffect(() => {
+    if (!sessionChecked || !member?.id || loadingData || bootError || isMemberPanelDemoGuide ||
+        !snapshotIdentityRef.current || !dashboardWorkspaceId) return;
+    if (Boolean(member.isAdmin || member.canViewAllEvents) !== globalAgendaLoaded) return;
+    writeHomeSnapshot(getHomeStorage(), {
+      userId: resolvedUserIdRef.current,
+      memberId: member.id,
+      workspaceId: dashboardWorkspaceId,
+      globalAgenda: globalAgendaLoaded,
+      home: makeHomeSnapshot({ agendaItems, repertorios, scaleRows: demoScaleRows, member, resumo }),
+    });
+  }, [sessionChecked, member, loadingData, bootError, isMemberPanelDemoGuide, dashboardWorkspaceId,
+    globalAgendaLoaded, agendaItems, repertorios, demoScaleRows, resumo]);
+
+  const handleOpenScale = useCallback(item => {
+    const eventId = String(item?.eventId || '');
+    if (!eventId) return;
+    setScaleModalEvent(item);
+    // Agenda global already contains hydrated, workspace-scoped rows.
+    setScaleModalMusicians(demoScaleRows.filter(row => String(row.event_id) === eventId));
+    setScaleModalOpen(true);
+  }, [demoScaleRows]);
+
+  useEffect(() => {
+    if (activeTab !== 'home') pendingHomeDetail.current = null;
+    if (loadingData || !pendingHomeDetail.current) return;
+    const { eventId, kind } = pendingHomeDetail.current;
+    pendingHomeDetail.current = null;
+    const item = agendaItems.find(row => row.eventId === eventId);
+    if (!item) { toast.info('Este evento não está mais disponível na sua agenda.'); return; }
+    if (kind === 'scale') handleOpenScale(item);
+    else handleOpenRepertoireSummary(item);
+  }, [activeTab, loadingData, agendaItems, handleOpenScale, toast]);
+
+  function openHomeDetail(item, kind) {
+    if (!item) { setActiveTab('repertorios'); return; }
+    if (loadingData) {
+      if (syncError) void loadDashboardData(member);
+      pendingHomeDetail.current = { eventId: item.eventId, kind };
+      toast.info('Abrindo assim que os detalhes estiverem disponíveis.');
+      return;
+    }
+    if (kind === 'scale') handleOpenScale(item);
+    else handleOpenRepertoireSummary(item);
+  }
 
   // Open only an event already authorized and loaded for this member.
   const studyLinkHandled = useRef('');
@@ -1625,15 +1726,6 @@ export default function MembroPage() {
     );
   }
 
-  function handleOpenScale(item) {
-    const eventId=String(item?.eventId||'');
-    if(!eventId)return;
-    setScaleModalEvent(item);
-    // Agenda global already contains hydrated, workspace-scoped rows.
-    setScaleModalMusicians(demoScaleRows.filter(row=>String(row.event_id)===eventId));
-    setScaleModalOpen(true);
-  }
-
   function handleOpenRepertoireSummary(item) {
     if (!item) return;
     setRepertorioResumoItem(item);
@@ -1855,28 +1947,23 @@ export default function MembroPage() {
                   <span>{syncError}</span><button type="button" className="shrink-0 font-bold underline" onClick={() => loadDashboardData(member)}>Tentar novamente</button>
                 </div>
               ) : null}
-              {loadingData ? <MemberStartupShell embedded section={activeTab} memberName={member?.name} /> : null}
+              {loadingData && (activeTab !== 'home' || !homeSnapshot) ? <MemberStartupShell embedded section={activeTab} memberName={member?.name} /> : null}
 
-              {!loadingData && activeTab === 'home' ? (
+              {(!loadingData || homeSnapshot) && activeTab === 'home' ? (
                 <MembroHomeTab
-                  resumo={resumo}
+                  resumo={homeSnapshot?.home.resumo ?? resumo}
                   syncStatus={realtimeStatus}
                   member={member}
-                  workspaceId={dashboardWorkspaceId}
-                  agendaItems={agendaItems}
-                  repertorios={repertorios}
+                  workspaceId={homeSnapshot?.workspaceId ?? dashboardWorkspaceId}
+                  agendaItems={homeSnapshot?.home.agendaItems ?? agendaItems}
+                  repertorios={homeSnapshot?.home.repertorios ?? repertorios}
+                  restored={Boolean(homeSnapshot)}
                   scaleRows={demoScaleRows}
-                  onOpenScale={handleOpenScale}
+                  onOpenScale={item => openHomeDetail(item, 'scale')}
                   onOpenMaps={openMaps}
                   onGoAgenda={() => setActiveTab('escalas')}
                   onGoPendentes={() => setActiveTab('pendentes')}
-                  onGoRepertoire={(item) => {
-                    if (item) {
-                      handleOpenRepertoireSummary(item);
-                      return;
-                    }
-                    setActiveTab('repertorios');
-                  }}
+                  onGoRepertoire={item => openHomeDetail(item, 'repertoire')}
                 />
               ) : null}
 

@@ -93,7 +93,10 @@ export async function GET(request) {
     // Permission discovery must use the exact same server guard as the full agenda,
     // but must not read or serialize any private event, scale or repertoire rows.
     if (url.searchParams.get('accessOnly') === '1') {
-      return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
+      return NextResponse.json(
+        { ok: true, workspaceId: auth.workspaceId, userId: auth.userId },
+        { headers: { 'Cache-Control': 'private, no-store' } },
+      );
     }
     const selectedEventId = String(url.searchParams.get('eventId') || '').trim();
 

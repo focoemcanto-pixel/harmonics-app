@@ -494,10 +494,10 @@ export function MemberAgendaEventCard({
           🗺 Maps
         </EventActionButton>
       </div>
-      {item?.eventId && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-2.5 rounded-[13px] border border-violet-300/20 bg-violet-500/15 px-3 py-2 text-violet-100 transition active:scale-[.98] active:bg-violet-500/25">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-500/20" aria-hidden="true"><Radio size={17}/></span>
-        <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold tracking-wide">Harmonics Live</span><span className="block text-[10px] font-medium text-violet-200/65">Preparar e executar</span></span>
-        <ChevronRight size={17} className="text-violet-300" aria-hidden="true"/>
+      {item?.eventId && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-2.5 rounded-[13px] border border-violet-300/60 bg-gradient-to-r from-violet-700 via-violet-600 to-purple-600 px-3 py-2 text-white shadow-[0_4px_18px_rgba(139,92,246,.25)] transition active:scale-[.98] active:brightness-110">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/20" aria-hidden="true"><Radio size={17}/></span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold tracking-wide">Harmonics Live</span><span className="block text-[10px] font-medium text-white/90">Preparar e executar</span></span>
+        <ChevronRight size={17} className="text-white/90" aria-hidden="true"/>
       </Link>}
       {item?.eventId && !done && canEditBandNotes && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)+'?prepare=1'} className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-[12px] font-semibold text-violet-200">
         <BookOpen size={16}/><span className="flex-1">Preparar repertório</span><ChevronRight size={16}/>

@@ -36,7 +36,8 @@ as $$
   );
 $$;
 revoke all on function harmonics_realtime.may_receive(text) from public,anon,authenticated;
-grant execute on function harmonics_realtime.may_receive(text) to authenticated;
+grant usage on schema harmonics_realtime to anon;
+grant execute on function harmonics_realtime.may_receive(text) to authenticated,anon;
 
 -- Only authenticated receivers; no INSERT policy for this feature. No broad USING(true).
 create policy harmonics_member_sync_receive_v1 on realtime.messages
@@ -44,49 +45,50 @@ create policy harmonics_member_sync_receive_v1 on realtime.messages
   using (extension='broadcast' and harmonics_realtime.may_receive(realtime.topic()));
 -- Defense in depth: unrelated future permissive policies must not widen this namespace.
 create policy harmonics_member_sync_boundary_v1 on realtime.messages
-  as restrictive for select to authenticated
+  as restrictive for select to authenticated,anon
   using (coalesce(realtime.topic(),'') not like 'harmonics:member-sync:v1:%'
-    or (extension='broadcast' and harmonics_realtime.may_receive(realtime.topic())));
+    or ((select auth.uid()) is not null and extension='broadcast' and harmonics_realtime.may_receive(realtime.topic())));
 create policy harmonics_member_sync_no_client_send_v1 on realtime.messages
   as restrictive for insert to authenticated,anon
   with check (coalesce(realtime.topic(),'') not like 'harmonics:member-sync:v1:%'
     and coalesce(topic,'') not like 'harmonics:member-sync:v1:%');
 
 -- Called only from DB trigger. Invalidation contains no event ID, name, or row data.
-create or replace function harmonics_realtime.emit_event(target_event uuid, target_workspace uuid, direct_contact uuid)
+create or replace function harmonics_realtime.emit_event(target_event uuid, target_workspace uuid, direct_contacts uuid[], signal_event text)
 returns void language plpgsql security definer set search_path=pg_catalog
 as $$
-declare wid uuid; cid uuid; root text;
+declare wid uuid; cid uuid; root text; target record;
 begin
   wid:=target_workspace;
   if wid is null then select workspace_id into wid from public.events where id=target_event; end if;
   -- Event deletion cascades may no longer find the parent; notify the removed contact only.
-  if wid is null and direct_contact is not null then
-    select workspace_id into wid from public.contacts where id=direct_contact;
-    if wid is not null then
-      perform realtime.send('{}'::jsonb,'invalidate','harmonics:member-sync:v1:'||wid::text||':contact:'||direct_contact::text,true);
-    end if;
+  if wid is null then
+    for target in select id, workspace_id from public.contacts where id=any(direct_contacts) loop
+      perform realtime.send('{}'::jsonb,signal_event,'harmonics:member-sync:v1:'||target.workspace_id::text||':contact:'||target.id::text,true);
+    end loop;
     return;
   end if;
-  if wid is null then return; end if;
   root:='harmonics:member-sync:v1:'||wid::text;
-  perform realtime.send('{}'::jsonb,'invalidate',root||':agenda',true);
+  perform realtime.send('{}'::jsonb,signal_event,root||':agenda',true);
   for cid in
-    select distinct c.id from public.contacts c
+    select c.id
+    from (
+      select unnest(direct_contacts) as id
+      union
+      select i.contact_id from public.invites i
+      where i.event_id=target_event and coalesce(i.status,'')<>'removed'
+      union
+      select em.musician_id from public.event_musicians em
+      where em.event_id=target_event and coalesce(em.is_active,true)
+    ) audience
+    join public.contacts c on c.id=audience.id
     where c.workspace_id=wid and c.is_active=true and c.contact_type in ('musician','staff')
-      and (
-        c.id=direct_contact
-        or exists (select 1 from public.invites i where i.event_id=target_event and i.contact_id=c.id and coalesce(i.status,'')<>'removed')
-        or exists (select 1 from public.event_musicians em where em.event_id=target_event and em.musician_id=c.id and coalesce(em.is_active,true))
-      )
-      -- Managers receive the agenda channel, not duplicated fanout by default;
-      -- retain their personal channel for permitted fallback.
   loop
-    perform realtime.send('{}'::jsonb,'invalidate',root||':contact:'||cid::text,true);
+    perform realtime.send('{}'::jsonb,signal_event,root||':contact:'||cid::text,true);
   end loop;
 end;
 $$;
-revoke all on function harmonics_realtime.emit_event(uuid,uuid,uuid) from public,anon,authenticated;
+revoke all on function harmonics_realtime.emit_event(uuid,uuid,uuid[],text) from public,anon,authenticated;
 
 -- Each trigger uses statement transition tables to deduplicate a bulk edit/import.
 -- OLD and NEW audiences both receive invalidation, including reassignment/removal.
@@ -104,18 +106,19 @@ begin
     when 'UPDATE' then 'select to_jsonb(r) as j from old_rows r union all select to_jsonb(r) as j from new_rows r'
   end;
   for change in execute
-    'select distinct '||
+    'select event_id, workspace_id, array_agg(distinct direct_contact) filter (where direct_contact is not null) as direct_contacts from (select '||
       case when tg_table_name='events' then '(j->>''id'')::uuid' else '(j->>''event_id'')::uuid' end||
-      ' as event_id, (j->>''workspace_id'')::uuid as workspace_id, '||
+      ' as event_id, '||
+      case when tg_table_name='events' then '(j->>''workspace_id'')::uuid' else 'null::uuid' end||
+      ' as workspace_id, '||
       case when tg_table_name='invites' then '(j->>''contact_id'')::uuid'
            when tg_table_name='event_musicians' then '(j->>''musician_id'')::uuid'
            else 'null::uuid' end||
-      ' as direct_contact from ('||source_sql||') changed where '||
-      case when tg_table_name='events' then 'j->>''id'' is not null' else 'j->>''event_id'' is not null' end
+      ' as direct_contact from ('||source_sql||') changed) scoped where event_id is not null group by event_id, workspace_id'
   loop
-    -- Do not trust workspace columns of related rows; resolve actual event workspace.
-    perform harmonics_realtime.emit_event(change.event_id,
-      case when tg_table_name='events' then change.workspace_id else null end,change.direct_contact);
+    -- Only the event itself supplies a workspace. Related rows use canonical ownership.
+    perform harmonics_realtime.emit_event(change.event_id,change.workspace_id,change.direct_contacts,
+      case when tg_table_name in ('repertoire_config','repertoire_items') then 'repertoire' else 'invalidate' end);
   end loop;
   return null;
 exception when others then
@@ -135,4 +138,48 @@ begin
   end loop;
 end;
 $$;
+create or replace function harmonics_realtime.invalidate_access()
+returns trigger language plpgsql security definer set search_path=pg_catalog
+as $$
+declare wid uuid; cid uuid;
+begin
+  if tg_table_name='contacts' then
+    wid:=old.workspace_id;
+    cid:=old.id;
+  elsif tg_table_name='workspace_members' then
+    wid:=old.workspace_id;
+  elsif tg_table_name='workspaces' then
+    wid:=old.id;
+  end if;
+  if wid is null then return null; end if;
+  perform realtime.send('{}'::jsonb,'invalidate','harmonics:member-sync:v1:'||wid::text||':agenda',true);
+  if cid is not null then
+    perform realtime.send('{}'::jsonb,'invalidate','harmonics:member-sync:v1:'||wid::text||':contact:'||cid::text,true);
+  end if;
+  return null;
+exception when others then
+  raise warning 'harmonics realtime access invalidation failed: %',sqlstate;
+  return null;
+end;
+$$;
+revoke all on function harmonics_realtime.invalidate_access() from public,anon,authenticated;
+
+create trigger harmonics_rt_access_update_v1
+  after update of is_active,email,contact_type,workspace_id,can_view_all_events on public.contacts
+  for each row when ((old.is_active,old.email,old.contact_type,old.workspace_id,old.can_view_all_events)
+    is distinct from (new.is_active,new.email,new.contact_type,new.workspace_id,new.can_view_all_events))
+  execute function harmonics_realtime.invalidate_access();
+create trigger harmonics_rt_access_delete_v1 after delete on public.contacts
+  for each row execute function harmonics_realtime.invalidate_access();
+create trigger harmonics_rt_access_update_v1
+  after update of user_id,workspace_id,status,role on public.workspace_members
+  for each row when ((old.user_id,old.workspace_id,old.status,old.role)
+    is distinct from (new.user_id,new.workspace_id,new.status,new.role))
+  execute function harmonics_realtime.invalidate_access();
+create trigger harmonics_rt_access_delete_v1 after delete on public.workspace_members
+  for each row execute function harmonics_realtime.invalidate_access();
+create trigger harmonics_rt_access_update_v1 after update of status on public.workspaces
+  for each row when (old.status is distinct from new.status)
+  execute function harmonics_realtime.invalidate_access();
+
 commit;

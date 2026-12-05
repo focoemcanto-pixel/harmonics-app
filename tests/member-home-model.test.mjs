@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildHome,greeting,searchEvents,localDay} from '../lib/membro/home-model.mjs';
-import {clearHomeSnapshot,makeHomeSnapshot,readHomeSnapshot,writeHomeSnapshot} from '../lib/membro/home-snapshot.mjs';
+import {clearHomeSnapshot,isHomeSnapshotAuthorized,makeHomeSnapshot,readHomeSnapshot,writeHomeSnapshot} from '../lib/membro/home-snapshot.mjs';
 const now=new Date('2026-12-03T01:00:00Z');
 const e=(eventId,eventDate,extra={})=>({eventId,eventDate,eventTime:'16:00',clientName:'Casamento '+eventId,locationName:'Salão da Bahia',...extra});
 const past=e('past','2026-04-05'),future=e('Ana','2026-12-05'),later=e('João','2026-12-12'),same=e('Maria','2026-12-12'),done=e('done','2026-12-04',{isDone:true}),cancel=e('cancel','2026-12-03',{eventStatus:'Cancelado'}),earlier=e('today','2026-12-02');
@@ -39,21 +39,28 @@ test('local Home retains display fields but omits contracts, raw scales, and pri
   assert.doesNotMatch(JSON.stringify(home), /example-secret-token|example-private/);
 });
 
-test('local Home rejects a different account, contact, or permission and expires after 24 hours', () => {
+test('local Home rejects a different account, workspace, contact, or permission and expires after five minutes', () => {
   const map = new Map();
   const storage = {getItem:key=>map.get(key),setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};
   const scope = {userId:'account-a',memberId:'contact-a',globalAgenda:true};
   const entry = {...scope,workspaceId:'workspace-a',home:{agendaItems:[],repertorios:[],resumo:{pendentes:0}}};
   writeHomeSnapshot(storage, entry, 100);
   assert.equal(readHomeSnapshot(storage, scope, 101).workspaceId, 'workspace-a');
-  for (const mismatch of [{userId:'account-b'},{memberId:'contact-b'},{globalAgenda:false}]) {
+  for (const mismatch of [{userId:'account-b'},{memberId:'contact-b'},{workspaceId:'workspace-b'},{globalAgenda:false}]) {
     writeHomeSnapshot(storage, entry, 100);
     assert.equal(readHomeSnapshot(storage, {...scope,...mismatch}, 101), null);
     assert.equal(map.size, 0);
   }
   writeHomeSnapshot(storage, entry, 100);
-  assert.equal(readHomeSnapshot(storage, scope, 86_400_101), null);
+  assert.equal(readHomeSnapshot(storage, scope, 300_101), null);
   writeHomeSnapshot(storage, entry, 100);
   clearHomeSnapshot(storage);
   assert.equal(readHomeSnapshot(storage, scope, 101), null);
+});
+
+test('the cached Home cannot restore a revoked event', () => {
+  const entry = { home: { agendaItems: [{eventId: 'event-a'}, {eventId: 'event-b'}] } };
+  assert.equal(isHomeSnapshotAuthorized(entry, ['event-b', 'event-a']), true);
+  assert.equal(isHomeSnapshotAuthorized(entry, ['event-b']), false);
+  assert.equal(isHomeSnapshotAuthorized(entry, undefined), false);
 });

@@ -28,6 +28,7 @@ const EVENT_TYPES = [
   { value: 'payment_confirmed_client', label: 'Confirmação de pagamento (cliente)' },
   { value: 'pre_event_reminder_client', label: 'Lembrete pré-evento (cliente)' },
   { value: 'event_day_confirmation_client', label: 'Confirmação no dia do evento (cliente)' },
+  { value: 'live_started_client', label: 'Início real do Harmonics Live (cliente)' },
   { value: 'post_event_review_request_client', label: 'Pós-evento (cliente)' },
   { value: 'admin_internal_notification', label: 'Notificação interna (admin)' },
   { value: 'admin_critical_failure', label: 'Falha crítica (admin)' },

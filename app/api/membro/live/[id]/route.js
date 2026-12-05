@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
 import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
 import { buildTracks, transition } from '@/lib/live/session.mjs';
+import {notifyLiveStarted} from '@/lib/automation/notify-live-started';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
 import {prepareBatch} from '@/lib/live/preparation.mjs';
@@ -173,6 +174,7 @@ export async function POST(req,ctx){
     let patch;try{patch=transition(session,body,auth.userId,new Date().toISOString(),randomUUID());}catch(e){return fail(e.message,409);}
     const updated=must(await db.from('event_live_sessions').update(patch).eq('event_id',event.id).eq('workspace_id',event.workspace_id).eq('version',session.version).select('*').maybeSingle());
     if(!updated)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
+    if(body.action==='start') await notifyLiveStarted({db,event,session:updated});
     // Track selection does not change material or repertoire. The client already
     // has those in memory; return only authoritative state for this hot path.
     if(body.action==='select'&&body.compact===true){

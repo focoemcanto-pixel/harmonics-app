@@ -168,7 +168,7 @@ async function authorize(request, env) {
         + '<h1>Autorizar ' + escapeHtml(details.clientName) + ' na Nara?</h1>'
         + '<p>O cliente poderá receber eventos, ler a conversa de homologação autorizada e enviar respostas nessa conversa.</p>'
         + '<p>Destino OAuth ' + escapeHtml(details.redirectHost) + '.</p>'
-        + '<form method="post"><input type="hidden" name="handle" value="' + escapeHtml(consent.handle) + '">'
+        + '<form method="post" action="/authorize"><input type="hidden" name="handle" value="' + escapeHtml(consent.handle) + '">'
         + '<button name="decision" value="approve">Autorizar</button> <button name="decision" value="deny">Recusar</button></form></html>',
       { headers: consent.headers });
     }
@@ -198,9 +198,16 @@ async function authorize(request, env) {
   } catch (error) {
     const allowedCodes = new Set(['invalid_request', 'invalid_client', 'invalid_scope', 'invalid_target', 'invalid_grant', 'unsupported_response_type', 'unauthorized_client', 'access_denied', 'server_error']);
     const code = allowedCodes.has(error?.code) ? error.code : 'internal_error';
-    const diagnostic = `${stage}/${code}`;
+    const consentReasons = new Map([
+      ['Missing transaction handle', 'missing-handle'],
+      ['This authorization was not started in this browser; start again', 'missing-browser-cookie'],
+      ['This authorization belongs to a different browser session; start again', 'browser-session-mismatch'],
+      ['This authorization expired or was already used; start again', 'expired-or-used-transaction'],
+    ]);
+    const reason = code === 'invalid_request' ? consentReasons.get(error?.description) : undefined;
+    const diagnostic = `${stage}/${code}${reason ? `/${reason}` : ''}`;
     // Do not log OAuth URLs, state, codes, cookies, identities or raw exception messages.
-    console.warn('nara_oauth_failure', { stage, code, method: request.method });
+    console.warn('nara_oauth_failure', { stage, code, reason: reason ?? 'unclassified', method: request.method });
     return new Response(`Não foi possível concluir OAuth. Referência: ${diagnostic}. Inicie uma nova conexão no ChatGPT.`, { status: code === 'internal_error' ? 500 : 400, headers: noStore });
   }
 }

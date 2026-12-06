@@ -150,13 +150,17 @@ async function authorize(request, env) {
     return new Response('Acesso restrito ao responsável pela homologação.', { status: 403, headers: noStore });
   }
   const oauth = env.OAUTH_PROVIDER;
+  let stage = 'parse-request';
   try {
     if (request.method === 'GET') {
       const auth = await oauth.parseAuthRequest(request);
       const redirect = new URL(auth.redirectUri);
       if (redirect.protocol !== 'https:' || !consentRedirects.has(redirect.hostname)) return new Response('Cliente OAuth não permitido.', { status: 403, headers: noStore });
+      stage = 'describe-consent';
       const details = await oauth.describeConsent(auth);
+      stage = 'begin-consent';
       const consent = await oauth.beginConsent(auth);
+      stage = 'render-consent';
       consent.headers.set('content-type', 'text/html;charset=utf-8');
       consent.headers.set('cache-control', 'no-store');
       consent.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
@@ -169,13 +173,17 @@ async function authorize(request, env) {
       { headers: consent.headers });
     }
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: noStore });
+    stage = 'read-form';
     const form = await request.clone().formData();
     const handle = String(form.get('handle') ?? '');
     if (form.get('decision') !== 'approve') {
+      stage = 'deny-consent';
       const denied = await oauth.denyConsent(request, handle);
-      return new Response(null, { status: 302, headers: denied.headers });
+      return new Response(null, { status: 303, headers: denied.headers });
     }
+    stage = 'approve-consent';
     const approved = await oauth.approveConsent(request, handle, { scope: [scope] });
+    stage = 'issue-code';
     const { redirectTo } = await oauth.completeAuthorization({
       request: approved.request,
       userId: claims.sub,
@@ -183,10 +191,17 @@ async function authorize(request, env) {
       scope: [scope],
       props: { userId: claims.sub },
     });
-    approved.headers.set('location', redirectTo);
-    return new Response(null, { status: 302, headers: approved.headers });
-  } catch {
-    return new Response('Solicitação OAuth inválida ou expirada.', { status: 400, headers: noStore });
+    stage = 'redirect-client';
+    const responseHeaders = new Headers(approved.headers);
+    responseHeaders.set('location', redirectTo);
+    return new Response(null, { status: 303, headers: responseHeaders });
+  } catch (error) {
+    const allowedCodes = new Set(['invalid_request', 'invalid_client', 'invalid_scope', 'invalid_target', 'invalid_grant', 'unsupported_response_type', 'unauthorized_client', 'access_denied', 'server_error']);
+    const code = allowedCodes.has(error?.code) ? error.code : 'internal_error';
+    const diagnostic = `${stage}/${code}`;
+    // Do not log OAuth URLs, state, codes, cookies, identities or raw exception messages.
+    console.warn('nara_oauth_failure', { stage, code, method: request.method });
+    return new Response(`Não foi possível concluir OAuth. Referência: ${diagnostic}. Inicie uma nova conexão no ChatGPT.`, { status: code === 'internal_error' ? 500 : 400, headers: noStore });
   }
 }
 

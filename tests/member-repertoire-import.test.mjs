@@ -50,3 +50,66 @@ test('unknown prose is retained as a note instead of inventing music',()=>{
  assert.equal(result.needsAi,true);
  assert.match(result.notes,/O evento pode atrasar/);
 });
+
+test('imports numbered inline songs, transitions, repeated references and exit in ceremony order',()=>{
+ const input=[
+  'Roteiro musical do evento de demonstração',
+  '01. Entrada dos familiares — Jardim de Vidro / Estação Lunar — Duo Inventado — https://youtu.be/aBcDeFgHiJ1?si=teste',
+  '02. Homenagem no cortejo | Jardim de Vidro / Estação Lunar | Duo Inventado | https://www.youtube.com/watch?v=aBcDeFgHiJ1',
+  '03. Entrada da acompanhante',
+  '    Primeiro: Prólogo de Papel — Trio Nuvem (arranjo de piano) — https://m.youtube.com/watch?',
+  '      v=bCdEfGhIjK2',
+  '    Em seguida: Ponte de Cetim — Banda Horizonte — https://www.youtube.com/embed/cDeFgHiJkL3',
+  '04. Leitura do celebrante — Sem música',
+  '05. Oração com a família - Chuva de Quartz - Coral Aurora',
+  '    YouTube: https://www.youtube.com/watch?v=dEfGhIjKlM4',
+  '06. Despedida e saída do cortejo — Último Farol — Trio Poente — https://www.youtube.com/watch?v=eFgHiJkLmN5',
+ ].join('\n');
+ const result=parseStructured(input);
+ assert.equal(result.needsAi,false);
+ assert.deepEqual(result.warnings,[]);
+ assert.match(result.notes,/Leitura do celebrante: Sem música/);
+ const rows=validateDraft(result).rows;
+ assert.equal(rows[2].notes,'arranjo de piano');
+ assert.deepEqual(rows.map(({section,moment,title,artist,videoId})=>[section,moment,title,artist,videoId]),[
+  ['cortejo','Entrada dos familiares','Jardim de Vidro / Estação Lunar','Duo Inventado','aBcDeFgHiJ1'],
+  ['cortejo','Homenagem no cortejo','Jardim de Vidro / Estação Lunar','Duo Inventado','aBcDeFgHiJ1'],
+  ['cortejo','Entrada da acompanhante','Prólogo de Papel','Trio Nuvem','bCdEfGhIjK2'],
+  ['cortejo','Entrada da acompanhante','Ponte de Cetim','Banda Horizonte','cDeFgHiJkL3'],
+  ['cerimonia','Oração com a família','Chuva de Quartz','Coral Aurora','dEfGhIjKlM4'],
+  ['saida','Despedida e saída do cortejo','Último Farol','Trio Poente','eFgHiJkLmN5'],
+ ]);
+});
+
+test('keeps legacy labels, recognizes a single moment, and preserves its separate reference',()=>{
+ const input='1. Entrada — família convidada\nMúsica: Canção do Vale — Trio Modelo\nReferência: https://www.youtube.com/shorts/fGhIjKlMnO6';
+ const result=parseStructured(input);
+ assert.equal(result.needsAi,false);
+ const [row]=validateDraft(result).rows;
+ assert.equal(row.moment,'Entrada — família convidada');
+ assert.equal(row.title,'Canção do Vale');
+ assert.equal(row.artist,'Trio Modelo');
+ assert.equal(row.videoId,'fGhIjKlMnO6');
+});
+
+test('keeps the video reference with an unnumbered song without splitting the link or medley',()=>{
+ const result=parseStructured('Entrada: Farol + Maré — Duo Ensaio — https://youtu.be/gHiJkLmNoP7\nAssinaturas: Trilha Branca\nhttps://youtu.be/hIjKlMnOpQ8');
+ assert.equal(result.needsAi,false);
+ assert.deepEqual(result.rows.map(({title,artist,videoId})=>[title,artist,videoId]),[
+  ['Farol + Maré','Duo Ensaio','gHiJkLmNoP7'],
+  ['Trilha Branca','','hIjKlMnOpQ8'],
+ ]);
+});
+
+test('warns when links are conflicting or invalid without choosing a video or affecting the next song',()=>{
+ const result=parseStructured([
+  '01. Entrada dos convidados — Estrela Clara — Duo Janela — https://youtu.be/iJkLmNoPqR9 https://youtu.be/jKlMnOpQrS0',
+  '02. Entrada da família — Estrela Clara — Duo Janela — https://youtube.com.invalid/watch?v=iJkLmNoPqR9',
+  '03. Assinaturas — Noite de Papel — https://www.youtube.com/watch?v=short',
+  '04. Momento de adoração — Céu de Vidro — https://www.youtube.com/watch?v=kLmNoPqRsT1',
+ ].join('\n'));
+ assert.deepEqual(result.rows.map(row=>row.videoId),['','','','kLmNoPqRsT1']);
+ assert.deepEqual(result.rows.map(row=>row.referenceNeedsReview),[true,true,true,false]);
+ assert.equal(result.warnings.length,3);
+ assert.equal(result.rows[2].title,'Noite de Papel');
+});

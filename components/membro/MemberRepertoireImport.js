@@ -33,7 +33,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
    for(let i=0;i<rows.length;i++){
     if(!alive.current||generation!==seq.current)break;
     const r=rows[i];
-    if(r.videoId)continue;
+    if(r.videoId||r.referenceNeedsReview)continue;
     const known=chooseReference(r,r.candidates);
     if(known){setDraft(d=>({...d,rows:d.rows.map((x,j)=>j===i&&!x.videoId?{...x,videoId:known.videoId,referenceTitle:known.title,referenceChannel:known.channelTitle||''}:x)}));continue;}
     if(r.candidates?.some(c=>c.score>=60))continue;
@@ -60,7 +60,7 @@ export default function MemberRepertoireImport({item,workspaceId,onBack,onSaved}
    if(!alive.current||generation!==seq.current)return;
    setSource(p.sourceText||source);setFile(null);setDraft(p.draft);setEditing(false);setReferenceIndex(null);
    if(p.needsAi)setNotice(p.draft.rows.length?'Alguns trechos precisam de conferência. Confira as músicas e as orientações preservadas.':'O texto foi extraído, mas nenhum momento musical foi reconhecido. Revise o texto ou adicione as músicas. A IA é opcional.');
-   if(p.draft.rows.length)await autoReferences(p.draft.rows,generation);
+   if(p.draft.rows.some(row=>!row.videoId&&!row.referenceNeedsReview))await autoReferences(p.draft.rows,generation);
   }catch(e){if(alive.current)setError(e.message);}
   finally{if(alive.current)setBusy(false);}
  }

@@ -1,0 +1,16 @@
+{
+  "name": "nara-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test events.test.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "jose": "6.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

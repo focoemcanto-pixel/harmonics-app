@@ -16,7 +16,7 @@ export function callbackUrl(value, hosts) {
   return hosts.split(',').map(host => host.trim()).includes(url.hostname) ? url : null;
 }
 
-function secretBytes(value) {
+export function secretBytes(value) {
   if (typeof value !== 'string' || !/^whsec_[A-Za-z0-9+/]{32,88}={0,2}$/.test(value)) return null;
   const bytes = fromBase64(value.slice(6));
   return bytes.length >= 24 && bytes.length <= 64 ? bytes : null;
@@ -26,13 +26,13 @@ async function encryptionKey(env) {
   return crypto.subtle.importKey('raw', fromBase64(env.SUBSCRIPTION_KEY), 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-async function seal(env, id, value) {
+export async function seal(env, id, value) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(id) }, await encryptionKey(env), value);
   return asBase64(iv) + '.' + asBase64(new Uint8Array(ciphertext));
 }
 
-async function unseal(env, id, value) {
+export async function unseal(env, id, value) {
   const [iv, ciphertext] = value.split('.').map(fromBase64);
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(id) }, await encryptionKey(env), ciphertext));
 }
@@ -42,7 +42,7 @@ async function subscriptionId(owner, url, conversation) {
   return 'nara_' + [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
 
-async function signedPost(url, subscription, secret, id, payload, transport) {
+export async function signedPost(url, subscription, secret, id, payload, transport) {
   const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify(payload);
@@ -62,7 +62,7 @@ async function signedPost(url, subscription, secret, id, payload, transport) {
   });
 }
 
-async function readChallenge(response) {
+export async function readChallenge(response) {
   const reader = response.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();
@@ -81,7 +81,7 @@ async function readChallenge(response) {
   }
 }
 
-function sameChallenge(expected, actual) {
+export function sameChallenge(expected, actual) {
   if (typeof actual !== 'string' || expected.length !== actual.length) return false;
   let difference = 0;
   for (let i = 0; i < expected.length; i++) difference |= expected.charCodeAt(i) ^ actual.charCodeAt(i);

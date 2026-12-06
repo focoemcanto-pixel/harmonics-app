@@ -71,10 +71,15 @@ export async function POST(request){
   if(!parsed.rows?.length)return reply({ok:true,needsAi:true,draft:{rows:[],notes:parsed.notes||'',warnings:['Formato não reconhecido. Use interpretação com IA ou ajuste o texto.'],method:'estrutura'},sourceText:text});
   const draft=validateDraft(parsed);
   const catalog=[];
-  for(let start=0;;start+=500){
-   const batch=must(await db.from('suggestion_curated_entries').select('id,title,artist,youtube_id').eq('workspace_id',auth.workspaceId).eq('is_active',true).order('id').range(start,start+499));
-   catalog.push(...batch);if(batch.length<500)break;
+  if(draft.rows.some(row=>!row.videoId)){
+   for(let start=0;;start+=500){
+    const batch=must(await db.from('suggestion_curated_entries').select('id,title,artist,youtube_id').eq('workspace_id',auth.workspaceId).eq('is_active',true).order('id').range(start,start+499));
+    catalog.push(...batch);if(batch.length<500)break;
+   }
   }
-  return reply({ok:true,needsAi:!!parsed.needsAi,sourceText:text,draft:{...draft,rows:draft.rows.map(r=>({...r,candidates:catalogCandidates(r,catalog)}))}});
+  const rows=draft.rows.map((row,index)=>row.videoId
+   ? {...row,referenceTitle:row.referenceTitle||row.title,candidates:[]}
+   : {...row,referenceNeedsReview:!!parsed.rows[index].referenceNeedsReview,candidates:catalogCandidates(row,catalog)});
+  return reply({ok:true,needsAi:!!parsed.needsAi,sourceText:text,draft:{...draft,rows}});
  }catch(error){console.error('[REPERTOIRE_IMPORT]',error?.code||'failed');return fail(error?.message&&error.message.length<500?error.message:'Não foi possível importar o repertório.',400);}
 }

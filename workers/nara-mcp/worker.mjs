@@ -192,9 +192,18 @@ async function authorize(request, env) {
       props: { userId: claims.sub },
     });
     stage = 'redirect-client';
+    const target = new URL(redirectTo);
+    if (target.protocol !== 'https:' || !consentRedirects.has(target.hostname)) throw new Error('Unexpected OAuth redirect');
     const responseHeaders = new Headers(approved.headers);
-    responseHeaders.set('location', redirectTo);
-    return new Response(null, { status: 303, headers: responseHeaders });
+    responseHeaders.set('content-type', 'text/html;charset=utf-8');
+    responseHeaders.set('cache-control', 'no-store');
+    responseHeaders.set('referrer-policy', 'no-referrer');
+    responseHeaders.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
+    console.info('nara_oauth_code_issued');
+    return new Response('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nara autorizada</title>'
+      + '<h1>Autorização concluída</h1><p>Agora conclua a conexão no ChatGPT. Não volte à página de consentimento.</p>'
+      + '<p><a rel="noreferrer" href="' + escapeHtml(target.href) + '">Continuar para o ChatGPT</a></p></html>',
+    { status: 200, headers: responseHeaders });
   } catch (error) {
     const allowedCodes = new Set(['invalid_request', 'invalid_client', 'invalid_scope', 'invalid_target', 'invalid_grant', 'unsupported_response_type', 'unauthorized_client', 'access_denied', 'server_error']);
     const code = allowedCodes.has(error?.code) ? error.code : 'internal_error';

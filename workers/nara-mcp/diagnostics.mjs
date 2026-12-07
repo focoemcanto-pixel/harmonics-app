@@ -65,7 +65,7 @@ export function traceTransport(stage, trace, transport = fetch) {
   return async (url, init) => {
     const started = Date.now();
     try {
-      const response = await transport(url, init);
+      const response = await transport(url, { ...init, redirect: 'manual' });
       console.info('nara_mcp_callback', {
         trace: trace?.trace,
         stage,
@@ -74,7 +74,16 @@ export function traceTransport(stage, trace, transport = fetch) {
       });
       return response;
     } catch (error) {
+      const message = String(error?.message ?? '');
+      const transport_detail = /illegal invocation/i.test(message) ? 'illegal_invocation'
+        : /redirect/i.test(message) ? 'redirect'
+        : /dns|resolv/i.test(message) ? 'dns'
+        : /tls|certificate|ssl/i.test(message) ? 'tls'
+        : /network|connection|socket/i.test(message) ? 'network'
+        : /aborted|timeout/i.test(message) ? 'timeout_or_abort'
+        : 'unclassified';
       console.warn('nara_mcp_callback', {
+        transport_detail,
         trace: trace?.trace,
         stage,
         outcome: error?.name === 'TimeoutError' ? 'timeout' : 'transport_error',

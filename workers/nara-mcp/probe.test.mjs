@@ -19,7 +19,7 @@ test('isolates a synthetic subscription by owner and probe ID and signs delivery
   const { createHmac } = await import('node:crypto');
   context.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url, 'https://receiver.example/probe');
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
     const body = JSON.parse(init.body);
     const headers = new Headers(init.headers);
     const signed = [headers.get('webhook-id'), headers.get('webhook-timestamp'), init.body].join('.');

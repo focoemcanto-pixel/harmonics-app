@@ -75,12 +75,13 @@ async function testTool(env, owner, name, args) {
     if (Object.keys(args).sort().join(',') !== 'facts,message_ref') return result({error:'invalid_arguments'},true);
     if (!env.NARA_PRECONTRACT_TEST_TOKEN) return result({error:'native_test_connector_not_configured'},true);
     const current=await env.NARA.prepare(
-      "SELECT c.context_json,c.conversation_ref,c.status FROM nara_test_cases c JOIN nara_test_authorization a ON a.conversation_ref=c.conversation_ref JOIN nara_control control ON control.id=1 WHERE c.message_ref=? AND "+allowedCase
+      "SELECT c.context_json,c.conversation_ref,c.status,c.created_at,c.rowid AS history_rowid FROM nara_test_cases c JOIN nara_test_authorization a ON a.conversation_ref=c.conversation_ref JOIN nara_control control ON control.id=1 WHERE c.message_ref=? AND "+allowedCase
     ).bind(args.message_ref,owner).first();
     if(current?.status!=='pending') return result({error:'turn_unavailable'},true);
     let facts;
     try {
-      if(!acceptedClosing(JSON.parse(current.context_json))) return result({error:'explicit_acceptance_required'},true);
+      const {results:earlier}=await env.NARA.prepare("SELECT context_json FROM nara_test_cases WHERE conversation_ref=? AND status='closed' AND (created_at<? OR (created_at=? AND rowid<?)) AND created_at>=?-604800 ORDER BY created_at DESC,rowid DESC LIMIT 24").bind(current.conversation_ref,current.created_at,current.created_at,current.history_rowid,current.created_at).all();
+      if(!acceptedClosing(JSON.parse(current.context_json),earlier.reverse().map(row=>({messages:JSON.parse(row.context_json)})))) return result({error:'explicit_acceptance_required'},true);
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       facts=parseTestFacts(args.facts,today);
     } catch { return result({error:'invalid_facts'},true); }

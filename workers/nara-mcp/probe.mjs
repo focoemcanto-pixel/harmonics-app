@@ -52,7 +52,25 @@ export function createProbe({ callbackUrl, secretBytes, seal, unseal, signedPost
       return fault(-32602, 'Invalid probe arguments or delivery mode');
     }
     const url = callbackUrl(params.delivery.url, env.CALLBACK_HOSTS);
-    if (!url) return fault(-32015, 'CallbackEndpointError', 'destination_not_allowed');
+    if (!url) {
+      let destination = 'invalid_url';
+      try {
+        const candidate = new URL(params.delivery.url);
+        const host = candidate.hostname;
+        const known = ['openai.com', 'chatgpt.com', 'chat.openai.com', 'oaistatic.com'];
+        const trusted = known.find(domain => host === domain || host.endsWith('.' + domain));
+        destination = trusted && /^[a-z0-9-]{1,28}(\.[a-z0-9-]{1,28}){1,5}$/.test(host)
+          ? host : trusted ? 'first_party_redacted' : 'unrecognized_host';
+        console.warn('nara_probe_destination_refused', {
+          trace: trace?.trace, destination, https: candidate.protocol === 'https:',
+          explicit_port: Boolean(candidate.port), has_fragment: Boolean(candidate.hash),
+          has_userinfo: Boolean(candidate.username || candidate.password),
+        });
+      } catch {
+        console.warn('nara_probe_destination_refused', { trace: trace?.trace, destination });
+      }
+      return fault(-32015, 'CallbackEndpointError', 'destination_not_allowed');
+    }
     const key = await keyFor(owner, params.arguments.probe_id);
     const previous = await readProbe(env, key);
     if (remove) {

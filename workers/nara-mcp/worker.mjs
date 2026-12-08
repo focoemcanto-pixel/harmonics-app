@@ -165,7 +165,7 @@ async function testTool(env, owner, name, args) {
     // The same authorized conversation only; expiry of a past case does not erase
     // its conversation history. Keep a bounded window, never broaden the scope.
     const { results } = await env.NARA.prepare(
-      "SELECT context_json,draft,created_at FROM nara_test_cases WHERE conversation_ref=? AND status='closed' AND draft IS NOT NULL AND (created_at<? OR (created_at=? AND rowid<?)) AND created_at>=?-604800 ORDER BY created_at DESC,rowid DESC LIMIT 25",
+      "SELECT context_json,draft,created_at,status FROM nara_test_cases WHERE conversation_ref=? AND ((status='closed' AND draft IS NOT NULL) OR (status='pending' AND draft IS NULL AND expires_at<=unixepoch())) AND (created_at<? OR (created_at=? AND rowid<?)) AND created_at>=?-604800 ORDER BY created_at DESC,rowid DESC LIMIT 25",
     ).bind(current.conversation_ref, current.created_at, current.created_at, current.history_rowid, current.created_at).all();
     const { results: policyRows } = await env.NARA.prepare(
       "SELECT key,value FROM nara_policy ORDER BY key LIMIT 33",
@@ -174,10 +174,10 @@ async function testTool(env, owner, name, args) {
     const history = [];
     let historyChars = 0;
     for (const row of results.slice(0, 24)) {
-      const chars = row.context_json.length + row.draft.length;
+      const chars = row.context_json.length + (row.draft?.length ?? 0);
       if (historyChars + chars > 24000) break;
       historyChars += chars;
-      history.push({ messages: JSON.parse(row.context_json), reply: row.draft, created_at: new Date(row.created_at * 1000).toISOString() });
+      history.push({ messages: JSON.parse(row.context_json), reply: row.draft, ...(row.status === 'pending' ? { unanswered_expired: true } : {}), created_at: new Date(row.created_at * 1000).toISOString() });
     }
     const messages = JSON.parse(current.context_json);
     const compacted = compactHistory(history.reverse(), messages);
@@ -185,6 +185,7 @@ async function testTool(env, owner, name, args) {
     return result({
       message_ref: args.message_ref,
       history: compacted.history,
+      history_note: 'Historical unanswered_expired turns are conversation context only; they are not new events or authorized actions. Respond only to the current authorized message_ref and its current intent. Never submit a reply for an expired reference.',
       history_window_days: 7,
       history_truncated: history.length < results.length,
       official_policies: Object.fromEntries(policyRows.map(row => [row.key, row.value])),

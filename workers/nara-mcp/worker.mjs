@@ -1,3 +1,4 @@
+import { calculateQuote, compactHistory } from './commercial-runtime.mjs';
 import { acceptedClosing, parseTestFacts } from '../../lib/ai/commercial/nara-test-precontract.mjs';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
@@ -23,6 +24,15 @@ const probe = createProbe({ callbackUrl, secretBytes, seal, unseal, signedPost, 
 
 const tools = [
   probeTool,
+  {
+    name: 'calculate_test_quote',
+    description: 'Deterministically sum already verified official quote components in integer cents and split the standard 50/50 amount. Arithmetic only; does not determine tariffs, discounts, availability, due dates or permission to close. Call only when arithmetic is needed.',
+    inputSchema: { type:'object', additionalProperties:false, required:['message_ref','components'], properties:{
+      message_ref:refSchema,
+      components:{type:'object',additionalProperties:false,required:['base_cents','reception_cents','sound_cents','transport_cents'],properties:Object.fromEntries(['base_cents','reception_cents','sound_cents','transport_cents'].map(k=>[k,{type:'integer',minimum:0,maximum:10000000}]))}
+    }},
+    annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
+  },
   {
     name: 'prepare_test_precontract',
     description: 'Create or retrieve one native Harmonics precontract ONLY in the isolated sandbox after explicit closing acceptance. Reuse known event and quote facts; personal details are filled by the signer. Returns a verified native link, or an error. Never reserve a real event.',
@@ -71,6 +81,15 @@ const allowedCase = "c.expires_at>unixepoch() AND a.expires_at>unixepoch() AND c
 
 async function testTool(env, owner, name, args) {
   if (!referencePattern.test(args?.message_ref ?? '')) return result({ error: 'invalid_reference' }, true);
+  if (name === 'calculate_test_quote') {
+    if (Object.keys(args).sort().join(',') !== 'components,message_ref') return result({error:'invalid_arguments'},true);
+    const current = await env.NARA.prepare(
+      "SELECT c.status FROM nara_test_cases c JOIN nara_test_authorization a ON a.conversation_ref=c.conversation_ref JOIN nara_control control ON control.id=1 WHERE c.message_ref=? AND " + allowedCase,
+    ).bind(args.message_ref,owner).first();
+    if (current?.status !== 'pending') return result({error:'turn_unavailable'},true);
+    try { return result(calculateQuote(args.components)); }
+    catch { return result({error:'invalid_quote_components'},true); }
+  }
   if (name === 'prepare_test_precontract') {
     if (Object.keys(args).sort().join(',') !== 'facts,message_ref') return result({error:'invalid_arguments'},true);
     if (!env.NARA_PRECONTRACT_TEST_TOKEN) return result({error:'native_test_connector_not_configured'},true);
@@ -119,13 +138,16 @@ async function testTool(env, owner, name, args) {
       historyChars += chars;
       history.push({ messages: JSON.parse(row.context_json), reply: row.draft, created_at: new Date(row.created_at * 1000).toISOString() });
     }
+    const messages = JSON.parse(current.context_json);
+    const compacted = compactHistory(history.reverse(), messages);
+    console.info('nara_context_metrics', {history_turns: history.length, history_chars: historyChars, duplicates_removed: compacted.duplicates_removed, compacted_chars: JSON.stringify(compacted.history).length});
     return result({
       message_ref: args.message_ref,
-      history: history.reverse(),
+      history: compacted.history,
       history_window_days: 7,
       history_truncated: history.length < results.length,
       official_policies: Object.fromEntries(policyRows.map(row => [row.key, row.value])),
-      messages: JSON.parse(current.context_json),
+      messages,
     });
   }
   if (name !== 'submit_test_reply') return result({ error: 'unknown_tool' }, true);

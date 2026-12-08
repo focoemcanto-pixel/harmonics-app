@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateQuote, resolveTerritory, computeLogistics, formatBRL, parseInstruments } from '../../lib/ai/commercial/pricing.mjs';
+import { testCommercialContext } from '../../lib/ai/commercial/nara-test-commercial.mjs';
 import { evaluateAvailability } from '../../lib/ai/commercial/schedule.mjs';
 import { selectKnowledge, detectConflicts, detectIntents } from '../../lib/ai/commercial/knowledge.mjs';
 import { selectStrategies, detectObjections, STRATEGIES } from '../../lib/ai/commercial/strategies.mjs';
@@ -343,4 +344,28 @@ test('compareWithOfficial: classifica propostas contra regras oficiais sintétic
   assert.equal(st({ category: 'transport', item_key: 'band_trip', amount: 44 }), 'same_value_new_key');
   assert.equal(st({ category: 'other', item_key: 'show:duo_1h', amount: 10 }), 'new');
   assert.deepEqual(compareWithOfficial({ category: 'sound', item_key: 'church', amount: 300 }, rules).official, [{ amount: 333, valid_from: '2031-01-01', valid_until: null }]);
+});
+
+test('Nara sandbox only publishes a complete official regional price and aggregate agenda', () => {
+  const request = {
+    city: 'Cidade Fictícia - BA', event_date: '2098-07-01', formation: 'Trio',
+    has_sound: false, reception_hours: 0, reception_formation: null,
+  };
+  const tables = {
+    areas: [{ name: 'Cidade Fictícia', active: true, status: 'served', price_tier: 'interior', travel_fee: 230 }],
+    rules: [
+      { category: 'ceremony', item_key: 'trio', amount: 1900, valid_from: '2020-01-01' },
+      { category: 'ceremony', item_key: 'trio@interior', amount: 2710, valid_from: '2020-01-01' },
+    ],
+    pricing: null, settings: null, events: [{ status: 'confirmado' }],
+  };
+  assert.deepEqual(testCommercialContext(request, tables), {
+    agenda: 'requires_review', quote_status: 'official', offers: [{
+      formation: 'Trio', base_amount_cents: 271000, reception_amount_cents: 0,
+      sound_amount_cents: 0, transport_amount_cents: 23000, total_cents: 294000,
+    }],
+  });
+  const pending = testCommercialContext(request, { ...tables, rules: tables.rules.slice(0, 1), events: [] });
+  assert.deepEqual(pending, { agenda: 'no_event_recorded', quote_status: 'requires_review', offers: [] });
+  assert.equal(testCommercialContext({ ...request, city: 'Outro Município' }, tables).quote_status, 'requires_review');
 });

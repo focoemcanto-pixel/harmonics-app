@@ -1,10 +1,10 @@
 import { calculateQuote, compactHistory } from './commercial-runtime.mjs';
-import { acceptedClosing, parseTestFacts } from '../../lib/ai/commercial/nara-test-precontract.mjs';
+import { acceptedClosing, parseTestFacts, parseTestQuoteRequest } from '../../lib/ai/commercial/nara-test-precontract.mjs';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import {
-  callbackUrl, deliverDue, eventDefinition, queueCase, readChallenge, referencePattern,
+  callbackUrl, deliverDue, eventDefinition, queueCase, readChallenge, recoverUnprocessed, referencePattern,
   sameChallenge, seal, secretBytes, signedPost, subscribe, unseal, unsubscribe,
 } from './events.mjs';
 import { traceIngress, traceMcp, traceRequest, traceResponse, traceRpc, traceTransport } from './diagnostics.mjs';
@@ -34,15 +34,35 @@ const tools = [
     annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
   },
   {
+    name: 'read_test_commercial_context',
+    description: 'Read official ceremony prices, logistics and an aggregate agenda check inside banda-teste. Pass the known city and event date. A null formation checks available formation prices. If review is required, do not quote a fallback price or promise availability.',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['message_ref', 'quote'],
+      properties: {
+        message_ref: refSchema,
+        quote: {
+          type: 'object', additionalProperties: false,
+          required: ['city', 'event_date', 'formation', 'has_sound', 'reception_formation', 'reception_hours'],
+          properties: {
+            city: { type: 'string', maxLength: 160 }, event_date: { type: 'string' },
+            formation: { type: ['string', 'null'] }, has_sound: { type: 'boolean' },
+            reception_formation: { type: ['string', 'null'] }, reception_hours: { type: 'integer', minimum: 0, maximum: 3 },
+          },
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'prepare_test_precontract',
     description: 'Create or retrieve one native Harmonics precontract ONLY in the isolated sandbox after explicit closing acceptance. Reuse known event and quote facts; personal details are filled by the signer. Returns a verified native link, or an error. Never reserve a real event.',
     inputSchema: {
       type:'object',additionalProperties:false,required:['message_ref','facts'],
       properties:{message_ref:refSchema,facts:{
         type:'object',additionalProperties:false,
-        required:['client_name','event_date','event_time','location_name','formation','instruments','reception_hours','reception_formation','reception_instruments','has_sound','base_amount_cents','reception_amount_cents','sound_amount_cents','transport_amount_cents','total_cents','payment_method'],
+        required:['client_name','event_date','event_time','location_name','city','formation','instruments','reception_hours','reception_formation','reception_instruments','has_sound','base_amount_cents','reception_amount_cents','sound_amount_cents','transport_amount_cents','total_cents','payment_method'],
         properties:{
-          client_name:{type:'string'},event_date:{type:'string'},event_time:{type:'string'},location_name:{type:'string'},
+          client_name:{type:['string','null']},city:{type:'string',maxLength:160},event_date:{type:'string'},event_time:{type:'string'},location_name:{type:'string'},
           formation:{type:'string'},instruments:{type:'string'},reception_hours:{type:'integer',minimum:0,maximum:3},reception_formation:{type:['string','null']},reception_instruments:{type:['string','null']},has_sound:{type:'boolean'},
           base_amount_cents:{type:'integer',minimum:0},reception_amount_cents:{type:'integer',minimum:0},sound_amount_cents:{type:'integer',minimum:0},transport_amount_cents:{type:'integer',minimum:0},total_cents:{type:'integer',minimum:1},payment_method:{type:'string',enum:['pix']}
         }
@@ -79,6 +99,19 @@ function result(value, isError = false) {
 
 const allowedCase = "c.expires_at>unixepoch() AND a.expires_at>unixepoch() AND control.mode='homologacao' AND EXISTS(SELECT 1 FROM nara_mcp_subscriptions s WHERE s.owner=? AND s.conversation_ref=c.conversation_ref AND s.expires_at>unixepoch())";
 
+function todayInBahia() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+async function nativeTestCall(env, args) {
+  const response = await fetch('https://app.bandaharmonics.com/api/internal/nara/test-precontract', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+    headers: { authorization: 'Bearer ' + env.NARA_PRECONTRACT_TEST_TOKEN, 'content-type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  return { ok: response.ok, receipt: await response.json() };
+}
+
 async function testTool(env, owner, name, args) {
   if (!referencePattern.test(args?.message_ref ?? '')) return result({ error: 'invalid_reference' }, true);
   if (name === 'calculate_test_quote') {
@@ -90,28 +123,36 @@ async function testTool(env, owner, name, args) {
     try { return result(calculateQuote(args.components)); }
     catch { return result({error:'invalid_quote_components'},true); }
   }
-  if (name === 'prepare_test_precontract') {
-    if (Object.keys(args).sort().join(',') !== 'facts,message_ref') return result({error:'invalid_arguments'},true);
+  if (['prepare_test_precontract', 'read_test_commercial_context'].includes(name)) {
+    const checkingQuote = name === 'read_test_commercial_context';
+    const keys = checkingQuote ? 'message_ref,quote' : 'facts,message_ref';
+    if (Object.keys(args).sort().join(',') !== keys) return result({error:'invalid_arguments'},true);
     if (!env.NARA_PRECONTRACT_TEST_TOKEN) return result({error:'native_test_connector_not_configured'},true);
     const current=await env.NARA.prepare(
       "SELECT c.context_json,c.conversation_ref,c.status,c.created_at,c.rowid AS history_rowid FROM nara_test_cases c JOIN nara_test_authorization a ON a.conversation_ref=c.conversation_ref JOIN nara_control control ON control.id=1 WHERE c.message_ref=? AND "+allowedCase
     ).bind(args.message_ref,owner).first();
     if(current?.status!=='pending') return result({error:'turn_unavailable'},true);
+    const refs = { message_ref: args.message_ref, conversation_ref: current.conversation_ref };
+    if (checkingQuote) {
+      let quote;
+      try { quote = parseTestQuoteRequest(args.quote, todayInBahia()); }
+      catch { return result({ error: 'invalid_quote_request' }, true); }
+      try {
+        const { ok, receipt } = await nativeTestCall(env, { ...refs, quote });
+        if (!ok || receipt?.ok !== true || receipt.test_only !== true) return result({ error: 'native_test_commercial_unavailable' }, true);
+        return result(receipt);
+      } catch { return result({ error: 'native_test_connector_unavailable' }, true); }
+    }
     let facts;
     try {
       const {results:earlier}=await env.NARA.prepare("SELECT context_json FROM nara_test_cases WHERE conversation_ref=? AND status='closed' AND (created_at<? OR (created_at=? AND rowid<?)) AND created_at>=?-604800 ORDER BY created_at DESC,rowid DESC LIMIT 24").bind(current.conversation_ref,current.created_at,current.created_at,current.history_rowid,current.created_at).all();
       if(!acceptedClosing(JSON.parse(current.context_json),earlier.reverse().map(row=>({messages:JSON.parse(row.context_json)})))) return result({error:'explicit_acceptance_required'},true);
-      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-      facts=parseTestFacts(args.facts,today);
+      facts=parseTestFacts(args.facts,todayInBahia());
     } catch { return result({error:'invalid_facts'},true); }
     try {
-      const response=await fetch('https://app.bandaharmonics.com/api/internal/nara/test-precontract',{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
-        headers:{authorization:'Bearer '+env.NARA_PRECONTRACT_TEST_TOKEN,'content-type':'application/json'},
-        body:JSON.stringify({message_ref:args.message_ref,conversation_ref:current.conversation_ref,facts})
-      });
-      const receipt=await response.json();
-      if(!response.ok||receipt?.ok!==true||receipt?.test_only!==true||!/^https:\/\/app\.bandaharmonics\.com\/contrato\/[a-f0-9]{64}$/.test(receipt.link)||receipt.signature_status!=='pending'||typeof receipt.precontract_id!=='string') return result({error:'native_test_precontract_not_verified'},true);
+      const { ok, receipt } = await nativeTestCall(env, { ...refs, facts });
+      if (!ok && ['sandbox_agenda_review', 'sandbox_quote_review'].includes(receipt?.error)) return result({ error: receipt.error }, true);
+      if(!ok||receipt?.ok!==true||receipt?.test_only!==true||!/^https:\/\/app\.bandaharmonics\.com\/contrato\/[a-f0-9]{64}$/.test(receipt.link)||receipt.signature_status!=='pending'||typeof receipt.precontract_id!=='string') return result({error:'native_test_precontract_not_verified'},true);
       return result({test_only:true,precontract_id:receipt.precontract_id,link:receipt.link,reused:receipt.reused===true,signature_status:'pending'});
     } catch { return result({error:'native_test_connector_unavailable'},true); }
   }
@@ -349,6 +390,7 @@ export default {
   },
   scheduled(_controller, env, ctx) {
     ctx.waitUntil(deliverDue(env, traceTransport('whatsapp_delivery')));
+    ctx.waitUntil(recoverUnprocessed(env, traceTransport('whatsapp_processing_recovery')));
   },
 };
 

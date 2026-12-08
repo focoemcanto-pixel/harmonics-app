@@ -3,7 +3,26 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { buildPrecontractValidityRenewal } from '@/lib/contracts/precontract-expiration';
 import { ensureInternalPrecontractTemplate } from '@/lib/contracts/precontract-template';
-import { parseTestFacts, toNativeFields, TEST_WORKSPACE } from '@/lib/ai/commercial/nara-test-precontract.mjs';
+import { parseTestFacts, parseTestQuoteRequest, toNativeFields, TEST_WORKSPACE } from '@/lib/ai/commercial/nara-test-precontract.mjs';
+
+import { testCommercialContext } from '@/lib/ai/commercial/nara-test-commercial.mjs';
+
+async function commercialContext(supabase, request) {
+  const workspace = TEST_WORKSPACE;
+  const [areas, rules, pricing, settings, events] = await Promise.all([
+    supabase.from('ai_service_areas').select('*').eq('workspace_id', workspace),
+    supabase.from('quote_price_rules').select('category,item_key,amount,valid_from,valid_until').eq('workspace_id', workspace),
+    supabase.from('pricing_settings').select('*').eq('workspace_id', workspace).maybeSingle(),
+    supabase.from('ai_workspace_settings').select('logistics_rules,min_margin_pct').eq('workspace_id', workspace).maybeSingle(),
+    supabase.from('events').select('status').eq('workspace_id', workspace).eq('event_date', request.event_date),
+  ]);
+  if ([areas, rules, pricing, settings, events].some(query => query.error)) {
+    throw Error('sandbox_commercial_unavailable');
+  }
+  return testCommercialContext(request, {
+    areas: areas.data, rules: rules.data, pricing: pricing.data, settings: settings.data, events: events.data,
+  });
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +40,15 @@ export async function POST(request) {
     const body = await request.text();
     if (body.length>12000) return respond({ok:false,error:'request_too_large'},413);
     const input=JSON.parse(body);
-    if (!input || Object.keys(input).sort().join(',')!=='conversation_ref,facts,message_ref' || !ref.test(input.conversation_ref) || !ref.test(input.message_ref)) return respond({ok:false,error:'invalid_reference'},400);
+    const checkingQuote = input?.quote !== undefined;
+    const keys = checkingQuote ? 'conversation_ref,message_ref,quote' : 'conversation_ref,facts,message_ref';
+    if (!input || Object.keys(input).sort().join(',') !== keys || !ref.test(input.conversation_ref) || !ref.test(input.message_ref)) return respond({ok:false,error:'invalid_reference'},400);
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    let facts;
-    try { facts=parseTestFacts(input.facts,today); } catch { return respond({ok:false,error:'invalid_facts'},400); }
+    let facts, quoteRequest;
+    try {
+      if (checkingQuote) quoteRequest = parseTestQuoteRequest(input.quote, today);
+      else facts = parseTestFacts(input.facts, today);
+    } catch { return respond({ok:false,error:'invalid_facts'},400); }
     const supabase=getSupabaseAdmin();
     const [{data:workspace,error:we},{data:type,error:te},{count:rules,error:re}] = await Promise.all([
       supabase.from('workspaces').select('id,key,is_active').eq('id',TEST_WORKSPACE).eq('key','banda-teste').eq('is_active',true).maybeSingle(),
@@ -32,6 +56,15 @@ export async function POST(request) {
       supabase.from('automation_rules').select('id',{count:'exact',head:true}).eq('workspace_id',TEST_WORKSPACE).eq('is_active',true),
     ]);
     if(we||te||re||!workspace||!type?.default_contract_template_id||rules!==0) return respond({ok:false,error:'sandbox_unavailable'},409);
+    if (checkingQuote) {
+      return respond({ ok: true, test_only: true, ...await commercialContext(supabase, quoteRequest) });
+    }
+    const { agenda, offers } = await commercialContext(supabase, facts);
+    if (agenda !== 'no_event_recorded') return respond({ ok: false, error: 'sandbox_agenda_review' }, 409);
+    const official = offers[0];
+    if (!official || Object.keys(official).some(key => official[key] !== facts[key])) {
+      return respond({ ok: false, error: 'sandbox_quote_review' }, 409);
+    }
     const {data:template,error:templateError}=await supabase.from('contract_templates').select('id').eq('id',type.default_contract_template_id).eq('workspace_id',TEST_WORKSPACE).eq('is_active',true).maybeSingle();
     if(templateError||!template) return respond({ok:false,error:'sandbox_template_missing'},409);
     // One unsigned test contract per authorized conversation and event date.

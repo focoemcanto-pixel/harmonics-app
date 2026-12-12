@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SHARE_CARDS,SHARE_ORIGIN,shareCard,shareMetadata,repertoirePdfPath,repertoireSharePath,sharePathFromPdf,repertoireShareTitle} from '../lib/share/preview.mjs';
+import {SHARE_CARDS,SHARE_ORIGIN,shareCard,shareMetadata,repertoirePdfPath,repertoireSharePath,sharePathFromPdf,repertoireDownloadPath,repertoireShareTitle} from '../lib/share/preview.mjs';
 const token='63fcb714-f84b-4e8d-a3cd-efdf19dd51ba';
 test('five generic previews; no private URL or token fields',()=>{
   assert.equal(Object.keys(SHARE_CARDS).length,5);
@@ -37,5 +37,19 @@ test('finite static native image generation, no database/network reads',()=>{
 });
 test('member manifest and client PDF button preserved',()=>{
   const m=readFileSync(new URL('../app/membro/layout.js',import.meta.url),'utf8'),ui=readFileSync(new URL('../components/cliente/ClienteHome.js',import.meta.url),'utf8');
-  assert.ok(m.includes("manifest: '/membro.webmanifest'"));assert.ok(ui.includes('href={repertorioPdfUrl}'));assert.ok(ui.includes('<ShareRepertoireButton pdfUrl={repertorioPdfUrl}'));
+  assert.ok(m.includes("manifest: '/membro.webmanifest'"));assert.ok(ui.includes('href={repertoireDownloadPath(repertorioPdfUrl) || repertorioPdfUrl}'));assert.ok(ui.includes('<ShareRepertoireButton pdfUrl={repertorioPdfUrl}'));
+});
+
+test('download uses only the existing authorized PDF route and preserves share URLs',()=>{
+ const path=repertoirePdfPath(token);
+ assert.equal(repertoireDownloadPath(path),path+'?download=1');
+ assert.equal(repertoireDownloadPath(SHARE_ORIGIN+path),path+'?download=1');
+ for(const bad of [null,'https://evil.invalid'+path,path+'?x=1',path+'#fragment','//evil.invalid'+path])assert.equal(repertoireDownloadPath(bad),null);
+ assert.equal(sharePathFromPdf(path),repertoireSharePath(token));
+ const proxy=readFileSync(new URL('../app/api/cliente/repertorio/pdf/[token]/route.js',import.meta.url),'utf8');
+ assert.ok(proxy.includes("download ? 'attachment' : 'inline'"));
+ assert.ok(proxy.includes("signature !== '%PDF-'"));
+ const member=readFileSync(new URL('../app/membro/page.js',import.meta.url),'utf8');
+ assert.ok(member.includes('repertoireDownloadPath(repertoirePdfUrl)'));
+ assert.ok(member.includes("link.download = 'repertorio-harmonics.pdf'"));
 });

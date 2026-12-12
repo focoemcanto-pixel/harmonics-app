@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ReferenceSearchInput from '../repertorio/ReferenceSearchInput';
 import ShareRepertoireButton from './ShareRepertoireButton';
+import { repertoireDownloadPath } from '@/lib/share/preview.mjs';
 import ClientFullRepertoireReview, { ClientReviewButton } from './ClientFullRepertoireReview';
 import { projectRepertoireReview } from '@/lib/cliente/full-repertoire-review.mjs';
 import {
@@ -4024,8 +4025,9 @@ async function handleRequestReview() {
           <div className="space-y-3">
             {repertorioPdfUrl ? (
               <a
-                href={repertorioPdfUrl}
-                target="_blank"
+                href={repertoireDownloadPath(repertorioPdfUrl) || repertorioPdfUrl}
+                download={repertoireDownloadPath(repertorioPdfUrl) ? 'repertorio-harmonics.pdf' : undefined}
+                target={repertoireDownloadPath(repertorioPdfUrl) ? undefined : '_blank'}
                 rel="noreferrer"
                 onClick={() => {
                   debugClientHome(

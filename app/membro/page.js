@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { repertoireDownloadPath } from '@/lib/share/preview.mjs';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
 import { createRefreshQueue } from '@/lib/membro/realtime-sync.mjs';
@@ -1845,7 +1846,18 @@ export default function MembroPage() {
       const repertoirePdfUrl = item?.repertorioPdfUrl || '';
 
       if (repertoirePdfUrl) {
-        window.open(repertoirePdfUrl, '_blank', 'noopener,noreferrer');
+        const downloadUrl = repertoireDownloadPath(repertoirePdfUrl);
+        if (downloadUrl) {
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = 'repertorio-harmonics.pdf';
+          link.referrerPolicy = 'no-referrer';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        } else {
+          window.open(repertoirePdfUrl, '_blank', 'noopener,noreferrer');
+        }
       }
     }
   }

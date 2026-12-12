@@ -84,12 +84,18 @@ export async function GET(request, context) {
     }
 
     const pdfBuffer = await response.arrayBuffer();
+    const signature = new TextDecoder().decode(new Uint8Array(pdfBuffer, 0, Math.min(pdfBuffer.byteLength, 5)));
+    if (signature !== '%PDF-') {
+      return NextResponse.json({ ok: false, error: 'O serviço não retornou um PDF válido.' }, { status: 502 });
+    }
+    const download = new URL(request.url).searchParams.get('download') === '1';
 
     return new NextResponse(pdfBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="repertorio-${token}.pdf"`,
+        'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="repertorio-harmonics.pdf"`,
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'no-store, no-cache, must-revalidate',
       },
     });

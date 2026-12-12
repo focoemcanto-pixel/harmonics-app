@@ -1,5 +1,5 @@
 import {notFound} from 'next/navigation';
-import {shareMetadata,repertoirePdfPath} from '@/lib/share/preview.mjs';
+import {shareMetadata,repertoirePdfPath,repertoireDownloadPath} from '@/lib/share/preview.mjs';
 export const dynamic='force-dynamic';
 export const metadata={...shareMetadata('pdf'),referrer:'no-referrer'};
 // Presentation only; the existing PDF proxy remains the source of access validation.
@@ -16,6 +16,7 @@ export default async function SharedRepertoirePdfPage({params}){
       </div>
       <div className="space-y-3 p-6">
         <a href={href} referrerPolicy="no-referrer" className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-5 py-3 text-center text-sm font-bold text-white">Visualizar PDF</a>
+        <a href={repertoireDownloadPath(href)} download="repertorio-harmonics.pdf" referrerPolicy="no-referrer" className="flex min-h-12 items-center justify-center rounded-xl border border-violet-200/30 px-5 py-3 text-center text-sm font-bold text-white">Baixar PDF</a>
         <p className="text-center text-xs text-white/60">O documento continua sujeito às regras de acesso do link original.</p>
       </div>
     </section>

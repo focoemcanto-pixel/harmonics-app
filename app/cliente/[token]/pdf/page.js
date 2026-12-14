@@ -16,6 +16,7 @@ export default async function SharedRepertoirePdfPage({params}){
       </div>
       <div className="space-y-3 p-6">
         <a href={href} referrerPolicy="no-referrer" className="flex min-h-12 items-center justify-center rounded-xl bg-violet-600 px-5 py-3 text-center text-sm font-bold text-white">Visualizar PDF</a>
+        <a href={href+'?download=1'} referrerPolicy="no-referrer" className="flex min-h-12 items-center justify-center rounded-xl border border-violet-200/30 px-5 py-3 text-center text-sm font-bold text-white">Baixar PDF</a>
         <p className="text-center text-xs text-white/60">O documento continua sujeito às regras de acesso do link original.</p>
       </div>
     </section>

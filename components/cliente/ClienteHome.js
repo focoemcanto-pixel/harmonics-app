@@ -4027,6 +4027,7 @@ async function handleRequestReview() {
                 href={repertorioPdfUrl}
                 target="_blank"
                 rel="noreferrer"
+                referrerPolicy="no-referrer"
                 onClick={() => {
                   debugClientHome(
                     '[CLIENTE REPERTORIO UI] URL usada no botão Baixar PDF:',
@@ -4035,9 +4036,13 @@ async function handleRequestReview() {
                 }}
                 className="flex w-full items-center justify-center rounded-[20px] border border-[#e6d8ff] bg-violet-50 px-4 py-4 text-center text-[15px] font-black text-violet-700"
               >
-                📄 Baixar PDF do repertório
+                📄 Visualizar PDF do repertório
               </a>
             ) : null}
+            {repertorioPdfUrl ? <a href={(() => {
+              const match = /^(?:https:\/\/app\.bandaharmonics\.com)?(\/api\/cliente\/repertorio\/pdf\/[A-Za-z0-9_-]+)$/.exec(repertorioPdfUrl);
+              return match ? match[1] + '?download=1' : repertorioPdfUrl;
+            })()} download referrerPolicy="no-referrer" className="flex w-full items-center justify-center rounded-[20px] bg-violet-700 px-4 py-4 text-center text-[15px] font-black text-white">Baixar PDF do repertório</a> : null}
             {repertorioPdfUrl ? <ShareRepertoireButton pdfUrl={repertorioPdfUrl} date={data.dataEvento}/> : null}
 
             <button

@@ -84,12 +84,16 @@ export async function GET(request, context) {
     }
 
     const pdfBuffer = await response.arrayBuffer();
+    const download = new URL(request.url).searchParams.get('download') === '1';
+    const upstream = response.headers.get('content-disposition') || 'inline; filename="Repertorio.pdf"';
+    const parameters = /^(?:inline|attachment)(;[^\r\n]*)$/i.exec(upstream)?.[1] || '; filename="Repertorio.pdf"';
+    const disposition = (download ? 'attachment' : 'inline') + parameters;
 
     return new NextResponse(pdfBuffer, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="repertorio-${token}.pdf"`,
+        'Content-Disposition': disposition,
         'Cache-Control': 'no-store, no-cache, must-revalidate',
       },
     });

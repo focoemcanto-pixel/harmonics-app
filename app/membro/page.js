@@ -1867,7 +1867,10 @@ export default function MembroPage() {
           const blobUrl = URL.createObjectURL(await response.blob());
           const link = document.createElement('a');
           link.href = blobUrl;
-          link.download = 'Repertório.pdf';
+          const name = String(item?.clientName || 'Evento').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, ' ').trim().slice(0, 90) || 'Evento';
+          const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(item?.eventDate || ''));
+          const date = dateParts ? [dateParts[3], dateParts[2], dateParts[1]].join('.') : '';
+          link.download = ['Repertório', name, date].filter(Boolean).join(' - ') + '.pdf';
           document.body.appendChild(link);
           link.click();
           link.remove();

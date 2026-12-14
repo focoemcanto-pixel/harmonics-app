@@ -1840,14 +1840,41 @@ export default function MembroPage() {
     closeSession();
   }
 
-  function openPdf(item) {
-    if (typeof window !== 'undefined') {
-      const repertoirePdfUrl = item?.repertorioPdfUrl || '';
-
-      if (repertoirePdfUrl) {
-        window.open(repertoirePdfUrl, '_blank', 'noopener,noreferrer');
+  function openPdf(item, preview = false) {
+    if (typeof window === 'undefined' || !item?.repertorioPdfUrl) return;
+    try {
+      const url = new URL(item.repertorioPdfUrl, window.location.origin);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('URL inválida');
+      if (preview) {
+        window.open(url.href, '_blank', 'noopener,noreferrer');
+        return;
       }
-    }
+      if ((url.origin === window.location.origin || url.origin === 'https://app.bandaharmonics.com') &&
+          /^\/api\/cliente\/repertorio\/pdf\/[A-Za-z0-9_-]+$/.test(url.pathname)) {
+        url.searchParams.set('download', '1');
+        const link = document.createElement('a');
+        link.href = url.pathname + url.search;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        return;
+      }
+      // Older stored links: browser can save a same-origin or CORS-enabled PDF.
+      void (async () => {
+        try {
+          const response = await fetch(url.href);
+          if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('PDF indisponível');
+          const blobUrl = URL.createObjectURL(await response.blob());
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = 'Repertório.pdf';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        } catch { toast.error('Não foi possível baixar este PDF. Use Visualizar PDF ou tente novamente.'); }
+      })();
+    } catch { toast.error('Link do PDF indisponível.'); }
   }
 
   function openMaps(item) {
@@ -2183,9 +2210,7 @@ export default function MembroPage() {
           setRepertorioResumoOpen(false);
           setRepertorioResumoItem(null);
         }}
-        onOpenPdf={(item) => {
-          openPdf(item);
-        }}
+        onOpenPdf={openPdf}
         onOpenPlayer={(item) => {
           setRepertorioResumoOpen(false);
           openRepertoire(item, { autoplay: false, source: 'repertoire_summary_modal' });

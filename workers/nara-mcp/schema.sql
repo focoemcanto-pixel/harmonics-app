@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS nara_mcp_deliveries (
   PRIMARY KEY (subscription_id, message_ref)
 );
 
+CREATE TABLE IF NOT EXISTS nara_mcp_processing_recovery (
+  message_ref TEXT PRIMARY KEY,
+  subscription_id TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_at INTEGER NOT NULL DEFAULT 0,
+  delivered_at INTEGER
+);
+
 CREATE TRIGGER IF NOT EXISTS nara_mcp_enqueue_case
 AFTER INSERT ON nara_test_cases
 WHEN NEW.status = 'pending'

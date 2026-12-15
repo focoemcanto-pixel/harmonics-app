@@ -3,7 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { EVENT, deliverDue, queueCase, subscribe, unsubscribe } from './events.mjs';
+import { EVENT, deliverDue, queueCase, recoverUnprocessed, subscribe, unsubscribe } from './events.mjs';
 import { withMcpEvents } from './bridge-events.mjs';
 
 const conversation = 'a'.repeat(32);
@@ -79,6 +79,14 @@ test('verifies subscriptions and delivers consecutive cases only to the authoriz
   db.prepare("INSERT INTO nara_test_cases VALUES (?, ?, 'pending', unixepoch(), unixepoch()+360)").run(third, otherConversation);
   await deliverDue(env, receiver);
   assert.deepEqual(received.map(event => event.data), [{ message_ref: first }, { message_ref: second }]);
+  db.prepare("UPDATE nara_mcp_deliveries SET delivered_at=unixepoch()-181").run();
+  db.prepare("UPDATE nara_test_cases SET status='drafted' WHERE message_ref=?").run(second);
+  await Promise.all([recoverUnprocessed(env, receiver), recoverUnprocessed(env, receiver)]);
+  await recoverUnprocessed(env, receiver);
+  assert.deepEqual(received.map(event => event.eventId), [
+    'nara_' + first, 'nara_' + second, 'nara_recovery_' + first,
+  ]);
+  assert.deepEqual(received.at(-1).data, { message_ref: first });
   assert.deepEqual((await unsubscribe(env, 'another-owner', request)).result, {});
   assert.equal(db.prepare('SELECT count(*) AS count FROM nara_mcp_subscriptions').get().count, 1);
   await unsubscribe(env, 'owner-test', request);

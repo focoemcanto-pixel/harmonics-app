@@ -129,12 +129,13 @@ export async function subscribe(env, owner, params, transport = fetch) {
     return fault(-32602, 'Invalid subscription lifetime');
   }
   const { results } = await env.NARA.prepare(
-    "SELECT a.conversation_ref,a.expires_at FROM nara_test_authorization a JOIN nara_control c ON c.id=1 AND c.mode='homologacao' WHERE a.expires_at>unixepoch() LIMIT 2",
-  ).all();
+    "SELECT a.conversation_ref FROM nara_test_authorization a JOIN nara_control c ON c.id=1 AND c.mode='homologacao' WHERE a.expires_at>unixepoch() OR EXISTS(SELECT 1 FROM nara_mcp_subscriptions s WHERE s.owner=? AND s.callback_url=? AND s.conversation_ref=a.conversation_ref) LIMIT 2",
+  ).bind(owner, url.href).all();
   if (results.length !== 1) return fault(-32001, 'Exactly one authorized test conversation is required');
   const authorized = results[0];
   const now = Math.floor(Date.now() / 1000);
-  const expires = Math.min(authorized.expires_at, now + Math.floor((params.ttlMs ?? 604800000) / 1000));
+  // The callback lease can renew while the separate contact authorization is expired.
+  const expires = now + Math.floor(Math.min(params.ttlMs ?? 604800000, 604800000) / 1000);
   const id = await subscriptionId(owner, url, authorized.conversation_ref);
   const challenge = crypto.randomUUID();
   try {
@@ -146,9 +147,10 @@ export async function subscribe(env, owner, params, transport = fetch) {
   } catch {
     return fault(-32015, 'CallbackEndpointError', { reason: 'challenge_failed' });
   }
-  await env.NARA.prepare(
-    'INSERT INTO nara_mcp_subscriptions (id,owner,conversation_ref,callback_url,signing_key,expires_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET signing_key=excluded.signing_key,expires_at=excluded.expires_at',
-  ).bind(id, owner, authorized.conversation_ref, url.href, await seal(env, id, secret), expires).run();
+  const saved = await env.NARA.prepare(
+    "INSERT INTO nara_mcp_subscriptions (id,owner,conversation_ref,callback_url,signing_key,expires_at) SELECT ?,?,?,?,?,? FROM nara_test_authorization a JOIN nara_control c ON c.id=1 AND c.mode='homologacao' WHERE a.conversation_ref=? AND (a.expires_at>unixepoch() OR EXISTS(SELECT 1 FROM nara_mcp_subscriptions s WHERE s.id=? AND s.conversation_ref=a.conversation_ref)) ON CONFLICT(id) DO UPDATE SET signing_key=excluded.signing_key,expires_at=excluded.expires_at",
+  ).bind(id, owner, authorized.conversation_ref, url.href, await seal(env, id, secret), expires, authorized.conversation_ref, id).run();
+  if (saved.meta.changes !== 1) return fault(-32001, 'Test authorization changed during callback verification');
   return { result: { id, refreshBefore: new Date(expires * 1000).toISOString(), cursor: null, truncated: false } };
 }
 

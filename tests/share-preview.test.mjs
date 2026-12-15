@@ -39,3 +39,32 @@ test('member manifest and client PDF button preserved',()=>{
   const m=readFileSync(new URL('../app/membro/layout.js',import.meta.url),'utf8'),ui=readFileSync(new URL('../components/cliente/ClienteHome.js',import.meta.url),'utf8');
   assert.ok(m.includes("manifest: '/membro.webmanifest'"));assert.ok(ui.includes('href={repertorioPdfUrl}'));assert.ok(ui.includes('<ShareRepertoireButton pdfUrl={repertorioPdfUrl}'));
 });
+
+
+import {nativeRepertoireDownload} from '../lib/membro/repertoire-download.mjs';
+test('member downloads use native attachment links, retaining preview URL and signed token',()=>{
+  const item={clientName:'João / Maria',eventDate:'2026-12-19'};
+  const filename='Repertório - João Maria - 19.12.2026.pdf';
+  for(const raw of ['/api/cliente/repertorio/pdf/abc?foo=1','https://app.bandaharmonics.com/api/cliente/repertorio/pdf/abc/']){
+    const result=nativeRepertoireDownload({...item,repertorioPdfUrl:raw});
+    assert.equal(result.filename,filename);
+    assert.equal(new URL(result.href,'https://app.bandaharmonics.com').searchParams.get('download'),'1');
+  }
+  const signed='https://test.supabase.co/storage/v1/object/sign/repertoire-pdfs/a.pdf?token=example';
+  for(const raw of [signed,'https://test.supabase.co/storage/v1/object/public/repertoire-pdfs/repertorios/a/repertorio-final.pdf']){
+    const original={...item,repertorioPdfUrl:raw};
+    const result=nativeRepertoireDownload(original);
+    const href=new URL(result.href);
+    assert.equal(href.searchParams.get('download'),filename);
+    assert.equal(original.repertorioPdfUrl,raw);
+    if(raw===signed)assert.equal(href.searchParams.get('token'),'example');
+  }
+  for(const raw of ['https://evil.invalid/storage/v1/object/public/repertoire-pdfs/a.pdf','https://test.supabase.co/storage/v1/object/public/other/a.pdf','javascript:alert(1)','']){
+    assert.equal(nativeRepertoireDownload({...item,repertorioPdfUrl:raw}),null);
+  }
+  const custom='https://storage.example/storage/v1/object/public/repertoire-pdfs/a.pdf';
+  assert.equal(new URL(nativeRepertoireDownload({...item,repertorioPdfUrl:custom},'https://storage.example').href).searchParams.get('download'),filename);
+  const modal=readFileSync(new URL('../components/membro/MembroRepertorioResumoModal.js',import.meta.url),'utf8');
+  assert.ok(modal.includes('href={nativeDownload.href} download={nativeDownload.filename}'));
+  assert.ok(modal.includes('onOpenPdf(item, true)'));
+});

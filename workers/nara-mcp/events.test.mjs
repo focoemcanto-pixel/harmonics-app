@@ -102,7 +102,9 @@ test('verifies subscriptions and delivers consecutive cases only to the authoriz
   assert.equal(db.prepare('SELECT count(*) AS count FROM nara_mcp_subscriptions').get().count, 0);
 });
 
-test('the signed bridge keeps its response and only notifies for an accepted pending turn', async () => {
+test('the signed bridge keeps its response and only notifies for an accepted pending turn', async t => {
+  const logs = [];
+  t.mock.method(console, 'info', (...entry) => logs.push(entry));
   const calls = [];
   const pending = [];
   const ctx = { waitUntil: promise => pending.push(promise) };
@@ -130,4 +132,15 @@ test('the signed bridge keeps its response and only notifies for an accepted pen
   }
   await Promise.all(pending);
   assert.deepEqual(calls, [[first, conversation]]);
+  assert.deepEqual(logs.filter(([event]) => event === 'nara_bridge_request').map(([, fields]) => ({
+    phase: fields.phase, status: fields.http_status, outcome: fields.outcome,
+  })), [
+    { phase: 'ingress', status: 200, outcome: 'pending' },
+    { phase: 'ingress', status: 200, outcome: 'closed' },
+    { phase: 'ingress', status: 401, outcome: 'unauthorized' },
+    { phase: 'heartbeat', status: 200, outcome: 'pending' },
+  ]);
+  assert.equal(logs.filter(([event]) => event === 'nara_bridge_mcp_notified').length, 1);
+  assert.ok(!JSON.stringify(logs).includes(first));
+  assert.ok(!JSON.stringify(logs).includes(conversation));
 });

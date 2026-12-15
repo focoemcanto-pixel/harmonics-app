@@ -79,6 +79,23 @@ test('verifies subscriptions and delivers consecutive cases only to the authoriz
   db.prepare("INSERT INTO nara_test_cases VALUES (?, ?, 'pending', unixepoch(), unixepoch()+360)").run(third, otherConversation);
   await deliverDue(env, receiver);
   assert.deepEqual(received.map(event => event.data), [{ message_ref: first }, { message_ref: second }]);
+  // A callback may renew for the same owner while the contact is inactive,
+  // but the lease never authorizes delivery on its own.
+  db.prepare('UPDATE nara_test_authorization SET expires_at=unixepoch()-1 WHERE conversation_ref=?').run(conversation);
+  const renewed = await subscribe(env, 'owner-test', request, receiver);
+  assert.equal(renewed.result.id, accepted.result.id);
+  const newCallback = { ...request, delivery: { ...request.delivery, url: 'https://receiver.example/new' } };
+  assert.equal((await subscribe(env, 'owner-test', newCallback, receiver)).error.code, -32001);
+  assert.equal((await subscribe(env, 'another-owner', request, receiver)).error.code, -32001);
+  const held = 'f'.repeat(32);
+  db.prepare("INSERT INTO nara_test_cases VALUES (?, ?, 'pending', unixepoch(), unixepoch()+360)").run(held, conversation);
+  await queueCase(env, held, conversation);
+  await deliverDue(env, receiver, held);
+  assert.equal(received.length, 2);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM nara_mcp_deliveries WHERE message_ref=?').get(held).count, 0);
+
+  db.prepare('DELETE FROM nara_test_authorization WHERE conversation_ref=?').run(conversation);
+  assert.equal((await subscribe(env, 'owner-test', request, receiver)).error.code, -32001);
   assert.deepEqual((await unsubscribe(env, 'another-owner', request)).result, {});
   assert.equal(db.prepare('SELECT count(*) AS count FROM nara_mcp_subscriptions').get().count, 1);
   await unsubscribe(env, 'owner-test', request);

@@ -41,7 +41,7 @@ test('member manifest and client PDF button preserved',()=>{
 });
 
 
-import {nativeRepertoireDownload} from '../lib/membro/repertoire-download.mjs';
+import {nativeRepertoireDownload,prepareRepertoirePdf} from '../lib/membro/repertoire-download.mjs';
 test('member downloads use native attachment links, retaining preview URL and signed token',()=>{
   const item={clientName:'João / Maria',eventDate:'2026-12-19'};
   const filename='Repertório - João Maria - 19.12.2026.pdf';
@@ -65,6 +65,26 @@ test('member downloads use native attachment links, retaining preview URL and si
   const custom='https://storage.example/storage/v1/object/public/repertoire-pdfs/a.pdf';
   assert.equal(new URL(nativeRepertoireDownload({...item,repertorioPdfUrl:custom},'https://storage.example').href).searchParams.get('download'),filename);
   const modal=readFileSync(new URL('../components/membro/MembroRepertorioResumoModal.js',import.meta.url),'utf8');
-  assert.ok(modal.includes('href={nativeDownload.href} download={nativeDownload.filename}'));
+  assert.ok(modal.includes('<MemberRepertoireDownload'));
   assert.ok(modal.includes('onOpenPdf(item, true)'));
+});
+
+test('prepare actual PDF preserves source and rejects HTML or unsuccessful responses',async()=>{
+  const item={clientName:'João / Maria',eventDate:'2026-12-19',repertorioPdfUrl:'/api/cliente/repertorio/pdf/abc?keep=1'};
+  const origin='https://app.bandaharmonics.com';
+  const result=await prepareRepertoirePdf(item,{origin,fetcher:async(url,options)=>{
+    assert.equal(url,origin+item.repertorioPdfUrl);assert.equal(options.credentials,'same-origin');assert.equal(options.cache,'no-store');
+    return new Response('%PDF-1.7\nfixture');
+  }});
+  assert.equal(result.filename,'Repertório - João Maria - 19.12.2026.pdf');
+  assert.equal(new TextDecoder().decode(result.bytes),'%PDF-1.7\nfixture');
+  await assert.rejects(prepareRepertoirePdf(item,{origin,fetcher:async()=>new Response('<html>login</html>')}),/PDF_INVALID/);
+  await assert.rejects(prepareRepertoirePdf(item,{origin,fetcher:async()=>new Response('not found',{status:404})}),/PDF_HTTP/);
+  await assert.rejects(prepareRepertoirePdf({...item,repertorioPdfUrl:'javascript:alert(1)'},{origin,fetcher:async()=>{throw Error('unexpected fetch')}}),/PDF_URL/);
+});
+test('member save has a visible progress state, retry and fresh user gesture to share a real file',()=>{
+  const s=readFileSync(new URL('../components/membro/MemberRepertoireDownload.js',import.meta.url),'utf8');
+  assert.ok(s.includes('Preparando PDF'));assert.ok(s.includes('Tentar baixar novamente'));assert.ok(s.includes('new File([result.bytes]'));
+  assert.ok(s.includes('onClick={() => shareFile(state.file)}'));assert.ok(s.includes('navigator.share({ files: [file]'));
+  assert.ok(s.includes('Download alternativo'));assert.ok(s.includes('URL.revokeObjectURL'));
 });

@@ -24,6 +24,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // PDF downloads need the browser's native attachment handling, not a synthetic navigation response.
+  if (url.pathname.startsWith('/api/cliente/repertorio/pdf/')) return;
 
   if (url.pathname.startsWith('/_next/static/') || /\.(png|svg|ico|woff2?)$/.test(url.pathname)) {
     event.respondWith(

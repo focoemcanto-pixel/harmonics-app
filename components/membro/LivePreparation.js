@@ -55,7 +55,7 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
  async function approve(){
   if(!authorized||!selected.length||busy||!connected)return;
   if(selected.length>100){setError('Aprove até 100 materiais por vez.');return;}
-  const ok=await onApprove(selected.map(r=>({trackId:r.trackId,kind:r.kind,body:r.body})));
+  const ok=await onApprove(selected.map(r=>({trackId:r.trackId,kind:r.kind,body:r.body,source:r.source,...(r.receipt?{receipt:r.receipt}:{})})));
   if(ok){const ids=new Set(selected.map(r=>r.id));setRows(old=>old.filter(r=>!ids.has(r.id)));setAuthorized(false);setExpanded(null);}
  }
  if(!open)return null;
@@ -91,7 +91,7 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
     {rows.map(r=><div key={r.id} className="rounded-xl border border-white/10 bg-black/15 p-3">
      <div className="flex items-center gap-2"><button className="min-w-0 flex-1 text-left" onClick={()=>setExpanded(x=>x===r.id?null:r.id)}><p className="truncate text-sm font-semibold">{r.title||'Sem título'}</p><p className="text-xs text-white/50">{r.kind==='lyrics'?'Letra':'Cifra'} · {r.source}</p></button><button className={btn+' w-11 px-0'} aria-label="Remover sugestão" onClick={()=>setRows(old=>old.filter(x=>x.id!==r.id))}><X size={16}/></button><button className={btn+' w-11 px-0'} onClick={()=>setExpanded(x=>x===r.id?null:r.id)} aria-label="Conferir material"><ChevronDown size={18}/></button></div>
      {expanded===r.id&&<div className="mt-3 space-y-2">
-      <label className="block text-xs text-white/60">Associar à música do roteiro<select className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-[#21182f] px-2 text-sm text-white" value={r.trackId} onChange={e=>patch(r.id,{trackId:e.target.value,approved:false})}><option value="">Escolher música</option>{unique.map(t=><option key={t.id} value={t.id}>{t.title}{t.artist?' — '+t.artist:''}</option>)}</select></label>
+      <label className="block text-xs text-white/60">Associar à música do roteiro<select className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-[#21182f] px-2 text-sm text-white" value={r.trackId} disabled={!!r.receipt} onChange={e=>patch(r.id,{trackId:e.target.value,approved:false})}><option value="">Escolher música</option>{unique.map(t=><option key={t.id} value={t.id}>{t.title}{t.artist?' — '+t.artist:''}</option>)}</select></label>
       {r.rightsEvidence&&<p className="break-words text-xs text-white/60">Procedência informada pela fonte: {r.rightsEvidence}</p>}
       <textarea aria-label="Conferir e editar material" value={r.body} onChange={e=>patch(r.id,{body:e.target.value,approved:false})} maxLength={30000} className="min-h-52 w-full rounded-xl border border-white/10 bg-black/25 p-3 text-base" placeholder="Material autorizado"/>
       {saved(r.trackId,r.kind)?<p className="text-xs text-amber-200">Já existe no acervo. Para substituir, use o caderninho no Live.</p>:<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={r.approved} disabled={!available(r)} onChange={e=>patch(r.id,{approved:e.target.checked})}/> Conferi esta versão e desejo aprovar</label>}

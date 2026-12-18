@@ -6,6 +6,7 @@ import { useCuratedSuggestions, CuratedCatalogSettings, AddCuratedSong } from '.
 import LyricsBrowserOverlay from './LyricsBrowserOverlay';
 import MemberRepertoireImport from './MemberRepertoireImport';
 import {FileUp} from 'lucide-react';
+import { nativeRepertoireDownload } from '@/lib/membro/repertoire-download.mjs';
 
 const SECTION_ORDER = ['antessala', 'cortejo', 'cerimonia', 'saida', 'receptivo'];
 
@@ -181,6 +182,7 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
   }
 
   const hasPdf = Boolean(item?.repertorioPdfUrl);
+  const nativeDownload = nativeRepertoireDownload(item, process.env.NEXT_PUBLIC_SUPABASE_URL);
   const hasPlayer = repertorioData.rawInput.some((row) => Boolean(resolveTrackUrl(row)));
   const hasRepertorio = repertorioData.rawInput.length > 0 || Boolean(repertorioData.antessalaBlock.estilo || repertorioData.antessalaBlock.observacao || repertorioData.antessalaBlock.references.length || repertorioData.receptivoBlock.duracao || repertorioData.receptivoBlock.generos || repertorioData.receptivoBlock.artistas || repertorioData.receptivoBlock.observacao || repertorioData.receptivoBlock.references.length);
   const generalNotes=String(item?.repertoireConfig?.general_notes||'').trim();
@@ -205,7 +207,7 @@ export default function MembroRepertorioResumoModal({ open, item, onClose, onOpe
             })}</div> : <div className="rounded-[16px] border border-dashed border-white/10 bg-white/5 px-4 py-5 text-center text-[14px] font-semibold leading-6 text-white/60">O cliente ainda não enviou o repertório deste evento.</div>}
             {canImport&&emptyForImport&&item?.eventId&&<button type="button" onClick={()=>setImporting(true)} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-300/20 bg-violet-500/10 px-3 text-[13px] font-semibold text-violet-200"><FileUp size={16}/> Importar repertório</button>}
             {generalNotes&&<div className="mt-3 rounded-[18px] border border-white/10 bg-[#1e1535] p-4"><div className="text-xs font-bold uppercase tracking-wide text-violet-300">Falas e orientações gerais</div><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-white/75">{generalNotes}</p></div>}
-            <div className="mt-4 grid grid-cols-1 gap-3"><button type="button" onClick={() => onOpenPdf(item)} disabled={!hasPdf} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Baixar PDF</button><button type="button" onClick={() => onOpenPdf(item, true)} disabled={!hasPdf} className="min-h-11 rounded-[14px] border border-white/10 px-4 py-3 text-[14px] font-bold text-white disabled:opacity-50">Visualizar PDF</button><button type="button" onClick={() => onOpenPlayer(item)} disabled={!hasPlayer} className="min-h-11 touch-manipulation rounded-[14px] bg-[linear-gradient(135deg,#7c3aed,#8b5cf6)] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Abrir player</button><button type="button" onClick={onGoToRepertorios} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white">Ir para repertórios</button></div>
+            <div className="mt-4 grid grid-cols-1 gap-3">{nativeDownload ? <a href={nativeDownload.href} download={nativeDownload.filename} referrerPolicy="no-referrer" className="flex min-h-11 items-center justify-center touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white">Baixar PDF</a> : <button type="button" onClick={() => onOpenPdf(item)} disabled={!hasPdf} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Baixar PDF</button>}<button type="button" onClick={() => onOpenPdf(item, true)} disabled={!hasPdf} className="min-h-11 rounded-[14px] border border-white/10 px-4 py-3 text-[14px] font-bold text-white disabled:opacity-50">Visualizar PDF</button><button type="button" onClick={() => onOpenPlayer(item)} disabled={!hasPlayer} className="min-h-11 touch-manipulation rounded-[14px] bg-[linear-gradient(135deg,#7c3aed,#8b5cf6)] px-4 py-3 text-[14px] font-black text-white disabled:opacity-50">Abrir player</button><button type="button" onClick={onGoToRepertorios} className="min-h-11 touch-manipulation rounded-[14px] border border-white/10 bg-[#241b3d] px-4 py-3 text-[14px] font-black text-white">Ir para repertórios</button></div>
             </>}
           </div>
         </div>

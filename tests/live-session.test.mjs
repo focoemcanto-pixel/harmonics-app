@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildTracks,transition,timing,songKey} from '../lib/live/session.mjs';
+import {buildTracks,transition,timing,songKey,trackReference} from '../lib/live/session.mjs';
 const start='2026-12-05T19:22:00.000Z', end='2026-12-05T20:10:32.000Z', actor='user';
 const make=()=>({status:'ready',version:0,tracks:[{id:'a',title:'A'},{id:'b',title:'B'},{id:'c',title:'C'}],current_track_id:'a',scheduled_at:'2026-12-05T19:00:00.000Z',audit_log:[]});
 test('start and stop share actual server timestamps, no contracted duration',()=>{
@@ -29,4 +29,15 @@ test('track ordering and reusable material identity',()=>{
  assert.deepEqual(buildTracks(rows).map(t=>t.id),['a','b']);
  assert.equal(songKey({title:'A Bênção',artist:'Aline Barros'}),songKey({title:'A bencao',artist:'ALINE BARROS'}));
  assert.notEqual(songKey({title:'A Bênção',artist:'Aline Barros'}),songKey({title:'A Bênção',artist:'Outro'}));
+});
+
+test('start selects first in current order regardless of last preview',()=>{
+ const s={...make(),current_track_id:'c',tracks:[{id:'b'},{id:'a'},{id:'c'}]};
+ const p=transition(s,{action:'start'},actor,start,'x');assert.equal(p.current_track_id,'b');assert.deepEqual(p.tracks.map(t=>t.id),['b','a','c']);
+ assert.equal(transition({...s,tracks:[]},{action:'start'},actor,start,'x').current_track_id,null);
+});
+test('exact video reference and safe fallback',()=>{
+ assert.equal(trackReference({reference:'https://youtu.be/abcdefghijk'}),'https://youtu.be/abcdefghijk');
+ assert.equal(trackReference({videoId:'abcdefghijk'}),'https://www.youtube.com/watch?v=abcdefghijk');
+ assert.equal(trackReference({reference:'javascript:alert(1)'}),'');
 });

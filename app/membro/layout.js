@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { shareMetadata } from '@/lib/share/preview.mjs';
 import MemberStartupShell from '../../components/membro/MemberStartupShell';
+import MemberRouteShell from '../../components/membro/MemberRouteShell';
 
 // App instalado a partir do portal do membro abre sempre em /membro (manifest e escopo próprios),
 // nunca no painel administrativo do manifest global.
@@ -15,5 +16,5 @@ export const metadata = {
 };
 
 export default function MemberLayout({ children }) {
-  return <Suspense fallback={<MemberStartupShell />}>{children}</Suspense>;
+  return <Suspense fallback={<MemberStartupShell />}><MemberRouteShell>{children}</MemberRouteShell></Suspense>;
 }

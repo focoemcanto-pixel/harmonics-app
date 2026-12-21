@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import MemberLink from './MemberLink';
 import { CalendarDays, CalendarCheck, Bell, Music2, Search, MapPin, Clock, Users, PlayCircle, Radio, MessageCircle, ChevronLeft, ChevronRight, AlertTriangle, X } from 'lucide-react';
 import { formatDateBR, formatTimeShort, addHoursToTime } from '../../lib/membro/membro-invites';
 import { buildHome, greeting, homeScaleCoverage, searchEvents } from '@/lib/membro/home-model.mjs';
@@ -42,7 +42,7 @@ function EventHero({item,member,scaleRows,onGoRepertoire,onOpenScale,onOpenMaps,
       <button type="button" onClick={()=>onOpenScale(item)} title={coverage?.label} className={action+' '+(coverage?.state==='empty'?'!border-red-400/40 !bg-red-500/10 !text-red-300':coverage?.state==='partial'?'!border-orange-400/40 !bg-orange-500/10 !text-orange-300':'')}><Users size={16}/> Escala</button>
       <button type="button" disabled={!item.locationName} onClick={()=>onOpenMaps(item)} className={action}><MapPin size={16}/> Rota</button>
     </div>
-    <Link href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-400/10 px-3 py-2 text-violet-100"><Radio size={19}/><span className="flex-1 text-sm font-bold">Harmonics Live <span className="block text-[11px] font-normal text-white/55">Preparar e executar</span></span><ChevronRight size={16}/></Link>
+    <MemberLink href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-400/10 px-3 py-2 text-violet-100"><Radio size={19}/><span className="flex-1 text-sm font-bold">Harmonics Live <span className="block text-[11px] font-normal text-white/55">Preparar e executar</span></span><ChevronRight size={16}/></MemberLink>
   </article>;
 }
 

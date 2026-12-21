@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import MemberLink from './MemberLink';
 import { scaleCoverage } from '@/lib/escalas/coverage-policy.mjs';
 import { Radio, ChevronRight, BookOpen, Users } from 'lucide-react';
 import ServiceSpecsSummary from '@/components/contracts/ServiceSpecsSummary';
@@ -134,7 +134,7 @@ function MonthChip({ value, label, tone = 'default' }) {
   };
 
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap rounded-[12px] border border-[#352a55] bg-[#1e1535] px-4 py-3 text-[13px] font-extrabold shadow-[0_4px_20px_rgba(0,0,0,.22)]">
+    <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[12px] border border-[#352a55] bg-[#1e1535] px-1 py-1.5 text-center text-[11px] font-extrabold shadow-[0_4px_20px_rgba(0,0,0,.22)] sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-[13px]">
       <span className={`text-[18px] font-black ${tones[tone] || tones.default}`}>
         {value}
       </span>
@@ -494,14 +494,14 @@ export function MemberAgendaEventCard({
           🗺 Maps
         </EventActionButton>
       </div>
-      {item?.eventId && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-2.5 rounded-[13px] border border-violet-300/60 bg-gradient-to-r from-violet-700 via-violet-600 to-purple-600 px-3 py-2 text-white shadow-[0_4px_18px_rgba(139,92,246,.25)] transition active:scale-[.98] active:brightness-110">
+      {item?.eventId && <MemberLink onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)} className="mt-3 flex min-h-12 items-center gap-2.5 rounded-[13px] border border-violet-300/60 bg-gradient-to-r from-violet-700 via-violet-600 to-purple-600 px-3 py-2 text-white shadow-[0_4px_18px_rgba(139,92,246,.25)] transition active:scale-[.98] active:brightness-110">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/20" aria-hidden="true"><Radio size={17}/></span>
         <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold tracking-wide">Harmonics Live</span><span className="block text-[10px] font-medium text-white/90">Preparar e executar</span></span>
         <ChevronRight size={17} className="text-white/90" aria-hidden="true"/>
-      </Link>}
-      {item?.eventId && !done && canEditBandNotes && <Link onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)+'?prepare=1'} className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-[12px] font-semibold text-violet-200">
+      </MemberLink>}
+      {item?.eventId && !done && canEditBandNotes && <MemberLink onClick={e=>e.stopPropagation()} href={'/membro/live/'+encodeURIComponent(item.eventId)+'?prepare=1'} className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-[12px] font-semibold text-violet-200">
         <BookOpen size={16}/><span className="flex-1">Preparar repertório</span><ChevronRight size={16}/>
-      </Link>}
+      </MemberLink>}
     </article>
   );
 }
@@ -658,7 +658,7 @@ export default function MembroEscalasTab({
         </button>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="grid grid-cols-4 gap-1.5 px-1 pb-1 sm:max-w-2xl sm:gap-2">
         <MonthChip value={monthItems.length} label="eventos" />
         <MonthChip value={hojeDoMes.length} label="hoje" tone="rose" />
         <MonthChip value={proximosDoMes.length} label="próximos" tone="amber" />

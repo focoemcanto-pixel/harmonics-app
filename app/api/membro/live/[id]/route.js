@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
-import { getUserFromCookieSession } from '@/lib/auth/cookie-access-token';
+import { resolveUserFromRequest } from '@/lib/api/require-workspace-access';
 import { buildTracks, transition } from '@/lib/live/session.mjs';
 import {notifyLiveStarted} from '@/lib/automation/notify-live-started';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
@@ -17,16 +16,10 @@ const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Co
 const fail=(message,status=400)=>reply({ok:false,error:message},status);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function must(r){if(r.error)throw r.error;return r.data;}
-async function access(db,req,event){
-  const manager=await requireScheduleManagerAccess({supabase:db,request:req,logPrefix:'[LIVE]'});
+async function access(db,req,event,verifiedAuth){
+  const manager=await requireScheduleManagerAccess({supabase:db,request:req,logPrefix:'[LIVE]',verifiedAuth});
   if(manager.ok&&manager.workspaceId===event.workspace_id)return {userId:manager.userId,canControl:true,role:'Líder'};
-  const bearer=req.headers.get('authorization')||'';
-  let user;
-  if(bearer.startsWith('Bearer ')){const r=await db.auth.getUser(bearer.slice(7));user=r.data?.user;}
-  else {
-    const client=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,{cookies:{getAll:()=>req.cookies.getAll(),setAll(){}}});
-    user=(await getUserFromCookieSession(client,req)).user;
-  }
+  const user=verifiedAuth.user;
   if(!user?.id||!user.email)return null;
   const email=user.email.trim().toLowerCase().replace(/[\\%_]/g,c=>'\\'+c);
   const contacts=must(await db.from('contacts').select('id,email,contact_type').eq('workspace_id',event.workspace_id).eq('is_active',true).ilike('email',email));
@@ -44,9 +37,14 @@ async function load(req,ctx){
   const {id}=await ctx.params;
   if(!uuid.test(id))return {error:fail('Evento inválido.',404)};
   const db=getSupabaseAdmin();
+  const verifiedAuth=await resolveUserFromRequest({supabase:db,request:req,logPrefix:'[LIVE]'});
+  if(verifiedAuth.error && (verifiedAuth.error.status===0 || verifiedAuth.error.status>=500)){
+    return {error:fail('Validação de acesso temporariamente indisponível.',503)};
+  }
+  if(verifiedAuth.error||!verifiedAuth.user?.id)return {error:fail('Sessão expirada. Entre novamente.',401)};
   const event=must(await db.from('events').select('id,workspace_id,client_name,event_date,event_time,status').eq('id',id).maybeSingle());
   if(!event||['cancelado','cancelled','canceled','deleted','archived','arquivado'].includes(String(event.status).toLowerCase()))return {error:fail('Evento indisponível.',404)};
-  const auth=await access(db,req,event);
+  const auth=await access(db,req,event,verifiedAuth);
   if(!auth)return {error:fail('Acesso exclusivo aos integrantes da escala e responsáveis.',403)};
   const session=must(await db.from('event_live_sessions').select('*').eq('event_id',id).eq('workspace_id',event.workspace_id).maybeSingle());
   return {db,event,auth,session};
@@ -104,7 +102,15 @@ async function view({db,event,auth,session}){
   return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:{...publicState,tracks},instructions:c,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
 }
 export async function GET(req,ctx){
-  try{const x=await load(req,ctx);return x.error||await view(x);}
+  try {
+    const x=await load(req,ctx);
+    if(x.error)return x.error;
+    const knownVersion=req.nextUrl.searchParams.get('knownVersion');
+    if(knownVersion!==null&&String(x.session?.version??0)===knownVersion){
+      return reply({ok:true,unchanged:true,canControl:x.auth.canControl,role:x.auth.role,serverNow:new Date().toISOString()});
+    }
+    return await view(x);
+  }
   catch(e){console.error('[LIVE_GET]',e);return fail('Não foi possível carregar a performance.',500);}
 }
 export async function POST(req,ctx){

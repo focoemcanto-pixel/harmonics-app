@@ -40,7 +40,7 @@ export default function LivePage(){
   const previous=confirmed.current;
   const byId=new Map((previous?.session?.tracks||[]).map(t=>[t.id,t]));
   const next=j.compact?{...previous,session:{...j.session,tracks:j.session.tracks.map(t=>({...t,...(byId.get(t.id)||{})}))},persisted:j.persisted,serverNow:j.serverNow}:j;
-  if(cacheKey.current)writeStored(cacheKey.current+':data',next);
+  if(cacheKey.current&&(!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null})))writeStored(cacheKey.current+':data',next);
   confirmed.current=next;setData(next);setConnected(true);setOffset(Date.parse(j.serverNow)-Date.now());setErr('');
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
  },[]);
@@ -59,11 +59,11 @@ export default function LivePage(){
      cacheKey.current=key;
      const cached=readStored(key+':data'),ui=readStored(key+':ui');
      if(cached?.event?.id===id&&cached.session){
-      confirmed.current=cached;setData(cached);setOffset(Date.parse(cached.serverNow)-Date.now());
+      confirmed.current=cached;setData(cached);setOffset(0);
       // Cached screen remains readable, but commands wait for verified connection.
       setConnected(false);initialized.current=true;
      }
-     if(ui){setTab(ui.tab||'lyrics');setFollow(ui.follow!==false);setLocalTrack(ui.localTrack||null);setFont(ui.font||26);setFocusReader(!!ui.focusReader);setBrowser(ui.browser||null);setPreparing(!!ui.preparing);setShowSetlist(!!ui.showSetlist);initialized.current=true;}
+     if(ui){setTab(['lyrics','chords','notes'].includes(ui.tab)?ui.tab:'lyrics');setFollow(ui.follow!==false);setLocalTrack(ui.localTrack||null);setFont(ui.font||26);setFocusReader(!!ui.focusReader);setBrowser(ui.browser||null);setPreparing(new URLSearchParams(window.location.search).get('prepare')==='1'||!!ui.preparing);setShowSetlist(!!ui.showSetlist);initialized.current=true;}
      restored.current=true;setResumeKey(key);
     }
    }catch{}

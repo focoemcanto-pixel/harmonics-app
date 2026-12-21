@@ -21,8 +21,9 @@ const clockLabel=v=>v?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Bahia',
 const readStored=(key)=>{try{return JSON.parse(sessionStorage.getItem(key)||'null');}catch{return null;}};
 const writeStored=(key,value)=>{try{const next=JSON.stringify(value);if(sessionStorage.getItem(key)!==next)sessionStorage.setItem(key,next);}catch{}};
 const types=[['lyrics','Letra'],['chords','Cifra'],['notes','Notas']];
-export default function LivePage(){
- const {id}=useParams();
+export default function LivePage({eventId,routeActive=true,prepareRequested=false}={}){
+ const params=useParams(),id=eventId||params?.id;
+ const activeRef=useRef(routeActive);activeRef.current=routeActive;
  const {state:player,actions:playerActions}=useGlobalPlayer();
  const [playerOpen,setPlayerOpen]=useState(false);
  const [data,setData]=useState(null),[err,setErr]=useState(''),[connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0);
@@ -30,6 +31,7 @@ export default function LivePage(){
  const [browser,setBrowser]=useState(null),[resumeKey,setResumeKey]=useState('');
  const cacheKey=useRef(''),lastRefresh=useRef(0),restored=useRef(false);
  const [preparing,setPreparing]=useState(false);
+ useEffect(()=>{if(routeActive&&prepareRequested)setPreparing(true);},[routeActive,prepareRequested]);
  useEffect(()=>{try{if(new URLSearchParams(window.location.search).get('prepare')==='1')setPreparing(true);}catch{}},[]);
  const [pendingTrack,setPendingTrack]=useState(null),[showTools,setShowTools]=useState(false),[showSetlist,setShowSetlist]=useState(false);
  const confirmed=useRef(null),desired=useRef(null),selecting=useRef(false),selectionGeneration=useRef(0),setlistRef=useRef(null),readerCardRef=useRef(null);
@@ -53,7 +55,7 @@ export default function LivePage(){
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
  },[]);
  const refresh=useCallback(async()=>{
-  if(inflight.current||mutating.current||document.visibilityState==='hidden')return;inflight.current=true;const seq=generation.current;
+  if(!activeRef.current||inflight.current||mutating.current||document.visibilityState==='hidden')return;inflight.current=true;const seq=generation.current;
   try{const j=await request();if(seq===generation.current){lastRefresh.current=Date.now();accept(j);}}catch(e){if(seq===generation.current){setConnected(false);setErr(e.message);if(e.status===401||e.status===403){if(cacheKey.current){try{sessionStorage.removeItem(cacheKey.current+':data');}catch{}}confirmed.current=null;setData(null);}}}finally{inflight.current=false;}
  },[request,accept]);
  useEffect(()=>{
@@ -79,15 +81,16 @@ export default function LivePage(){
   }
   boot();
   const foreground=()=>{if(document.visibilityState==='visible'&&Date.now()-lastRefresh.current>3000)refresh();};
-  const i=setInterval(()=>{if(document.visibilityState==='visible')refresh();},3000),t=setInterval(()=>setNow(Date.now()),500);
+  const i=setInterval(()=>{if(activeRef.current&&document.visibilityState==='visible')refresh();},3000),t=setInterval(()=>{if(activeRef.current)setNow(Date.now());},500);
   window.addEventListener('focus',foreground);document.addEventListener('visibilitychange',foreground);
   return()=>{active=false;clearInterval(i);clearInterval(t);window.removeEventListener('focus',foreground);document.removeEventListener('visibilitychange',foreground);};
  },[id,refresh]);
+ useEffect(()=>{if(routeActive){setNow(Date.now());void refresh();}},[routeActive,refresh]);
  useEffect(()=>{if(resumeKey&&restored.current)writeStored(resumeKey+':ui',{tab,follow,localTrack,font,focusReader,browser,preparing,showSetlist});},[resumeKey,tab,follow,localTrack,font,focusReader,browser,preparing,showSetlist]);
- useEffect(()=>{if(!scrolling)return;const i=setInterval(()=>readRef.current?.scrollBy(0,1),45);return()=>clearInterval(i);},[scrolling]);
- useEffect(()=>{let active=true;const keep=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible'){const w=await navigator.wakeLock.request('screen');if(active)wake.current=w;else await w.release();}}catch{}};keep();document.addEventListener('visibilitychange',keep);return()=>{active=false;document.removeEventListener('visibilitychange',keep);wake.current?.release().catch(()=>{});};},[]);
+ useEffect(()=>{if(!routeActive||!scrolling)return;const i=setInterval(()=>readRef.current?.scrollBy(0,1),45);return()=>clearInterval(i);},[scrolling,routeActive]);
+ useEffect(()=>{if(!routeActive)return;let active=true;const keep=async()=>{try{if(navigator.wakeLock&&document.visibilityState==='visible'){const w=await navigator.wakeLock.request('screen');if(active)wake.current=w;else await w.release();}}catch{}};keep();document.addEventListener('visibilitychange',keep);return()=>{active=false;document.removeEventListener('visibilitychange',keep);wake.current?.release().catch(()=>{});};},[routeActive]);
  const command=async(action,extra={})=>{
-  if(!data||mutating.current||!connected)return false;
+  if(!routeActive||!data||mutating.current||!connected)return false;
   mutating.current=true;generation.current++;setBusy(true);
   try{const result=await request({action,version:data.session.version,...extra});accept(result);
    if(action==='start'){setFollow(true);setLocalTrack(null);setPendingTrack(null);setBrowser(null);setPreparing(false);setEditing(false);setScrolling(false);const first=result.session.tracks[0];if(first&&cacheKey.current){try{sessionStorage.removeItem(cacheKey.current+':scroll:'+first.id+':'+tab);sessionStorage.removeItem(cacheKey.current+':focus:'+first.id+':'+tab);}catch{}}readRef.current?.scrollTo(0,0);readerCardRef.current?.scrollIntoView({block:'start'});}
@@ -146,7 +149,7 @@ export default function LivePage(){
  return <main className="min-h-[100dvh] bg-[#0a0810] text-[#f6f1ff] pb-[calc(92px+env(safe-area-inset-bottom))] lg:pb-[calc(24px+env(safe-area-inset-bottom))]">
   <header className="sticky top-0 z-20 border-b border-white/10 bg-[#100c19]/95 backdrop-blur-xl">
    <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
-    <Link href="/membro" aria-label="Voltar à escala" className="rounded-xl border border-white/10 p-3"><ArrowLeft size={20}/></Link>
+    <Link href="/membro" scroll={false} aria-label="Voltar à escala" className="rounded-xl border border-white/10 p-3"><ArrowLeft size={20}/></Link>
     <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[10px] tracking-[.28em] font-bold text-violet-300"><Radio size={14}/> HARMONICS LIVE</div><h1 className="truncate text-lg font-bold">{data?.event.title||'Performance'}</h1></div>
     <button aria-label="Tela cheia" onClick={toggleFullscreen} className="hidden sm:inline-flex rounded-xl border border-white/10 p-3"><Maximize size={18}/></button>
     <span className={'rounded-full px-3 py-2 text-xs font-bold '+(s?.status==='live'?'bg-emerald-400/15 text-emerald-300':'bg-white/5 text-white/60')}>{s?.status==='live'?'● AO VIVO':s?.status==='finished'?'Encerrado':'Preparação'}</span>
@@ -180,7 +183,7 @@ export default function LivePage(){
      </div>
      {showTools&&<div className="mt-2 flex items-center gap-2 rounded-xl bg-black/20 p-2"><button className={iconButton} onClick={()=>setFont(f=>Math.max(16,f-2))} aria-label="Diminuir fonte">A−</button><button className={iconButton} onClick={()=>setFont(f=>Math.min(52,f+2))} aria-label="Aumentar fonte">A+</button><span className="text-xs text-white/50">{font}px</span><button className={pill+' ml-auto flex items-center gap-2'} onClick={()=>setScrolling(x=>!x)}>{scrolling?<Pause size={16}/>:<ArrowDownToLine size={16}/>} {scrolling?'Pausar':'Rolar'}</button></div>}
      </div>
-     <div ref={readRef} onScroll={e=>{if(scrollKey)writeStored(scrollKey,e.currentTarget.scrollTop);}} className={'min-h-[280px] max-h-[52dvh] overflow-y-auto border-y border-white/10 p-5 '+(lightReader&&!editing&&material&&tab!=='notes'?'bg-white text-[#171717]':'bg-[#0d0b13] text-[#f5f5f5]')}>
+     <div ref={readRef} onScroll={e=>{if(routeActive&&scrollKey)writeStored(scrollKey,e.currentTarget.scrollTop);}} className={'min-h-[280px] max-h-[52dvh] overflow-y-auto border-y border-white/10 p-5 '+(lightReader&&!editing&&material&&tab!=='notes'?'bg-white text-[#171717]':'bg-[#0d0b13] text-[#f5f5f5]')}>
       {editing?<div className="space-y-3"><textarea aria-label="Material musical autorizado" value={draft} onChange={e=>setDraft(e.target.value)} className="min-h-56 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-base" placeholder="Cole a letra, cifra ou anotação que tem autorização para armazenar."/><div className="flex gap-2"><button className={pill} onClick={()=>setEditing(false)}>Cancelar</button><button disabled={!draft.trim()||busy||!connected} className="rounded-xl bg-violet-600 px-4 py-3 font-bold disabled:opacity-30" onClick={async()=>{if(await command('material',{trackId:track.id,kind:tab,text:draft}))setEditing(false);}}>Salvar no acervo</button></div></div>:material?<div className={'whitespace-pre-wrap break-words leading-relaxed '+(tab==='chords'?'font-mono':'')} style={{fontSize:font}}>{material}</div>:<div className="flex min-h-56 flex-col items-center justify-center gap-3 text-center"><Music2 className="text-violet-400" size={40}/><p className="font-semibold">Material ainda não cadastrado</p><p className="max-w-xs text-sm text-white/50">Consulte a referência externa ou salve um material autorizado para reutilizar em outros eventos.</p>{data.canControl&&track&&<button className={pill} onClick={()=>{setDraft('');setEditing(true);}}>Adicionar material</button>}</div>}
      </div>
      <div className={'fixed inset-x-0 bottom-0 z-30 items-center gap-2 border-t border-white/10 bg-[#14101e]/95 px-3 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:py-2.5 '+(editing||adding?'hidden lg:flex':'flex')}>
@@ -201,10 +204,10 @@ export default function LivePage(){
    </div>
    </>}
   </div>
-  {data?.canControl&&<LivePreparation open={preparing} tracks={tracks} onReference={openReference} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
-  {focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onReference={openReference} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
+  {data?.canControl&&<LivePreparation open={routeActive&&preparing} tracks={tracks} onReference={openReference} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
+  {routeActive&&focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onReference={openReference} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
   {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onReference={openReference} onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
-  {livePlayer&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.hasUserUnlockedPlayback} isMiniPlayerVisible={!playerOpen} currentTrack={player.currentTrack} eventTitle={data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
-  <MembroPlayerModal live open={playerOpen} eventTitle={data.event.title} playlist={player.playlist} currentIndex={player.currentTrackIndex} isPlaying={player.isPlaying} onClose={()=>setPlayerOpen(false)} onSelectTrack={i=>playerActions.setTrack(i)} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/></>}
+  {livePlayer&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.hasUserUnlockedPlayback} isMiniPlayerVisible={routeActive&&!playerOpen} currentTrack={player.currentTrack} eventTitle={data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
+  <MembroPlayerModal live open={routeActive&&playerOpen} eventTitle={data.event.title} playlist={player.playlist} currentIndex={player.currentTrackIndex} isPlaying={player.isPlaying} onClose={()=>setPlayerOpen(false)} onSelectTrack={i=>playerActions.setTrack(i)} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/></>}
  </main>;
 }

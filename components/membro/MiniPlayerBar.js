@@ -39,7 +39,7 @@ export default function MiniPlayerBar({
   }
 
   return (
-    <div className={'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] px-3 pb-2 md:px-6 '+(live?'z-[280] md:bottom-24':'z-[140] md:bottom-4')}>
+    <div className={'fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+82px)] px-3 pb-2 md:px-6 '+(live?'z-[280] md:bottom-24':'z-[140] xl:bottom-4')}>
       <div className="mx-auto max-w-4xl overflow-hidden rounded-[24px] border border-white/10 bg-[linear-gradient(135deg,rgba(10,14,30,0.98),rgba(37,23,68,0.98))] text-white shadow-[0_18px_60px_rgba(0,0,0,0.48)] backdrop-blur-xl">
         {showVideo&&<div className="mx-auto w-full max-w-sm bg-black"><div id="harmonics-visible-player-host" data-player-layer={live?'live':'member'} className="aspect-video min-h-[200px] w-full"/></div>}
         <div className="h-[3px] w-full bg-white/5">

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { extractYoutubeId } from '@/lib/membro/membro-invites';
 
 const GlobalPlayerContext = createContext(null);
+const GlobalPlayerControlsContext = createContext(null);
 
 function resolveTrackVideoId(track = {}) {
   return String(track?.videoId || '').trim() || extractYoutubeId(track?.url || '');
@@ -190,11 +191,23 @@ export function GlobalPlayerProvider({ children }) {
   }), [play, pause, next, prev, seek, setTrack, replacePlaylist, closeSession, setPlayerRef, setIsPlaying, setDesiredPlaybackState, setPendingManualPlay, setHasUserUnlockedPlayback, setIsTrackTransitioning]);
 
   const value = useMemo(() => ({ state, actions }), [state, actions]);
-  return <GlobalPlayerContext.Provider value={value}>{children}</GlobalPlayerContext.Provider>;
+  const controls = useMemo(() => ({
+    state: { isPlaying, currentTrackIndex, videoId, playlist, currentTrack, hasUserUnlockedPlayback },
+    actions,
+  }), [isPlaying, currentTrackIndex, videoId, playlist, currentTrack, hasUserUnlockedPlayback, actions]);
+  return (
+    <GlobalPlayerContext.Provider value={value}>
+      <GlobalPlayerControlsContext.Provider value={controls}>{children}</GlobalPlayerControlsContext.Provider>
+    </GlobalPlayerContext.Provider>
+  );
 }
 
 export function useGlobalPlayer() {
   const context = useContext(GlobalPlayerContext);
   if (!context) throw new Error('useGlobalPlayer deve ser usado dentro de <GlobalPlayerProvider />');
   return context;
+}
+
+export function useGlobalPlayerControls() {
+  return useContext(GlobalPlayerControlsContext);
 }

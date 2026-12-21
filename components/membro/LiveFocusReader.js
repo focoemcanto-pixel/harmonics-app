@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {trackReference} from '@/lib/live/session.mjs';
 import {Minimize2,ChevronLeft,ChevronRight,Sun,Moon,Search} from 'lucide-react';
 
-export default function LiveFocusReader({track,material,kind,font,light,onTheme,onClose,onNext,canNext,onPrev,canPrev,onSearch,onFirst,canFirst,resumeKey,instructions}){
+export default function LiveFocusReader({track,material,kind,font,light,onTheme,onClose,onNext,canNext,onPrev,canPrev,onSearch,onReference,onFirst,canFirst,resumeKey,instructions}){
  const [controls,setControls]=useState(true);
  const timer=useRef(null),reader=useRef(null),start=useRef(null),dialog=useRef(null);
  const reveal=useCallback(()=>{
@@ -39,7 +39,7 @@ export default function LiveFocusReader({track,material,kind,font,light,onTheme,
    onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};}}
    onPointerCancel={()=>{start.current=null;}}
    onPointerUp={e=>{const p=start.current;start.current=null;if(p&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<12&&!(window.getSelection()?.toString()))toggle();}}>
-   {(track?.notes||trackReference(track)||instructions?.general_notes)&&<div className="mx-auto mb-4 max-w-5xl space-y-2 rounded-xl border border-amber-500/40 p-3 text-sm"><div className="font-bold">{track?.title}</div>{track?.notes&&<p className="whitespace-pre-wrap break-words"><strong>Observação da noiva:</strong> {track.notes}</p>}{instructions?.general_notes&&<details><summary>Orientações gerais da noiva</summary><p className="whitespace-pre-wrap break-words">{instructions.general_notes}</p></details>}{trackReference(track)&&<a className="inline-flex min-h-11 items-center underline" href={trackReference(track)} target="_blank" rel="noopener noreferrer external">Vídeo de referência ↗</a>}</div>}
+   {(track?.notes||trackReference(track)||instructions?.general_notes)&&<div className="mx-auto mb-4 max-w-5xl space-y-2 rounded-xl border border-amber-500/40 p-3 text-sm"><div className="font-bold">{track?.title}</div>{track?.notes&&<p className="whitespace-pre-wrap break-words"><strong>Observação da noiva:</strong> {track.notes}</p>}{instructions?.general_notes&&<details><summary>Orientações gerais da noiva</summary><p className="whitespace-pre-wrap break-words">{instructions.general_notes}</p></details>}{trackReference(track)&&<button type="button" onPointerDown={e=>e.stopPropagation()} className="inline-flex min-h-11 items-center underline" onClick={()=>onReference?.(track)}>Vídeo de referência ▶</button>}</div>}
    {material?<div className={'mx-auto max-w-5xl whitespace-pre-wrap break-words '+(kind==='chords'?'font-mono leading-[1.45]':'leading-[1.5]')} style={{fontSize:font}}>{material}</div>:<div className="flex min-h-[65dvh] flex-col items-center justify-center gap-4 text-center"><div className="text-xl font-semibold">{track?.title}</div><p className="opacity-60 text-sm">{kind==='chords'?'Cifra':'Letra'} ainda não cadastrada.</p><button type="button" className={button} onPointerDown={e=>e.stopPropagation()} onClick={onSearch}><Search size={18}/> {kind==='chords'?'Buscar cifra':'Buscar letra'}</button><button type="button" className={button} onPointerDown={e=>e.stopPropagation()} onClick={onClose}>Voltar ao Live</button></div>}
   </div>
   <div className={'absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(12px+env(safe-area-inset-bottom))] transition-opacity duration-200 focus-within:opacity-100 focus-within:pointer-events-auto '+(controls?'opacity-100':'pointer-events-none opacity-0')}>

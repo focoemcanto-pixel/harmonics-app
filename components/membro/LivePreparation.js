@@ -6,7 +6,7 @@ import {songKey,trackReference} from '@/lib/live/session.mjs';
 import LrclibPilot from '@/components/membro/LrclibPilot';
 
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold disabled:opacity-35';
-export default function LivePreparation({open,tracks,instructions,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest,onLookupVersions}){
+export default function LivePreparation({open,tracks,onReference,instructions,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest,onLookupVersions}){
  const input=useRef(null),counter=useRef(0);
  const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false),[suggesting,setSuggesting]=useState(false),[notice,setNotice]=useState('');
  const stats=useMemo(()=>preparationStats(tracks,materials),[tracks,materials]);
@@ -110,7 +110,7 @@ export default function LivePreparation({open,tracks,instructions,materials,busy
     <div className="mt-3 divide-y divide-white/5">{tracks.filter(t=>filter==='all'||!saved(t.id,kind)||t.notes||trackReference(t)).map(t=><div key={t.id} className="flex flex-wrap items-center gap-2 py-2">
      {saved(t.id,kind)?<CheckCircle2 size={19} className="shrink-0 text-emerald-400"/>:<Music2 size={19} className="shrink-0 text-violet-300"/>}
      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{t.title}</p><p className="truncate text-xs text-white/50">{saved(t.id,kind)?'Pronta no acervo':t.artist||t.moment||'Pendente'}</p></div>
-     {trackReference(t)&&<a className={btn+' text-violet-200'} href={trackReference(t)} target="_blank" rel="noopener noreferrer external">Vídeo</a>}
+     {trackReference(t)&&<button type="button" className={btn+' text-violet-200'} onClick={()=>onReference?.(t)}>Vídeo</button>}
      {!saved(t.id,kind)&&<><button className={btn+' w-11 px-0'} aria-label={'Buscar '+t.title} onClick={()=>onSearch(t,kind)}><Search size={17}/></button><button className={btn+' w-11 px-0'} aria-label={'Preparar '+t.title} onClick={()=>addDraft(t)}><FileText size={17}/></button></>}
      {t.notes&&<p className="basis-full whitespace-pre-wrap break-words rounded-lg bg-amber-400/10 p-2 text-xs text-amber-200"><strong>Observação da noiva:</strong> {t.notes}</p>}
     </div>)}</div>

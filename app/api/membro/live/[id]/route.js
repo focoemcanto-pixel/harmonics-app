@@ -87,17 +87,19 @@ async function readMaterials(db,event,s,index){
   }
   return collectMaterials(s.tracks,index,saved);
 }
+async function refreshTrackMetadata(db,event,session){
+  if(!session)return snapshot(db,event);
+  const rows=must(await db.from('repertoire_items').select('id,notes,reference_link,reference_video_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300));
+  const metadata=new Map(rows.map(r=>[r.id,r]));
+  return {...session,tracks:session.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||''}:t;})};
+}
 async function view({db,event,auth,session}){
-  const s=session||await snapshot(db,event);
-  const [index,config,latest]=await Promise.all([
-    getMusicIndex(db,event.workspace_id),
-    db.from('repertoire_config').select('general_notes,ante_room_notes,reception_notes,exit_notes,desired_songs').eq('event_id',event.id).maybeSingle(),
-    session?db.from('repertoire_items').select('id,notes,reference_link,reference_video_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300):Promise.resolve({data:[]})
+  const [s,index,config]=await Promise.all([
+    refreshTrackMetadata(db,event,session),getMusicIndex(db,event.workspace_id),
+    db.from('repertoire_config').select('general_notes,ante_room_notes,reception_notes,exit_notes,desired_songs').eq('event_id',event.id).maybeSingle()
   ]);
-  const c=must(config)||{}, metadata=new Map(must(latest).map(r=>[r.id,r]));
-  // Refresh event-specific instructions without replacing the live sequence.
-  const tracks=s.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||''}:t;});
-  const materials=await readMaterials(db,event,{...s,tracks},index);
+  const c=must(config)||{},tracks=s.tracks;
+  const materials=await readMaterials(db,event,s,index);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
   return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:{...publicState,tracks},instructions:c,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
 }
@@ -112,7 +114,7 @@ export async function POST(req,ctx){
     const body=await req.json().catch(()=>({}));
     if(body.action==='lrclib_versions'){
       if(!auth.canControl)return fail('Apenas o responsável pode consultar versões.',403);
-      const s=session||await snapshot(db,event);
+      const s=await refreshTrackMetadata(db,event,session);
       const track=s.tracks.find(t=>t.id===body.trackId);
       if(!track)return fail('Música não encontrada.',404);
       const key=JSON.stringify([track.title,track.artist,track.durationSeconds||null]);
@@ -134,7 +136,7 @@ export async function POST(req,ctx){
       if(!auth.canControl)return fail('Apenas o responsável pode consultar a fonte.',403);
       const config=providerConfig(process.env,event.workspace_id);
       if(!config)return fail('Nenhuma fonte autorizada configurada.',503);
-      const s=session||await snapshot(db,event);
+      const s=await refreshTrackMetadata(db,event,session);
       const index=await getMusicIndex(db,event.workspace_id);
       const materials=await readMaterials(db,event,s,index);
       try{
@@ -145,7 +147,7 @@ export async function POST(req,ctx){
     if(body.action==='material_batch'){
       if(!auth.canControl)return fail('Apenas o responsável pode aprovar o acervo.',403);
       if(body.authorized!==true)return fail('Confirme a autorização de uso do material.');
-      const source=session||await snapshot(db,event);
+      const source=await refreshTrackMetadata(db,event,session);
       const index=await getMusicIndex(db,event.workspace_id,true);
       let batch;try{batch=prepareBatch(body.items,source.tracks,index,materialKeys);}catch(e){return fail(e.message);}
       if(batch.reduce((sum,r)=>sum+r.body.length,0)>2000000)return fail('Lote muito grande.');
@@ -162,7 +164,7 @@ export async function POST(req,ctx){
       return view(x);
     }
     if(body.action==='material'){
-      const source=session||await snapshot(db,event);
+      const source=await refreshTrackMetadata(db,event,session);
       const track=source.tracks.find(t=>t.id===body.trackId);
       if(!track||!['lyrics','chords','notes'].includes(body.kind)||typeof body.text!=='string'||!body.text.trim()||body.text.length>30000)return fail('Material inválido.');
       if(!auth.canControl)return fail('Apenas o responsável pode editar o acervo compartilhado.',403);

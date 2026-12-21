@@ -6,6 +6,11 @@ import LyricsBrowserOverlay from '@/components/membro/LyricsBrowserOverlay';
 import LiveFocusReader from '@/components/membro/LiveFocusReader';
 import LivePreparation from '@/components/membro/LivePreparation';
 import {supabase} from '@/lib/supabase';
+import {MemberAnimatedStartup} from '@/components/membro/MemberStartupShell';
+import {useGlobalPlayer} from '@/components/player/GlobalPlayerProvider';
+import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
+import MembroPlayerModal from '@/components/membro/MembroPlayerModal';
+import {extractYoutubeId} from '@/lib/membro/membro-invites';
 import {songKey,timing,trackReference} from '@/lib/live/session.mjs';
 import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen} from 'lucide-react';
 
@@ -18,6 +23,8 @@ const writeStored=(key,value)=>{try{const next=JSON.stringify(value);if(sessionS
 const types=[['lyrics','Letra'],['chords','Cifra'],['notes','Notas']];
 export default function LivePage(){
  const {id}=useParams();
+ const {state:player,actions:playerActions}=useGlobalPlayer();
+ const [playerOpen,setPlayerOpen]=useState(false);
  const [data,setData]=useState(null),[err,setErr]=useState(''),[connected,setConnected]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[offset,setOffset]=useState(0);
  const [tab,setTab]=useState('lyrics'),[follow,setFollow]=useState(true),[localTrack,setLocalTrack]=useState(null),[font,setFont]=useState(26),[editing,setEditing]=useState(false),[draft,setDraft]=useState(''),[adding,setAdding]=useState(false),[title,setTitle]=useState(''),[artist,setArtist]=useState(''),[moment,setMoment]=useState(''),[confirm,setConfirm]=useState(''),[scrolling,setScrolling]=useState(false);
  const [browser,setBrowser]=useState(null),[resumeKey,setResumeKey]=useState('');
@@ -40,8 +47,9 @@ export default function LivePage(){
   const previous=confirmed.current;
   const byId=new Map((previous?.session?.tracks||[]).map(t=>[t.id,t]));
   const next=j.compact?{...previous,session:{...j.session,tracks:j.session.tracks.map(t=>({...t,...(byId.get(t.id)||{})}))},persisted:j.persisted,serverNow:j.serverNow}:j;
-  if(cacheKey.current&&(!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null})))writeStored(cacheKey.current+':data',next);
-  confirmed.current=next;setData(next);setConnected(true);setOffset(Date.parse(j.serverNow)-Date.now());setErr('');
+  const changed=!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null});
+  if(cacheKey.current&&changed)writeStored(cacheKey.current+':data',next);
+  confirmed.current=next;if(changed)setData(next);setConnected(true);setOffset(Date.parse(j.serverNow)-Date.now());setErr('');
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
  },[]);
  const refresh=useCallback(async()=>{
@@ -112,6 +120,21 @@ export default function LivePage(){
  const canNext=idx>=0&&idx<tracks.length-1&&(!busy||selecting.current);
  const expandReader=()=>{setScrolling(false);setFocusReader(true);};
  const browserItems=tracks.map(t=>({...t,subtitle:t.moment}));
+ const livePlayer=player.currentTrack?.liveEventId===id;
+ const openReference=t=>{
+  const url=trackReference(t);if(!url)return;
+  const videoId=extractYoutubeId(url);
+  if(!/^[\w-]{11}$/.test(videoId||'')){window.open(url,'_blank','noopener,noreferrer');return;}
+  const playlist=tracks.flatMap(row=>{
+   const link=trackReference(row),vid=extractYoutubeId(link);
+   return link&&/^[\w-]{11}$/.test(vid||'')?[{itemId:row.id,title:row.title,subtitle:row.moment,notes:row.notes,url:link,videoId:vid,liveEventId:id,eventTitle:data?.event?.title}]:[];
+  });
+  const index=playlist.findIndex(row=>row.itemId===t.id);
+  if(index<0)return;
+  if(livePlayer&&player.currentTrack?.itemId===t.id&&player.videoId===videoId){if(!player.isPlaying)playerActions.play();}
+  else playerActions.replacePlaylist(playlist,{autoplay:true,startIndex:index});
+  setPlayerOpen(false);
+ };
  const goFirst=()=>{if(tracks[0]){choose(tracks[0]);readRef.current?.scrollTo(0,0);}};
  const scrollKey=resumeKey&&track?resumeKey+':scroll:'+track.id+':'+tab:'';
  const instructions=Object.entries({general_notes:'Orientações gerais da noiva',ante_room_notes:'Antessala',reception_notes:'Receptivo',exit_notes:'Saída',desired_songs:'Músicas desejadas'}).filter(([k])=>data?.instructions?.[k]?.trim());
@@ -119,6 +142,7 @@ export default function LivePage(){
  const openBrowser=()=>{if(track&&tab!=='notes'){setScrolling(false);setBrowser({trackId:track.id,mode:tab});}};
  useEffect(()=>{setEditing(false);setScrolling(false);readRef.current?.scrollTo(0,scrollKey?readStored(scrollKey)||0:0);},[track?.id,tab,scrollKey]);
  const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};
+ if(!data)return <MemberAnimatedStartup live error={err} onRetry={refresh} onBack={()=>window.history.back()}/>;
  return <main className="min-h-[100dvh] bg-[#0a0810] text-[#f6f1ff] pb-[calc(92px+env(safe-area-inset-bottom))] lg:pb-[calc(24px+env(safe-area-inset-bottom))]">
   <header className="sticky top-0 z-20 border-b border-white/10 bg-[#100c19]/95 backdrop-blur-xl">
    <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-3 pt-[calc(12px+env(safe-area-inset-top))]">
@@ -145,7 +169,7 @@ export default function LivePage(){
     <section ref={readerCardRef} className="scroll-mt-20 overflow-hidden rounded-2xl border border-white/10 bg-[#14101e]">
      <div className="p-3.5 md:p-5"><div className="flex items-center justify-between gap-2 text-xs text-violet-300"><span className="uppercase font-bold tracking-wider">{track?.moment||'Roteiro'} · {idx+1}/{tracks.length}</span><span className="rounded-lg bg-violet-400/10 px-3 py-1.5 font-bold">{track?.key?'Tom '+track.key:'Tom —'}</span></div><h2 className="mt-2 text-[23px] md:text-3xl font-bold tracking-tight">{track?.title||'Sem músicas'}</h2><p className="mt-1 text-sm text-white/50">{track?.artist||data.role}</p>
      {track?.notes&&<div className="mt-2 rounded-xl border border-amber-300/25 bg-amber-400/10 p-3 text-sm text-amber-100"><p className="text-xs font-bold uppercase text-amber-200">Observação da noiva</p><p className="mt-1 whitespace-pre-wrap break-words">{track.notes}</p></div>}
-     {trackReference(track)&&<a href={trackReference(track)} target="_blank" rel="noopener noreferrer external" className={pill+' mt-2 inline-flex items-center gap-2 text-violet-200'}><Play size={16}/> Vídeo de referência</a>}
+     {trackReference(track)&&<button type="button" onClick={()=>openReference(track)} className={pill+' mt-2 inline-flex items-center gap-2 text-violet-200'}><Play size={16}/> Vídeo de referência</button>}
      <div className="mt-3 flex gap-1 rounded-xl bg-black/20 p-1">{types.map(([v,l])=><button key={v} onClick={()=>setTab(v)} className={'flex-1 min-h-10 rounded-lg px-2 py-2 text-sm font-semibold '+(tab===v?'bg-violet-500/25 text-violet-100':'bg-white/5 text-white/60')}>{l}</button>)}</div>
      <div className="mt-2 flex items-center gap-1.5">
        {track&&tab!=='notes'&&<button type="button" className={iconButton+' bg-violet-500/15 text-violet-200'} disabled={editing} onClick={expandReader} aria-label="Expandir leitura" title="Expandir leitura"><Maximize size={18}/></button>}
@@ -177,8 +201,10 @@ export default function LivePage(){
    </div>
    </>}
   </div>
-  {data?.canControl&&<LivePreparation open={preparing} tracks={tracks} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
-  {focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
-  {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
+  {data?.canControl&&<LivePreparation open={preparing} tracks={tracks} onReference={openReference} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
+  {focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onReference={openReference} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
+  {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onReference={openReference} onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
+  {livePlayer&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.hasUserUnlockedPlayback} isMiniPlayerVisible={!playerOpen} currentTrack={player.currentTrack} eventTitle={data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
+  <MembroPlayerModal live open={playerOpen} eventTitle={data.event.title} playlist={player.playlist} currentIndex={player.currentTrackIndex} isPlaying={player.isPlaying} onClose={()=>setPlayerOpen(false)} onSelectTrack={i=>playerActions.setTrack(i)} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/></>}
  </main>;
 }

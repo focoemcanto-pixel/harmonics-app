@@ -2,11 +2,11 @@
 import {useRef,useState,useEffect,useMemo} from 'react';
 import {ArrowLeft,BookOpen,CheckCircle2,Search,Upload,Music2,ChevronDown,FileText,ShieldCheck,X} from 'lucide-react';
 import {readMusicFile,suggestTrack,preparationStats} from '@/lib/live/preparation.mjs';
-import {songKey} from '@/lib/live/session.mjs';
+import {songKey,trackReference} from '@/lib/live/session.mjs';
 import LrclibPilot from '@/components/membro/LrclibPilot';
 
 const btn='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold disabled:opacity-35';
-export default function LivePreparation({open,tracks,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest,onLookupVersions}){
+export default function LivePreparation({open,tracks,instructions,materials,busy,connected,serverError,onClose,onSearch,onApprove,sourceEnabled,onSuggest,onLookupVersions}){
  const input=useRef(null),counter=useRef(0);
  const [kind,setKind]=useState('lyrics'),[filter,setFilter]=useState('missing'),[rows,setRows]=useState([]),[expanded,setExpanded]=useState(null),[authorized,setAuthorized]=useState(false),[error,setError]=useState(''),[reading,setReading]=useState(false),[suggesting,setSuggesting]=useState(false),[notice,setNotice]=useState('');
  const stats=useMemo(()=>preparationStats(tracks,materials),[tracks,materials]);
@@ -70,6 +70,7 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
     <div className="mt-4 grid grid-cols-2 gap-3">{[['Letras',stats.lyrics],['Cifras',stats.chords]].map(([label,count])=><div key={label} className="rounded-xl bg-black/20 p-3"><div className="text-xs text-white/60">{label}</div><div className="mt-1 text-xl font-semibold tabular-nums">{count}<span className="text-sm text-white/40"> / {stats.total}</span></div><div className="mt-2 h-1.5 rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-400" style={{width:(stats.total?count/stats.total*100:0)+'%'}}/></div></div>)}</div>
     <p className="mt-3 text-xs text-white/50">Tons informados: {stats.keys} de {tracks.length} entradas. Instrumentais podem não precisar de letra.</p>
    </section>
+   {instructions&&Object.values(instructions).some(v=>v?.trim())&&<details className="rounded-xl border border-amber-300/25 bg-amber-400/10 p-3"><summary className="font-bold text-amber-200">Orientações da noiva</summary>{Object.entries({general_notes:'Gerais',ante_room_notes:'Antessala',reception_notes:'Receptivo',exit_notes:'Saída',desired_songs:'Músicas desejadas'}).map(([k,label])=>instructions[k]&&<p key={k} className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>{label}:</strong> {instructions[k]}</p>)}</details>}
    <LrclibPilot tracks={tracks} materials={materials} connected={connected} onLookup={onLookupVersions}/>
    <section className="rounded-2xl border border-violet-400/20 bg-[#15101e] p-4">
     <h2 className="font-semibold">Encontrar material automaticamente</h2>
@@ -106,10 +107,12 @@ export default function LivePreparation({open,tracks,materials,busy,connected,se
     <h2 className="font-semibold">Conferência por música</h2>
     <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-black/20 p-1">{[['lyrics','Letra'],['chords','Cifra']].map(([v,label])=><button key={v} className={'min-h-10 rounded-lg text-sm font-semibold '+(kind===v?'bg-violet-500/25 text-violet-100':'text-white/60')} onClick={()=>setKind(v)}>{label}</button>)}</div>
     <div className="mt-3 flex gap-2">{[['missing','Pendentes'],['all','Todas']].map(([v,label])=><button key={v} className={btn+(filter===v?' border-violet-400/40 text-violet-200':'')} onClick={()=>setFilter(v)}>{label}</button>)}</div>
-    <div className="mt-3 divide-y divide-white/5">{unique.filter(t=>filter==='all'||!saved(t.id,kind)).map(t=><div key={t.id} className="flex items-center gap-2 py-2">
+    <div className="mt-3 divide-y divide-white/5">{tracks.filter(t=>filter==='all'||!saved(t.id,kind)||t.notes||trackReference(t)).map(t=><div key={t.id} className="flex flex-wrap items-center gap-2 py-2">
      {saved(t.id,kind)?<CheckCircle2 size={19} className="shrink-0 text-emerald-400"/>:<Music2 size={19} className="shrink-0 text-violet-300"/>}
      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{t.title}</p><p className="truncate text-xs text-white/50">{saved(t.id,kind)?'Pronta no acervo':t.artist||t.moment||'Pendente'}</p></div>
+     {trackReference(t)&&<a className={btn+' text-violet-200'} href={trackReference(t)} target="_blank" rel="noopener noreferrer external">Vídeo</a>}
      {!saved(t.id,kind)&&<><button className={btn+' w-11 px-0'} aria-label={'Buscar '+t.title} onClick={()=>onSearch(t,kind)}><Search size={17}/></button><button className={btn+' w-11 px-0'} aria-label={'Preparar '+t.title} onClick={()=>addDraft(t)}><FileText size={17}/></button></>}
+     {t.notes&&<p className="basis-full whitespace-pre-wrap break-words rounded-lg bg-amber-400/10 p-2 text-xs text-amber-200"><strong>Observação da noiva:</strong> {t.notes}</p>}
     </div>)}</div>
     {filter==='missing'&&unique.every(t=>saved(t.id,kind))&&<p className="py-4 text-center text-sm text-emerald-300">Nenhuma pendência nesta categoria.</p>}
    </section>

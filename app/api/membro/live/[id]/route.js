@@ -89,10 +89,17 @@ async function readMaterials(db,event,s,index){
 }
 async function view({db,event,auth,session}){
   const s=session||await snapshot(db,event);
-  const index=await getMusicIndex(db,event.workspace_id);
-  const materials=await readMaterials(db,event,s,index);
+  const [index,config,latest]=await Promise.all([
+    getMusicIndex(db,event.workspace_id),
+    db.from('repertoire_config').select('general_notes,ante_room_notes,reception_notes,exit_notes,desired_songs').eq('event_id',event.id).maybeSingle(),
+    session?db.from('repertoire_items').select('id,notes,reference_link,reference_video_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300):Promise.resolve({data:[]})
+  ]);
+  const c=must(config)||{}, metadata=new Map(must(latest).map(r=>[r.id,r]));
+  // Refresh event-specific instructions without replacing the live sequence.
+  const tracks=s.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||''}:t;});
+  const materials=await readMaterials(db,event,{...s,tracks},index);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
-  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:publicState,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
+  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:{...publicState,tracks},instructions:c,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
 }
 export async function GET(req,ctx){
   try{const x=await load(req,ctx);return x.error||await view(x);}

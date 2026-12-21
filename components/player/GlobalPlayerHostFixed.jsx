@@ -87,7 +87,7 @@ export default function GlobalPlayerHostFixed() {
 
   const syncVisibleRect = useCallback(() => {
     if (typeof document === 'undefined') return;
-    const target = document.getElementById('harmonics-visible-player-host');
+    const target = [...document.querySelectorAll('[id="harmonics-visible-player-host"]')].find(node=>{const r=node.getBoundingClientRect();return r.width>=20&&r.height>=20;});
     if (!target) {
       setVisibleRect((previous) => previous ? null : previous);
       return;
@@ -97,8 +97,8 @@ export default function GlobalPlayerHostFixed() {
       setVisibleRect((previous) => previous ? null : previous);
       return;
     }
-    const nextRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-    setVisibleRect((previous) => sameRect(previous, nextRect) ? previous : nextRect);
+    const nextRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height, layer: target.dataset.playerLayer==='live'?340:190 };
+    setVisibleRect((previous) => sameRect(previous, nextRect) && previous?.layer===nextRect.layer ? previous : nextRect);
   }, []);
 
   useEffect(() => {
@@ -270,7 +270,7 @@ export default function GlobalPlayerHostFixed() {
         opacity: visibleRect ? 1 : 0.01,
         pointerEvents: visibleRect ? 'auto' : 'none',
         overflow: 'hidden',
-        zIndex: visibleRect ? 190 : 0,
+        zIndex: visibleRect?.layer || 0,
         borderRadius: visibleRect ? 18 : 0,
         background: '#000',
       }}

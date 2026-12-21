@@ -1,11 +1,13 @@
 // Run against a local build compiled with the synthetic Supabase URL and key below.
 // Every application API is intercepted. No live event or production account can be touched.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium, devices, webkit } from 'playwright';
 
 const base = new URL(process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3100');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
+const memberManifest = JSON.parse(readFileSync(new URL('../../public/membro.webmanifest', import.meta.url), 'utf8'));
 const fixtureHost = 'harmonics-fixture.supabase.co';
 const eventId = '00000000-0000-4000-8000-000000000011';
 const workspaceId = '00000000-0000-4000-8000-000000000012';
@@ -31,7 +33,10 @@ const materials = Object.fromEntries(tracks.map(track => ['yt:' + track.videoId,
   lyrics: Array.from({ length: 80 }, (_, i) => 'Verso sintético ' + (i + 1)).join('\n'),
   chords: 'D A G',
 }]));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const useWebKit = process.env.MEMBER_BROWSER === 'webkit';
+const browser = useWebKit
+  ? await webkit.launch()
+  : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const output = process.env.MEMBER_SCREENSHOTS;
 const measuringBaseline = process.env.MEMBER_BASELINE === '1';
 const selectedViewport = process.env.MEMBER_VIEWPORT;
@@ -43,6 +48,7 @@ try {
     const variant = mobile ? 'mobile' : 'desktop';
     if (selectedViewport && selectedViewport !== variant) continue;
     const context = await browser.newContext({
+      ...(useWebKit && mobile ? devices['iPhone 13'] : {}),
       serviceWorkers: 'block',
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
       isMobile: mobile, hasTouch: mobile,
@@ -51,9 +57,11 @@ try {
       url: base.origin, name: 'sb-harmonics-fixture-auth-token', value: 'base64-' + encode(session),
     }]);
     const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Performance.enable');
-    const sample = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]));
+    const cdp = useWebKit ? null : await context.newCDPSession(page);
+    await cdp?.send('Performance.enable');
+    const sample = async () => cdp
+      ? Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(({ name, value }) => [name, value]))
+      : null;
     let currentTrack = tracks[1].id;
     let version = 1;
     let startedAt = null;
@@ -243,9 +251,11 @@ try {
     const p95 = [...latencies].sort((a, b) => a - b)[18];
     const after = await sample();
     results.push({ variant, openingMs, initialRequests, p95, additionalSplashes,
-      mainThreadMs: Math.round((after.TaskDuration - before.TaskDuration) * 1000),
-      heapBeforeMiB: Number((before.JSHeapUsedSize / 1048576).toFixed(1)),
-      heapAfterMiB: Number((after.JSHeapUsedSize / 1048576).toFixed(1)),
+      ...(before && after ? {
+        mainThreadMs: Math.round((after.TaskDuration - before.TaskDuration) * 1000),
+        heapBeforeMiB: Number((before.JSHeapUsedSize / 1048576).toFixed(1)),
+        heapAfterMiB: Number((after.JSHeapUsedSize / 1048576).toFixed(1)),
+      } : {}),
       navigationRsc: hopRequests.filter(path => path.endsWith('[RSC]')).length,
       navigationMemberReads: hopRequests.filter(path => path === '/api/membro/global-dashboard').length,
       navigationLiveReads: hopRequests.filter(path => path === '/api/membro/live/' + eventId).length });
@@ -290,14 +300,22 @@ try {
       assert.equal(await expanded.getByText(/^Verso sintético 1\n/).evaluate(el => el.parentElement.scrollTop), 710);
       if (output) await page.screenshot({ path: output + '/' + variant + '-reader.png' });
       await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-      const relaunched = await context.newPage();
-      relaunched.on('pageerror', error => errors.push(error.message));
-      await relaunched.goto(base.origin + '/membro');
-      const restoredReader = relaunched.getByRole('dialog', { name: 'Leitura em tela cheia' });
-      await restoredReader.waitFor();
-      assert.equal(await restoredReader.getByText(/^Verso sintético 1\n/).evaluate(el => el.parentElement.scrollTop), 710);
-      assert.equal(await relaunched.evaluate(() => Object.keys(sessionStorage).some(key => key.endsWith(':data'))), false);
-      await relaunched.close();
+      const checkpointKey = 'harmonics:live-checkpoint:v1';
+      const checkpoint = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), checkpointKey);
+      assert.ok(checkpoint?.entries?.length);
+      for (const minutes of [30, 60]) {
+        await page.evaluate(({ key, saved, minutes }) => {
+          localStorage.setItem(key, JSON.stringify({ ...saved, savedAt: Date.now() - minutes * 60_000 }));
+        }, { key: checkpointKey, saved: checkpoint, minutes });
+        const relaunched = await context.newPage();
+        relaunched.on('pageerror', error => errors.push(error.message));
+        await relaunched.goto(new URL(memberManifest.start_url, base).href);
+        const restoredReader = relaunched.getByRole('dialog', { name: 'Leitura em tela cheia' });
+        await restoredReader.waitFor();
+        assert.equal(await restoredReader.getByText(/^Verso sintético 1\n/).evaluate(el => el.parentElement.scrollTop), 710);
+        assert.equal(await relaunched.evaluate(() => Object.keys(sessionStorage).some(key => key.endsWith(':data'))), false);
+        await relaunched.close();
+      }
       await page.keyboard.press('Escape');
       liveDelay = 0;
       await page.getByRole('button', { name: 'Vídeo de referência', exact: true }).click();

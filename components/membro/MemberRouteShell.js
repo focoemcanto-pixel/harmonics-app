@@ -47,7 +47,11 @@ function MemberWorkspace({ eventId, prepare }) {
   useLayoutEffect(() => {
     if (restoredOnLaunch.current || userId === undefined) return;
     restoredOnLaunch.current = true;
-    if (!userId || eventId || window.location.search || window.location.hash || !isMemberStandalone()) return;
+    if (!userId || eventId || window.location.hash || !isMemberStandalone()) return;
+    // The installed app opens at /membro?source=pwa. Other parameters can
+    // request an explicit destination, so leave those launches alone.
+    const launchParams = new URLSearchParams(window.location.search);
+    if ([...launchParams].some(([name, value]) => name !== 'source' || value !== 'pwa')) return;
     const resume = restoreLiveCheckpoint(userId);
     if (resume) window.history.replaceState(null, '', '/membro/live/' + encodeURIComponent(resume));
   }, [userId, eventId]);

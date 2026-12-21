@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import {trackReference} from '@/lib/live/session.mjs';
 import { buildMusicSearchUrls } from '@/lib/live/music-search.mjs';
 
 export default function LyricsBrowserOverlay({ open, items = [], index = 0, onIndexChange, onClose, mode = 'lyrics', storageKey = 'harmonics:lyrics-overlay', backLabel = 'Voltar ao repertório' }) {
@@ -74,6 +75,7 @@ export default function LyricsBrowserOverlay({ open, items = [], index = 0, onIn
           <button type="button" onClick={openExternal} aria-label="Abrir no navegador sem sair do Harmonics" title="Abrir no navegador" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/10 bg-white/5 text-[16px] active:scale-95">↗</button>
         </div>
 
+        {(current.notes||trackReference(current))&&<div className="mt-2 flex flex-wrap items-center gap-2 text-xs">{current.notes&&<p className="basis-full whitespace-pre-wrap break-words rounded-lg bg-amber-400/10 p-2 text-amber-200"><strong>Observação da noiva:</strong> {current.notes}</p>}{trackReference(current)&&<a href={trackReference(current)} target="_blank" rel="noopener noreferrer external" className="rounded-lg border border-violet-300/20 px-3 py-2 text-violet-200">Vídeo de referência ↗</a>}</div>}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button type="button" disabled={!hasPrev} onClick={() => go(-1)} className="min-h-10 rounded-[12px] border border-violet-300/15 bg-violet-400/10 px-3 text-[12px] font-black text-violet-100 disabled:opacity-30">← Música anterior</button>
           <button type="button" disabled={!hasNext} onClick={() => go(1)} className="min-h-10 rounded-[12px] border border-violet-300/15 bg-violet-400/10 px-3 text-[12px] font-black text-violet-100 disabled:opacity-30">Próxima música →</button>

@@ -25,9 +25,9 @@ import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
 function MemberTabLoading() {
   return <div role="status" className="rounded-[22px] border border-white/10 bg-white/5 p-5 text-sm text-white/60">Carregando seção…</div>;
 }
-const MembroSolicitacoesTab = dynamic(() => import('../../components/membro/MembroSolicitacoesTab'), { loading: MemberTabLoading });
-const MembroRepertoriosTab = dynamic(() => import('../../components/membro/MembroRepertoriosTab'), { loading: MemberTabLoading });
-const MembroPerfilTab = dynamic(() => import('../../components/membro/MembroPerfilTab'), { loading: MemberTabLoading });
+import MembroSolicitacoesTab from '../../components/membro/MembroSolicitacoesTab';
+import MembroRepertoriosTab from '../../components/membro/MembroRepertoriosTab';
+import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
 const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
 const OnboardingTourOverlay = dynamic(() => import('../../components/onboarding/OnboardingTourOverlay'), { loading: () => null });
@@ -1957,7 +1957,7 @@ export default function MembroPage() {
 
   // The guide needs its complete scenario before the tour opens. Normal startup
   // keeps the authorized app frame visible while the data snapshot loads.
-  if (member && loadingData && isMemberPanelDemoGuide) {
+  if (member && loadingData && !bootError) {
     return <MemberBootScreen memberName={member?.name || ''} />;
   }
 
@@ -2235,7 +2235,7 @@ export default function MembroPage() {
 
       <MembroPlayerModal
         open={isPlayerModalOpen}
-        eventTitle={playerEventTitle}
+        eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}
         playlist={playerPlaylist}
         currentIndex={playerIndex}
         isPlaying={isPlaying}
@@ -2264,9 +2264,9 @@ export default function MembroPage() {
       ) : null}
 
       <MiniPlayerBar
-        isMiniPlayerVisible={isMiniPlayerVisible}
+        isMiniPlayerVisible={isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen)}
         currentTrack={currentTrack}
-        eventTitle={playerEventTitle}
+        eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}
         isPlaying={isPlaying}
         onExpand={() => {
           console.log('[PLAYER_MOBILE][OPEN_MODAL]', {

@@ -21,10 +21,7 @@ import { useAppToast } from '../../components/ui/ToastProvider';
 import { useGlobalPlayer } from '../../components/player/GlobalPlayerProvider';
 
 
-// Keep Home and shared player eager; defer secondary tabs until opened.
-function MemberTabLoading() {
-  return <div role="status" className="rounded-[22px] border border-white/10 bg-white/5 p-5 text-sm text-white/60">Carregando seção…</div>;
-}
+// Load core tabs before revealing the portal; defer only optional overlays.
 import MembroSolicitacoesTab from '../../components/membro/MembroSolicitacoesTab';
 import MembroRepertoriosTab from '../../components/membro/MembroRepertoriosTab';
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
@@ -730,6 +727,7 @@ export default function MembroPage() {
 
   const {
     state: {
+      hasUserUnlockedPlayback,
       isPlaying,
       currentTrackIndex: playerIndex,
       playlist: playerPlaylist,
@@ -1955,8 +1953,7 @@ export default function MembroPage() {
     );
   }
 
-  // The guide needs its complete scenario before the tour opens. Normal startup
-  // keeps the authorized app frame visible while the data snapshot loads.
+  // Reveal the portal only after its authorized dashboard data is ready.
   if (member && loadingData && !bootError) {
     return <MemberBootScreen memberName={member?.name || ''} />;
   }
@@ -2265,6 +2262,7 @@ export default function MembroPage() {
 
       <MiniPlayerBar
         isMiniPlayerVisible={isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen)}
+        showVideo={!!currentTrack?.liveEventId && !hasUserUnlockedPlayback}
         currentTrack={currentTrack}
         eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}
         isPlaying={isPlaying}

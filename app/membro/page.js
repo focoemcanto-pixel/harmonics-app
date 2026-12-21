@@ -669,7 +669,7 @@ function MemberPanelDemoIntro({ demoEventId, demoItem, demoScale }) {
   );
 }
 
-export default function MembroPage() {
+export default function MembroPage({routeActive=true}={}) {
   const authBootstrappedRef = useRef(false);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -2184,7 +2184,7 @@ export default function MembroPage() {
       </div>
 
       {(scaleModalOpen || scaleModalMounted) && <MembroEscalaModal
-        open={scaleModalOpen}
+        open={routeActive && scaleModalOpen}
         syncRevision={syncRevision}
         eventTitle={scaleModalEvent?.clientName || 'Escala'}
         eventId={scaleModalEvent?.eventId || null}
@@ -2205,7 +2205,7 @@ export default function MembroPage() {
         workspaceId={member?.workspace_id || member?.workspaceId || ''}
         onImported={()=>{setRepertorioResumoOpen(false);setRepertorioResumoItem(null);toast.success('Rascunho importado. Abra o repertório para conferir.');void loadDashboardData(member);}}
         canCurate={Boolean((member?.isAdmin || member?.canAddCuratedSongs) && !isMemberPanelDemoGuide)}
-        open={repertorioResumoOpen}
+        open={routeActive && repertorioResumoOpen}
         item={repertorioResumoItem}
         onClose={() => {
           setRepertorioResumoOpen(false);
@@ -2232,7 +2232,7 @@ export default function MembroPage() {
       />}
 
       <MembroPlayerModal
-        open={isPlayerModalOpen}
+        open={routeActive && isPlayerModalOpen}
         eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}
         playlist={playerPlaylist}
         currentIndex={playerIndex}
@@ -2262,7 +2262,7 @@ export default function MembroPage() {
       ) : null}
 
       <MiniPlayerBar
-        isMiniPlayerVisible={isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen)}
+        isMiniPlayerVisible={routeActive && (isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen))}
         showVideo={!!currentTrack?.liveEventId && !hasUserUnlockedPlayback}
         currentTrack={currentTrack}
         eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}

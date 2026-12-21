@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import { memberPerfStart, memberPerfEnd, memberPerfMark } from '@/lib/membro/startup-performance.mjs';
+import { memberPerfStart, memberPerfEnd, memberPerfMark, shouldShowMemberStartup } from '@/lib/membro/startup-performance.mjs';
 import { createRefreshQueue } from '@/lib/membro/realtime-sync.mjs';
 import { clearHomeSnapshot, getHomeStorage, isHomeSnapshotAuthorized, makeHomeSnapshot, readHomeSnapshot, writeHomeSnapshot } from '@/lib/membro/home-snapshot.mjs';
 import { MEMBER_EVENT_FIELDS } from '@/lib/membro/dashboard-fields.mjs';
@@ -1953,8 +1953,9 @@ export default function MembroPage() {
     );
   }
 
-  // Reveal the portal only after its authorized dashboard data is ready.
-  if (member && loadingData && !bootError) {
+  // On cold startup wait for the full authorized dashboard. If sync fails,
+  // keep a verified cached Home accessible rather than trapping it behind the splash.
+  if (member && shouldShowMemberStartup({loadingData,bootError,homeSnapshot,syncError,isDemo:isMemberPanelDemoGuide})) {
     return <MemberBootScreen memberName={member?.name || ''} />;
   }
 
@@ -2109,7 +2110,7 @@ export default function MembroPage() {
                   <span>{syncError}</span><button type="button" className="shrink-0 font-bold underline" onClick={() => loadDashboardData(member)}>Tentar novamente</button>
                 </div>
               ) : null}
-              {loadingData && (activeTab !== 'home' || !homeSnapshot) ? <MemberStartupShell embedded section={activeTab} memberName={member?.name} /> : null}
+              {loadingData && (activeTab !== 'home' || !homeSnapshot) ? (syncError ? <section role="status" className="rounded-2xl border border-white/10 bg-white/5 p-5"><p className="font-semibold">Esta seção ainda não está disponível.</p><p className="mt-2 text-sm text-white/60">Os dados em cache continuam disponíveis no Início. Reconecte para consultar os detalhes atualizados.</p><div className="mt-4 flex flex-wrap gap-2"><button type="button" className="rounded-xl bg-violet-600 px-4 py-3 font-semibold" onClick={()=>loadDashboardData(member)}>Tentar novamente</button><button type="button" className="rounded-xl border border-white/10 px-4 py-3" onClick={()=>setActiveTab('home')}>Voltar ao Início</button></div></section> : <MemberStartupShell embedded section={activeTab} memberName={member?.name} />) : null}
 
               {(!loadingData || homeSnapshot) && activeTab === 'home' ? (
                 <MembroHomeTab

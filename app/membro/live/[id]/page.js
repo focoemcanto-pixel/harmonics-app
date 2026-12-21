@@ -47,8 +47,9 @@ export default function LivePage(){
   const previous=confirmed.current;
   const byId=new Map((previous?.session?.tracks||[]).map(t=>[t.id,t]));
   const next=j.compact?{...previous,session:{...j.session,tracks:j.session.tracks.map(t=>({...t,...(byId.get(t.id)||{})}))},persisted:j.persisted,serverNow:j.serverNow}:j;
-  if(cacheKey.current&&(!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null})))writeStored(cacheKey.current+':data',next);
-  confirmed.current=next;setData(next);setConnected(true);setOffset(Date.parse(j.serverNow)-Date.now());setErr('');
+  const changed=!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null});
+  if(cacheKey.current&&changed)writeStored(cacheKey.current+':data',next);
+  confirmed.current=next;if(changed)setData(next);setConnected(true);setOffset(Date.parse(j.serverNow)-Date.now());setErr('');
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
  },[]);
  const refresh=useCallback(async()=>{
@@ -122,10 +123,10 @@ export default function LivePage(){
  const livePlayer=player.currentTrack?.liveEventId===id;
  const openReference=t=>{
   const url=trackReference(t);if(!url)return;
-  const videoId=extractYoutubeId(url)||t.videoId;
+  const videoId=extractYoutubeId(url);
   if(!/^[\w-]{11}$/.test(videoId||'')){window.open(url,'_blank','noopener,noreferrer');return;}
   const playlist=tracks.flatMap(row=>{
-   const link=trackReference(row),vid=extractYoutubeId(link)||row.videoId;
+   const link=trackReference(row),vid=extractYoutubeId(link);
    return link&&/^[\w-]{11}$/.test(vid||'')?[{itemId:row.id,title:row.title,subtitle:row.moment,notes:row.notes,url:link,videoId:vid,liveEventId:id,eventTitle:data?.event?.title}]:[];
   });
   const index=playlist.findIndex(row=>row.itemId===t.id);
@@ -203,7 +204,7 @@ export default function LivePage(){
   {data?.canControl&&<LivePreparation open={preparing} tracks={tracks} onReference={openReference} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
   {focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onReference={openReference} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
   {browser&&browserIndex>=0&&<LyricsBrowserOverlay open items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onReference={openReference} onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
-  {livePlayer&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.playerRef} isMiniPlayerVisible={!playerOpen} currentTrack={player.currentTrack} eventTitle={data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
+  {livePlayer&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.hasUserUnlockedPlayback} isMiniPlayerVisible={!playerOpen} currentTrack={player.currentTrack} eventTitle={data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
   <MembroPlayerModal live open={playerOpen} eventTitle={data.event.title} playlist={player.playlist} currentIndex={player.currentTrackIndex} isPlaying={player.isPlaying} onClose={()=>setPlayerOpen(false)} onSelectTrack={i=>playerActions.setTrack(i)} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/></>}
  </main>;
 }

@@ -7,7 +7,8 @@ import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 import './instrumento.css';
 import './instrumento-mapa.css';
 import './instrumento-pecas.css';
-import './hoje.css';
+import './hoje-instrumento.css';
+import './hoje-integracao.css';
 
 // Barra de status do navegador/PWA no tom da laca do painel.
 export const viewport = {

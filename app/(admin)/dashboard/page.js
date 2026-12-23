@@ -56,10 +56,15 @@ function filterRowsByMonth(rows = [], dateField, referenceDate = new Date()) {
 }
 
 function DashboardLoading() {
+  // Mesmo palco do artefato Instrumento enquanto o dia carrega (fundo, visor, dial e tecla no lugar).
   return (
-    <div className="hx-hoje" role="status" aria-label="Carregando o dia">
-      <div className="space-y-5"><div className="hx-skeleton h-36 rounded-[13px]" /><div className="hx-skeleton mx-auto h-52 w-52 rounded-full" /><div className="hx-skeleton h-16 rounded-[8px]" /></div>
-      <div className="hx-skeleton h-64 rounded-[12px]" />
+    <div className="hxi nv" role="status" aria-label="Carregando o dia">
+      <div id="fundo" aria-hidden="true"><i /></div>
+      <div className="mesa"><div className="esq">
+        <div className="cabe"><p className="hxi-h1">Harmonics<span>&nbsp;</span></p></div>
+        <section className="hero"><div id="cena"><div className="dial parado" aria-hidden="true"><div className="brilho" /><div className="base" /><div className="botao"><div className="topo" /><i className="ind" /></div></div></div><div className="tx"><p className="q">Carregando o dia…</p></div></section>
+        <div className="novo hxi-espera" aria-hidden="true" />
+      </div></div>
     </div>
   );
 }

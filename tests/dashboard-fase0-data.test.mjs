@@ -22,7 +22,7 @@ test('(a) select de eventos do dashboard traz todos os campos de custo lidos por
 
 test('(a) select de eventos traz hora e local que o visor da Hoje mostra', () => {
   const cols = DASHBOARD_EVENTS_SELECT.split(',').map((c) => c.trim());
-  const hoje = fs.readFileSync(new URL('../components/hoje/Hoje.jsx', import.meta.url), 'utf8');
+  const hoje = fs.readFileSync(new URL('../lib/hoje/instrumento.mjs', import.meta.url), 'utf8');
   for (const f of ['event_time', 'location_name']) {
     assert.ok(hoje.includes(`e.${f}`), `a Hoje deixou de ler ${f}`);
     assert.ok(cols.includes(f), `faltou ${f} no select: o visor mostraria "Local a definir" e sem horário`);

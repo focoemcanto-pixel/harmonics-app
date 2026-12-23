@@ -10,7 +10,7 @@ import { getInitials, normalizeRoleLabel } from '@/components/admin/shell/userDi
 import { isPathInItem } from '@/lib/admin/navigation';
 
 // Folha "Mais" do celular: todos os módulos permitidos, agrupados, + conta e saída.
-const MobileMoreSheet = memo(function MobileMoreSheet({ open, onClose, onNavigate, onPrefetch, visibleSections = [], workspaceRole }) {
+const MobileMoreSheet = memo(function MobileMoreSheet({ open, onClose, onNavigate, onPrefetch, visibleSections = [], workspaceRole, todasLarguras = false }) {
   const { signOut, profile } = useAuth();
   const pathname = usePathname();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -85,11 +85,11 @@ const MobileMoreSheet = memo(function MobileMoreSheet({ open, onClose, onNavigat
       role="dialog"
       aria-modal="true"
       aria-label="Todos os módulos"
-      className="fixed inset-0 z-[190] bg-black/40 backdrop-blur-sm md:hidden"
+      className={`fixed inset-0 z-[190] bg-black/40 backdrop-blur-sm ${todasLarguras ? '' : 'md:hidden'}`}
       onClick={(e) => e.target === e.currentTarget && !isBusy && onClose?.()}
     >
       <div
-        className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden hx-folha-laca rounded-t-[22px]"
+        className={`absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden hx-folha-laca rounded-t-[22px] ${todasLarguras ? 'md:inset-x-auto md:left-1/2 md:w-[560px] md:-translate-x-1/2' : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 justify-center pt-2.5" aria-hidden="true">

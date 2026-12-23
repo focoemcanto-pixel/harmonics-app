@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { normalizeTimeStrict, isValidTime, sanitizeTimeFields } from '@/lib/time/normalize-time';
 import { resolveContractHtmlSource } from '@/lib/contracts/resolveContractHtmlSource';
 import { withOrderedListMarkers } from '@/lib/contracts/listMarkers';
+import { formDeNovo } from '@/lib/hoje/instrumento.mjs';
 
 const FORMATIONS = [
   'Solo',
@@ -1106,6 +1107,19 @@ async function carregarModelosContrato({ force = false } = {}) {
     iniciarEdicao(item, { highlight: shouldHighlight });
     setUltimoAutoEditId(String(editParam));
   }, [searchParams, items, ultimoAutoEditId]);
+
+  // "Novo pré-contrato" da Hoje (artefato Instrumento) chega aqui já com cliente, data, valor, tipo e formação.
+  const novoDaHojeFeito = useRef(false);
+  useEffect(() => {
+    if (novoDaHojeFeito.current) return;
+    const prefill = formDeNovo(searchParams);
+    if (!prefill) return;
+    novoDaHojeFeito.current = true;
+    setVista('comanda');
+    setEtapa('cliente');
+    setEditandoId(null);
+    setForm({ ...getInitialForm(), ...prefill });
+  }, [searchParams]);
 
   useEffect(() => {
     preContratosCache.items = items;

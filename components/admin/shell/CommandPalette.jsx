@@ -79,7 +79,7 @@ export default function CommandPalette({ open, onClose, sections = [], onNavigat
       onClick={(event) => event.target === event.currentTarget && onClose?.()}
     >
       <div className="w-full max-w-xl overflow-hidden rounded-[var(--hx-radius-xl)] border border-[var(--hx-border)] bg-[var(--hx-surface)] shadow-[var(--hx-shadow-lg)]">
-        <div className="flex items-center gap-3 border-b border-[var(--hx-border)] px-4">
+        <div className="hx-paleta-busca flex items-center gap-3 border-b border-[var(--hx-border)] px-4">
           <Search size={18} className="text-[var(--hx-text-3)]" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -87,7 +87,7 @@ export default function CommandPalette({ open, onClose, sections = [], onNavigat
             onChange={(event) => { setQuery(event.target.value); setCursor(0); }}
             onKeyDown={handleKeyDown}
             placeholder="Buscar tela: eventos, contratos, financeiro…"
-            className="h-14 flex-1 bg-transparent text-[15px] text-[var(--hx-text)] outline-none placeholder:text-[var(--hx-text-3)]"
+            className="hx-paleta-campo h-14 flex-1 bg-transparent text-[15px] text-[var(--hx-text)] outline-none placeholder:text-[var(--hx-text-3)]"
             aria-label="Buscar tela"
           />
           <kbd className="hidden rounded-md border border-[var(--hx-border)] px-1.5 py-0.5 font-sans text-[11px] text-[var(--hx-text-3)] sm:inline">Esc</kbd>

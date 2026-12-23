@@ -249,7 +249,8 @@ export default function AdminFrame({ children }) {
   }, []);
 
   const openSearch = useCallback(() => setSearchOpen(true), []);
-  const contextValue = useMemo(() => ({ setMeta, openSearch }), [setMeta, openSearch]);
+  const openMore = useCallback(() => setMoreOpen(true), []);
+  const contextValue = useMemo(() => ({ setMeta, openSearch, openMore }), [setMeta, openSearch, openMore]);
 
   const activeItem = useMemo(() => findActiveNavItem(pathname), [pathname]);
   const activeChild = useMemo(() => findActiveChild(pathname, activeItem), [activeItem, pathname]);
@@ -265,32 +266,33 @@ export default function AdminFrame({ children }) {
   }
 
   const showDashboardOnboarding = !isClientPanelGuideParam && pathname === '/dashboard';
+  // Na Hoje, a tela inteira é o artefato Instrumento: cabeçalho, dock e "Mais" próprios (todos os módulos seguem no Mais e na busca).
+  const instrumento = pathname === '/dashboard';
   const showOperationalRouteOnboarding = !isClientPanelGuideParam && (showTour || forceTemplateGuide) && pathname !== '/dashboard';
 
   return (
     <AdminShellContext.Provider value={contextValue}>
       <div className="hx-admin min-h-[100dvh]">
         <div className="flex min-h-[100dvh]">
-          <AdminSidebar
+          {instrumento ? null : <AdminSidebar
             sections={visibleSections}
             workspace={workspace}
             workspaceLoading={currentWorkspaceLoading}
             collapsed={collapsed}
             onToggleCollapsed={toggleCollapsed}
             onPrefetch={prefetch}
-          />
+          />}
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <AdminTopbar
+            {instrumento ? null : <AdminTopbar
               sectionLabel={activeSection?.label === activeItem?.label ? undefined : activeSection?.label}
               title={activeItem?.label || title}
               childLabel={breadcrumbChild}
               onOpenSearch={() => setSearchOpen(true)}
               role={role || workspaceMe?.role}
               workspaceName={workspace?.displayName}
-            />
-            {/* Na Hoje, o topo do celular é o cabeçalho do próprio instrumento (Harmonics, data, busca, som e avisos). */}
-            {pathname === '/dashboard' ? null : <AdminMobileTopbar
+            />}
+            {instrumento ? null : <AdminMobileTopbar
               title={title}
               subtitle={meta.mobileSubtitle}
               actions={meta.mobileActions}
@@ -302,7 +304,7 @@ export default function AdminFrame({ children }) {
             <main
               id="admin-content"
               ref={contentRef}
-              className="mx-auto w-full min-w-0 max-w-[1440px] overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom,0px)+var(--hx-mobile-nav-h)+24px)] pt-4 md:px-6 md:pb-12 md:pt-6 lg:px-8"
+              className={instrumento ? 'w-full min-w-0' : 'mx-auto w-full min-w-0 max-w-[1440px] overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom,0px)+var(--hx-mobile-nav-h)+24px)] pt-4 md:px-6 md:pb-12 md:pt-6 lg:px-8'}
             >
               {showDashboardOnboarding ? (
                 <DeferredOnboardingMount variant="dashboard" showTour={showTour} dashboardTimelineLimit={6} />
@@ -317,8 +319,9 @@ export default function AdminFrame({ children }) {
           </div>
         </div>
 
-        <AdminBottomNav items={mobilePrimaryItems} onOpenMore={() => setMoreOpen(true)} moreActive={moreOpen} onPrefetch={prefetch} />
+        {instrumento ? null : <AdminBottomNav items={mobilePrimaryItems} onOpenMore={() => setMoreOpen(true)} moreActive={moreOpen} onPrefetch={prefetch} />}
         <MobileMoreSheet
+          todasLarguras={instrumento}
           open={moreOpen}
           onClose={() => setMoreOpen(false)}
           onNavigate={handleNavigate}

@@ -1,0 +1,23 @@
+/* Integração do artefato Instrumento (hoje-instrumento.css) ao admin real. Só o que o artefato não tinha. */
+.hxi{position:relative;isolation:isolate;min-height:100dvh;text-align:left}
+.hxi .cabe .hxi-h1{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.2;text-shadow:0 -1px 0 rgba(0,0,0,.6)}.hxi .cabe .hxi-h1 span{display:block;font-weight:400;font-size:14px;color:var(--s)}
+.hxi .hxi-espera{opacity:.55}
+.hxi .dial.parado{cursor:default}
+.hxi .dial.parado .legd{bottom:-6%}
+/* aviso de leitura: placa âmbar do visor */
+.hxi .hxi-alerta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;margin:0 0 18px;padding:12px 14px;border-radius:10px;background:#170c04;color:var(--am);box-shadow:0 0 0 2px #0a0a18,0 1px 0 2px rgba(190,170,255,.4);font-size:15px}
+.hxi .hxi-mais{margin:14px 0 0}
+.hxi #ag .hxi-mais{margin-top:18px}
+/* números da operação: as peças reais (indicadores) numa folha creme, como a lista de decisões */
+.hxi .hxi-numeros{margin-top:26px;border-top:2px solid #05070f;box-shadow:0 1px 0 rgba(190,170,255,.26) inset;padding-top:18px}
+.hxi .hxi-numeros>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:20px;font-weight:500;list-style:none}
+.hxi .hxi-numeros>summary::-webkit-details-marker{display:none}
+.hxi .hxi-numeros>summary::after{content:"";width:9px;height:9px;margin-right:6px;border:solid var(--am);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.hxi .hxi-numeros[open]>summary::after{transform:rotate(-135deg)}
+.hxi .hxi-numeros-miolo{margin-top:14px;padding:18px 16px;border-radius:8px;background:linear-gradient(#e7dbc3,#f7efdf 26px,#efe5d0);color:var(--k);box-shadow:0 14px 26px rgba(2,3,12,.6),0 3px 0 #cbbb9b}
+.hxi .hxi-numeros-miolo button{text-align:center}
+.hxi .folha .dado b a{color:inherit;text-decoration:underline;text-underline-offset:3px;min-height:24px;display:inline-block}
+.hxi .folha ul .it{padding:14px 0}
+/* paleta de busca: o anel de foco abraça a faixa inteira, sem vazar dos cantos */
+.hx-admin .hx-paleta-campo:focus-visible{outline:0;box-shadow:none}
+.hx-admin .hx-paleta-busca:focus-within{box-shadow:inset 0 0 0 2px #a78bfa;border-radius:var(--hx-radius-xl) var(--hx-radius-xl) 0 0}

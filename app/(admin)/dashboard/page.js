@@ -8,6 +8,13 @@ import DashboardPrimaryKpis from '@/components/dashboard/DashboardPrimaryKpis';
 import DashboardSecondaryKpis from '@/components/dashboard/DashboardSecondaryKpis';
 import { supabase } from '@/lib/supabase';
 import { buildDashboardSummary } from '@/lib/dashboard/dashboard-summary';
+import {
+  DASHBOARD_EVENTS_SELECT,
+  DASHBOARD_ROW_LIMIT,
+  detectTruncation,
+  getDashboardDateWindow,
+  getSaoPauloTodayISO,
+} from '@/lib/dashboard/dashboard-data.mjs';
 import { calculateFinancialSummary } from '@/lib/finance/calculateFinancialSummary';
 import { logWarn, reportError } from '@/lib/observability/client-log';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,8 +25,6 @@ const DashboardFinanceBreakdown = dynamic(() => import('@/components/dashboard/D
 const DashboardOperationsRadar = dynamic(() => import('@/components/dashboard/DashboardOperationsRadar'));
 const DashboardUpcomingEvents = dynamic(() => import('@/components/dashboard/DashboardUpcomingEvents'));
 
-const DASHBOARD_EVENTS_SELECT =
-  'id, created_at, event_date, status, client_name, agreed_amount, paid_amount, open_amount, profit_amount, antesala_requested_by_client, antesala_request_status';
 const DASHBOARD_PRECONTRACTS_SELECT =
   'id, created_at, event_id, event_date, status, client_name, notes, public_token';
 const DASHBOARD_CONTRACTS_SELECT =
@@ -28,7 +33,6 @@ const DASHBOARD_EVENT_MUSICIANS_SELECT = 'id, created_at, status';
 const DASHBOARD_REPERTOIRE_CONFIG_SELECT = 'id, created_at, event_id, status, is_locked, submitted_at';
 const DASHBOARD_ADJUSTMENT_REQUESTS_SELECT = 'id, created_at, precontract_id, status';
 const DASHBOARD_PAYMENTS_SELECT = 'id, event_id, status, payment_date, created_at, amount';
-const DASHBOARD_FETCH_LIMIT = 50;
 const DASHBOARD_HEAVY_FETCH_LIMIT = 30;
 
 const MAX_DISPLAYED_ACTIVITIES = 2;
@@ -645,7 +649,7 @@ export default function DashboardPage() {
     });
   }, [summary, activities]);
 
-  const todayISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayISO = useMemo(() => getSaoPauloTodayISO(), []);
 
   const eventosHoje = useMemo(
     () => events.filter((e) => e.event_date === todayISO).length,
@@ -727,27 +731,37 @@ export default function DashboardPage() {
           .limit(DASHBOARD_HEAVY_FETCH_LIMIT),
       ]);
 
+      // Janela por data exibida (não por created_at): gráfico de 6 meses + mês seguinte.
+      const { startISO, endISO } = getDashboardDateWindow(getSaoPauloTodayISO());
+      const inWindowOrUndated = (column) =>
+        `${column}.is.null,and(${column}.gte.${startISO},${column}.lte.${endISO})`;
+
       const primaryResults = await Promise.allSettled([
         supabase
           .from('events')
-          .select(DASHBOARD_EVENTS_SELECT)
-          .order('created_at', { ascending: false })
-          .limit(DASHBOARD_FETCH_LIMIT),
+          .select(DASHBOARD_EVENTS_SELECT, { count: 'exact' })
+          .gte('event_date', startISO)
+          .lte('event_date', endISO)
+          .order('event_date', { ascending: false })
+          .limit(DASHBOARD_ROW_LIMIT),
         supabase
           .from('contracts')
-          .select(DASHBOARD_CONTRACTS_SELECT)
+          .select(DASHBOARD_CONTRACTS_SELECT, { count: 'exact' })
+          .or(inWindowOrUndated('event_date'))
           .order('created_at', { ascending: false })
-          .limit(DASHBOARD_FETCH_LIMIT),
+          .limit(DASHBOARD_ROW_LIMIT),
         supabase
           .from('precontracts')
-          .select(DASHBOARD_PRECONTRACTS_SELECT)
+          .select(DASHBOARD_PRECONTRACTS_SELECT, { count: 'exact' })
+          .or(inWindowOrUndated('event_date'))
           .order('created_at', { ascending: false })
-          .limit(DASHBOARD_FETCH_LIMIT),
+          .limit(DASHBOARD_ROW_LIMIT),
         supabase
           .from('payments')
-          .select(DASHBOARD_PAYMENTS_SELECT)
+          .select(DASHBOARD_PAYMENTS_SELECT, { count: 'exact' })
+          .or(inWindowOrUndated('payment_date'))
           .order('created_at', { ascending: false })
-          .limit(DASHBOARD_FETCH_LIMIT * 2),
+          .limit(DASHBOARD_ROW_LIMIT),
       ]);
 
       const eventsRes =
@@ -776,6 +790,14 @@ export default function DashboardPage() {
         failedPrimaryBlocks.push('pagamentos');
         logWarn('dashboard', 'payments falhou', paymentsRes.error);
       }
+
+      // Truncamento só registrado em log aqui; o aviso na tela é mudança de UI (patch separado).
+      [['events', eventsRes], ['contracts', contractsRes], ['precontracts', precontractsRes], ['payments', paymentsRes]].forEach(
+        ([name, res]) => {
+          const t = detectTruncation({ rows: Array.isArray(res.data) ? res.data.length : 0, count: res.count });
+          if (t.truncated) logWarn('dashboard', `${name} truncado: ${t.read} de ${t.total ?? `>=${DASHBOARD_ROW_LIMIT}`}`);
+        }
+      );
 
       const eventsData = Array.isArray(eventsRes.data) ? eventsRes.data : [];
       const contractsData = Array.isArray(contractsRes.data) ? contractsRes.data : [];
@@ -910,11 +932,7 @@ export default function DashboardPage() {
   async function fetchRecentActivity() {
   try {
     setActivitiesLoading(true);
-    let res = await fetch('/api/automation/logs?limit=6&sort=desc');
-
-    if (res.status === 404) {
-      res = await fetch('/api/logs/automation?limit=6');
-    }
+    const res = await fetch('/api/automation/logs?limit=6&sort=desc');
 
     if (!res.ok) {
       logWarn('dashboard', 'Não foi possível carregar logs agora, exibindo vazio');

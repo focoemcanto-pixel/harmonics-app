@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import EquipeDoShow from '@/components/escalas/EquipeDoShow';
-import Mesa, { LegendaMesa } from '@/components/instrumento/Mesa';
+import Mesa from '@/components/instrumento/Mesa';
 import Vagas from '@/components/instrumento/Vagas';
 import useDialogo from '@/components/instrumento/useDialogo';
 import { dia, hora, longo, mes, semana } from '@/components/instrumento/datas';
@@ -240,14 +240,13 @@ export default function EscalasPage() {
         <div className="hx-sala">
           <div className="space-y-4">
             <AdminSegmentTabs discreto items={abas} active={aba} onChange={(chave) => { setAba(chave); setFocoId(null); }} resetScrollOnChange={false} />
-            {visiveis.length ? <section aria-label="Mesa dos shows"><Mesa cards={visiveis} foco={foco?.eventId} onFoco={setFocoId} classeLegenda="hx-so-md" /></section> : null}
+            {visiveis.length ? <section aria-label="Mesa dos shows"><Mesa cards={visiveis} foco={foco?.eventId} onFoco={setFocoId} /></section> : null}
           </div>
 
           <div className="space-y-4">
             {foco
               ? <ShowEmFoco key={foco.eventId} card={foco} posicao={posicao} total={visiveis.length} onAndar={(n) => setFocoId(visiveis[posicao + n]?.eventId)} onExcluir={(eventId) => setExcluir({ open: true, eventId })} onAbrir={abrir} />
               : <div className="hx-foco"><p className="hx-vazio">{leitura ? 'A mesa volta assim que a leitura funcionar.' : termo ? 'Nada encontrado com essa busca.' : VAZIO[aba]}</p></div>}
-            {foco ? <LegendaMesa className="hx-so-sm" /> : null}
 
             <details className="hx-indice" open={selecionando || undefined}>
               <summary>Buscar ou ver em lista</summary>

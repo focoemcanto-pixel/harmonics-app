@@ -86,35 +86,6 @@ function getEntryTone(status) {
   return 'slate';
 }
 
-function getToneClasses(tone) {
-  switch (tone) {
-    case 'emerald':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
-    case 'amber':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'red':
-      return 'border-red-200 bg-red-50 text-red-700';
-    case 'violet':
-      return 'border-violet-200 bg-violet-50 text-violet-700';
-    case 'blue':
-      return 'border-sky-200 bg-sky-50 text-sky-700';
-    default:
-      return 'border-slate-200 bg-slate-100 text-slate-700';
-  }
-}
-
-function PaymentPill({ tone = 'slate', children }) {
-  return (
-    <span
-      className={`rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] ${getToneClasses(
-        tone
-      )}`}
-    >
-      {children}
-    </span>
-  );
-}
-
 function FeedbackBanner({ feedback, onClose }) {
   if (!feedback) return null;
 
@@ -1175,7 +1146,7 @@ function PagamentosPageContent() {
     return (
       <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
       <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
-      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav hx-chave-justa mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <div className="animate-pulse space-y-4">
             <div className="h-5 w-52 rounded bg-slate-200" />
@@ -1193,7 +1164,7 @@ function PagamentosPageContent() {
   return (
     <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
       <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
-      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav hx-chave-justa mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
       <div className="space-y-5">
 
         {feedback ? (
@@ -1355,95 +1326,53 @@ function PagamentosPageContent() {
                       </div>
                     </details>
 
+                    {/* Histórico: linhas simples dentro do recibo; validar fica só na tecla da linha. */}
                     {historicoAberto ? (
-                      <div className="mt-5 rounded-[20px] border border-[#e8edf5] bg-[#fcfdff] p-4">
-                        {item.paymentEntries.length === 0 ? (
-                          <div className="text-[14px] font-semibold text-[#64748b]">
-                            Nenhum lançamento encontrado em payments para este evento.
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {item.paymentEntries.map((entry) => {
-                              const entryStatus = normalizeEntryStatus(entry.status);
-                              const entryTone = getEntryTone(entryStatus);
-                              const isSelected = selectedSet.has(String(entry.id));
+                      item.paymentEntries.length === 0 ? (
+                        <p className="hx-fita-pendencia">Nenhum lançamento neste evento.</p>
+                      ) : (
+                        <ul className="hx-fita-historico" aria-label="Lançamentos deste evento">
+                          {item.paymentEntries.map((entry) => {
+                            const entryStatus = normalizeEntryStatus(entry.status);
+                            const isSelected = selectedSet.has(String(entry.id));
 
-                              return (
-                                <div
-                                  key={entry.id}
-                                  className="rounded-[18px] border border-[#eef2f7] bg-white px-4 py-4"
-                                >
-                                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                                    <div className="min-w-0">
-                                      <div className="text-[16px] font-black text-[#0f172a]">
-                                        {formatMoney(entry.amount)}
-                                      </div>
-
-                                      <div className="mt-1 text-[13px] font-semibold text-[#64748b]">
-                                        {entry.payment_date
-                                          ? formatDateBR(entry.payment_date)
-                                          : 'Data não informada'}
-                                        {entry.payment_method ? ` • ${formatPaymentMethod(entry.payment_method)}` : ''}
-                                      </div>
-
-                                      {entry.notes ? (
-                                        <div className="mt-2 text-[14px] text-[#475569]">
-                                          {entry.notes}
-                                        </div>
-                                      ) : null}
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                      <label className="inline-flex items-center gap-2 rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a]">
-                                        <input
-                                          type="checkbox"
-                                          checked={isSelected}
-                                          onChange={() => toggle(entry.id)}
-                                          disabled={deleting}
-                                          className="h-3.5 w-3.5"
-                                        />
-                                        Selecionar
-                                      </label>
-
-                                      <PaymentPill tone={entryTone}>
-                                        {entryStatus}
-                                      </PaymentPill>
-
-                                      {entry.proof_file_url ? (
-                                        <PaymentProofSignedButton
-                                          paymentId={entry.id}
-                                          hasProof={!!entry.proof_file_url}
-                                          onError={(error) => toast.error(error?.message || 'Não foi possível abrir o comprovante.')}
-                                          className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-60"
-                                        >
-                                          Abrir comprovante
-                                        </PaymentProofSignedButton>
-                                      ) : null}
-
-                                      <button
-                                        type="button"
-                                        onClick={() => setHistoricoSelecionadoId(String(entry.id))}
-                                        className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a]"
-                                      >
-                                        Validar comprovante
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => abrirExclusaoIndividual(entry)}
-                                        disabled={deleting}
-                                        className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-red-700 disabled:opacity-60"
-                                      >
-                                        Excluir
-                                      </button>
-                                    </div>
-                                  </div>
+                            return (
+                              <li key={entry.id}>
+                                <label title="Marcar para excluir vários de uma vez">
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggle(entry.id)}
+                                    disabled={deleting}
+                                  />
+                                  <span className="sr-only">Marcar o lançamento de {formatMoney(entry.amount)} para excluir vários de uma vez</span>
+                                </label>
+                                <b>{formatMoney(entry.amount)}</b>
+                                <span className="hx-sit" data-tom={getEntryTone(entryStatus)}>{entryStatus}</span>
+                                <small>
+                                  {entry.payment_date ? formatDateBR(entry.payment_date) : 'Data não informada'}
+                                  {entry.payment_method ? `, ${formatPaymentMethod(entry.payment_method)}` : ''}
+                                </small>
+                                {entry.notes ? <p>{entry.notes}</p> : null}
+                                <div className="hx-acoes">
+                                  <button type="button" className="hx-liga" onClick={() => setHistoricoSelecionadoId(String(entry.id))}>Ver lançamento</button>
+                                  {entry.proof_file_url ? (
+                                    <PaymentProofSignedButton
+                                      paymentId={entry.id}
+                                      hasProof={!!entry.proof_file_url}
+                                      onError={(error) => toast.error(error?.message || 'Não foi possível abrir o comprovante.')}
+                                      className="hx-liga disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                      Abrir comprovante
+                                    </PaymentProofSignedButton>
+                                  ) : null}
+                                  <button type="button" className="hx-liga perigo disabled:opacity-60" onClick={() => abrirExclusaoIndividual(entry)} disabled={deleting}>Excluir</button>
                                 </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )
                     ) : null}
                     </div>
                     </details>

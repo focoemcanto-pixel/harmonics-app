@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { montarMesa } from '@/lib/escalas/painel.mjs';
 import { dia, longo, mes } from './datas';
 
@@ -10,9 +10,9 @@ const PESO = { vaga: 0, aguardando: 1, confirmado: 2 };
 const NOMES = 92;
 const MIOLO = 30;
 
-export function LegendaMesa({ className = '' }) {
+function LegendaMesa() {
   return (
-    <p className={`hx-legenda ${className}`} aria-label="Legenda">
+    <p className="hx-legenda" aria-label="Legenda">
       <span><i className="cb" />cor da função: confirmado</span><span><i className="es" />aguardando</span><span><i className="va" />vaga</span>
     </p>
   );
@@ -46,10 +46,23 @@ function Fios({ lugares, linhas, impar, passo, altura, jaque }) {
 }
 
 // Mesa de cabos: linhas são instrumentos, colunas são os shows. Com mais shows do que cabem, a faixa rola de lado.
-export default function Mesa({ cards, foco, onFoco, classeLegenda = '' }) {
+export default function Mesa({ cards, foco, onFoco }) {
   const jaque = `jk${useId().replace(/\W/g, '')}`;
   const rolo = useRef(null);
   const { linhas, colunas } = montarMesa(cards);
+  // Quando nem todos os shows cabem, uma seta em cada ponta diz que a faixa continua.
+  const [continua, setContinua] = useState({ antes: false, depois: false });
+  const medir = useCallback(() => {
+    const faixa = rolo.current;
+    if (!faixa) return;
+    const antes = faixa.scrollLeft > 8; const depois = faixa.scrollLeft + faixa.clientWidth < faixa.scrollWidth - 24;
+    setContinua((atual) => (atual.antes === antes && atual.depois === depois ? atual : { antes, depois }));
+  }, []);
+  useEffect(() => {
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [medir, colunas.length]);
 
   // O show em foco fica sempre à vista, venha ele das setas, da lista ou de um convite.
   useEffect(() => {
@@ -74,7 +87,8 @@ export default function Mesa({ cards, foco, onFoco, classeLegenda = '' }) {
             ))}
           </svg>
         </div>
-        <div className="hx-mesa-rolo" ref={rolo} style={{ '--n': colunas.length }}>
+        <div className="hx-mesa-janela">
+        <div className="hx-mesa-rolo" ref={rolo} onScroll={medir} style={{ '--n': colunas.length }}>
           {colunas.map(({ card, lugares, prontos, total }, i) => (
             <button key={card.eventId} type="button" className={`hx-livre ${card.aberta ? 'ab' : ''}`} aria-pressed={String(foco) === String(card.eventId)} onClick={() => onFoco(card.eventId)}
               aria-label={`${longo(card.eventDate, card.daysToEvent)}, ${card.clientName || 'show'}: ${prontos} de ${total} confirmados`}>
@@ -83,8 +97,11 @@ export default function Mesa({ cards, foco, onFoco, classeLegenda = '' }) {
             </button>
           ))}
         </div>
+        {continua.antes ? <i className="hx-mesa-seta antes" aria-hidden="true">‹</i> : null}
+        {continua.depois ? <i className="hx-mesa-seta" aria-hidden="true">›</i> : null}
+        </div>
       </div></div>
-      <LegendaMesa className={classeLegenda} />
+      <LegendaMesa />
     </>
   );
 }

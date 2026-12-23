@@ -17,7 +17,8 @@ const tomDo = (status) => {
   return 'rascunho';
 };
 
-// A pendência diz de quem é: "Equipe 2/5" são músicos que ainda não confirmaram, não o evento.
+// A Agenda só sabe quantos escalados confirmaram, não se o resto é vaga, recusa ou resposta pendente:
+// por isso fala em equipe incompleta ("Equipe 2/5"), nunca em "confirmar".
 const faltaNaEquipe = (equipe) => (!equipe ? '' : !equipe.totalMusicians ? 'Sem equipe' : equipe.confirmedMusicians < equipe.totalMusicians ? `Equipe ${equipe.confirmedMusicians}/${equipe.totalMusicians}` : '');
 const emLista = (itens) => (itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}` : itens[0] || '');
 const LEGENDA = [['rascunho', 'falta algo'], ['confirmado', 'confirmado'], ['feito', 'realizado'], ['cancelado', 'cancelado']];
@@ -99,14 +100,13 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
   const faltaContrato = op.isContratoPendente(ev, op.contractsByEventId);
   const faltaPagamento = op.isFinanceiroPendente(ev);
   const pendencias = [faltaContrato && 'contrato', faltaPagamento && 'pagamento'].filter(Boolean);
-  const semConfirmar = escala.totalMusicians - escala.confirmedMusicians;
   const rascunho = acoes.canConfirm && tomDo(ev.status) === 'rascunho';
   // O que falta, em ordem: evento ainda a confirmar vem primeiro; depois, a mesma ordem do rótulo do resumo.
   const falta = [
     rascunho && ['confirmar', 'confirmar o evento'],
     faltaContrato && ['contrato', 'assinar o contrato'],
     faltaPagamento && acoes.canRegisterPayment && ['receber', Number(ev.open_amount) > 0 ? `receber ${op.formatMoney(ev.open_amount)}` : 'receber o pagamento'],
-    faltaGente && ['escala', escala.totalMusicians ? `confirmar ${semConfirmar} ${semConfirmar === 1 ? 'músico' : 'músicos'}` : 'montar a equipe'],
+    faltaGente && ['escala', escala.totalMusicians ? `fechar a equipe (${escala.confirmedMusicians} de ${escala.totalMusicians} confirmados)` : 'montar a equipe'],
   ].filter(Boolean);
   // A tecla resolve a primeira pendência; a seguinte e "Abrir evento" vão ao lado; o resto fica em "Mais ações".
   const principal = falta[0]?.[0] || 'abrir';
@@ -120,8 +120,8 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
     abrir: (qual) => <Link key="abrir" href={`/eventos/${ev.id}`} className={classe(qual)}>Abrir evento</Link>,
   };
   const numeros = [
-    ['Acertado', op.formatMoney(ev.agreed_amount)], ['Em aberto', op.formatMoney(ev.open_amount)],
-    ['Lucro', op.formatMoney(ev.profit_amount)], ['Equipe', escala.totalMusicians ? `${escala.confirmedMusicians} de ${escala.totalMusicians}` : 'Sem equipe'],
+    ['Acertado', op.formatMoney(ev.agreed_amount)], ['Quitado', op.formatMoney(ev.paid_amount)],
+    ['Em aberto', op.formatMoney(ev.open_amount)], ['Lucro', op.formatMoney(ev.profit_amount)],
   ];
 
   return (
@@ -147,7 +147,7 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
               {telefone ? <a className="hx-liga" href={`https://wa.me/55${telefone}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}
               <button type="button" className="hx-liga" onClick={() => op.iniciarEdicao(ev)}>Editar</button>
               {contrato?.link ? <button type="button" className="hx-liga" onClick={() => op.copiarLinkContrato(ev)}>Copiar link do contrato</button> : null}
-              <BandNotesButton eventId={ev.id} eventName={ev.client_name} eventDate={ev.event_date} eventTime={ev.event_time || ''} initialNotes={ev.band_notes || ''} initialUpdatedAt={ev.band_notes_updated_at || ''} initialUpdatedBy={ev.band_notes_updated_by || ''} canEdit workspaceId={ev.workspace_id || ''} dark={false} compact />
+              <label className="hx-liga hx-mais-nota"><BandNotesButton eventId={ev.id} eventName={ev.client_name} eventDate={ev.event_date} eventTime={ev.event_time || ''} initialNotes={ev.band_notes || ''} initialUpdatedAt={ev.band_notes_updated_at || ''} initialUpdatedBy={ev.band_notes_updated_by || ''} canEdit workspaceId={ev.workspace_id || ''} dark={false} compact />Instruções da banda</label>
               <button type="button" className="hx-liga perigo" disabled={excluindo} onClick={() => op.solicitarExclusaoEvento(ev)}>{excluindo ? 'Excluindo...' : 'Excluir'}</button>
             </div>
           </details>

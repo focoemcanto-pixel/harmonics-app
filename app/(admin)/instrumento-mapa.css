@@ -263,7 +263,6 @@
 .hx-admin .text-violet-900,
 .hx-admin .text-violet-900\/80,
 .hx-admin .text-violet-950{color:var(--vio-t)}
-.hx-admin .hover\:bg-amber-600:hover,
 .hx-admin .hover\:bg-orange-700:hover{background-color:var(--amb-s)}
 .hx-admin .hover\:bg-blue-700:hover{background-color:var(--azu-s)}
 .hx-admin .hover\:bg-red-600:hover,

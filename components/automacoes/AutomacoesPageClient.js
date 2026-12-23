@@ -102,6 +102,7 @@ function getHealthStatus(systemState, summary, alerts, hasRealErrors, failures =
       status: critico ? 'critical' : 'warning',
       label: critico ? 'Crítico' : 'Atenção',
       message: fatos.length ? fatos.map((fato, indice) => (indice ? minuscula(fato) : fato)).join('; ') : 'Há envios com falha',
+      citaAgendador: agendadorParado,
       cta: { href: '/automacoes/logs?status=failed', label: 'Ver falhas' },
     };
   }
@@ -143,6 +144,11 @@ function getHealthStatus(systemState, summary, alerts, hasRealErrors, failures =
   }
 
   const hasAttentionAlert = alerts.some((alert) => alert.level === 'attention');
+  const soAgendador = hasAttentionAlert && alerts.every((alert) => alert.level !== 'attention' || alert.type === 'cron_status');
+
+  if (soAgendador) {
+    return { status: 'warning', label: 'Atenção', message: legivel(cronStatus?.message || 'Agendador sem execução recente'), citaAgendador: true, cta: null };
+  }
 
   return {
     status: hasAttentionAlert ? 'warning' : 'healthy',
@@ -154,6 +160,18 @@ function getHealthStatus(systemState, summary, alerts, hasRealErrors, failures =
       ? { href: '/automacoes/regras', label: 'Ver detalhes' }
       : { href: '/automacoes/templates', label: 'Criar template' },
   };
+}
+
+// O agendador roda sozinho (não há ação na tela): a nota diz o que acontece e quando.
+function notaDoAgendador(cronStatus, citadoNoVeredito) {
+  if (!cronStatus) return null;
+  const ultima = cronStatus.last_run_at ? dataCompleta(cronStatus.last_run_at) : null;
+  const ritmo = 'Ele roda sozinho, de hora em hora das 9h às 18h';
+  if (cronStatus.status === 'never_run') return { parado: true, texto: `${citadoNoVeredito ? 'O agendador roda' : 'O agendador ainda não executou. Ele roda'} sozinho, de hora em hora das 9h às 18h. Os lembretes por data saem na primeira execução; não há nada a fazer aqui.` };
+  if (cronStatus.status === 'ran_with_errors') return { parado: true, texto: `Última execução do agendador: ${ultima || 'sem data'}${cronStatus.details ? `, com erro: ${cronStatus.details}` : ''}. ${ritmo} e tenta de novo na próxima hora.` };
+  if (cronStatus.status === 'stale') return { parado: true, texto: `Última execução do agendador: ${ultima || 'sem data'}. ${ritmo}; os lembretes por data esperam a próxima execução.` };
+  if (cronStatus.status === 'ran_with_failures') return { parado: true, texto: `Última execução do agendador: ${ultima || 'sem data'}. As falhas dela estão na lista abaixo.` };
+  return { parado: false, texto: ultima ? `Agendador: última execução em ${ultima}.` : `Agendador: ${legivel(cronStatus.message || 'sem dados')}.` };
 }
 
 function Pedal({ nome, plural, href, valor, detalhe, ligado, alerta }) {
@@ -252,13 +270,16 @@ export default function AutomacoesPageClient() {
     const peso = (alert) => (alert.level === 'critical' ? 0 : 2) + (alert.kind === 'configuration' ? 1 : 0);
     return rawAlerts.filter((alert) => !dismissedAlerts?.[alert.dismissKey]).sort((a, b) => peso(a) - peso(b));
   }, [rawAlerts, dismissedAlerts]);
+  // "Precisa de você" só lista o que tem ação na tela; o agendador aparece no veredito e na nota.
+  const acoes = useMemo(() => alerts.filter((alert) => alert.type !== 'cron_status'), [alerts]);
   const hasHiddenAlerts = useMemo(
-    () => rawAlerts.some((alert) => alert.dismissKey && dismissedAlerts?.[alert.dismissKey]),
+    () => rawAlerts.some((alert) => alert.type !== 'cron_status' && alert.dismissKey && dismissedAlerts?.[alert.dismissKey]),
     [rawAlerts, dismissedAlerts]
   );
 
   function hideVisualAlerts() {
     const dismissibleAlertKeys = rawAlerts
+      .filter((alert) => alert.type !== 'cron_status')
       .map((alert) => alert.dismissKey)
       .filter(Boolean);
 
@@ -286,23 +307,23 @@ export default function AutomacoesPageClient() {
   const systemState = data?.system_state;
   const hasRealErrors = rawAlerts.length > 0;
   const health = data ? getHealthStatus(systemState, summary, alerts, hasRealErrors, failures, data?.cron_status) : null;
-  // O LED da tecla Envios diz o que mede: falhas de hoje (vermelho), falhas recentes (âmbar) ou nenhuma (verde).
+  // O LED da tecla "Envios hoje" mede só o dia: falhas de hoje (vermelho) ou nenhuma (verde). As falhas antigas ficam na lista.
   const ledEnvios = falhasHoje > 0
     ? { alerta: true, rotulo: `${falhasHoje} ${falhasHoje === 1 ? 'falha' : 'falhas'} hoje` }
-    : failures.length > 0
-      ? { alerta: 'leve', rotulo: failures.length >= LIMITE_FALHAS_RECENTES ? 'falhas recentes' : `${failures.length} ${failures.length === 1 ? 'falha recente' : 'falhas recentes'}` }
-      : { ligado: summary.sent_today > 0, rotulo: 'sem falhas' };
+    : { ligado: summary.sent_today > 0, rotulo: 'sem falhas hoje' };
+  const agendador = data ? notaDoAgendador(data.cron_status, Boolean(health?.citaAgendador)) : null;
   const canalPronto = Boolean(etapas.has_default_channel && etapas.default_channel_ready);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 lg:max-w-[68%]">
           <h1 className="hx-titulo hidden md:block">Automação</h1>
           {pronto && health ? <p className="hx-saude text-[19px] leading-snug text-slate-900 md:mt-1" data-tom={health.status}><b className="font-semibold">{health.label}.</b> <span className="text-slate-500">{health.message}.</span></p> : loading ? <p className="text-[17px] text-slate-500">Lendo a automação…</p> : null}
+          {pronto && agendador?.parado ? <p className="mt-1 text-[16px] leading-snug text-slate-500">{agendador.texto}</p> : null}
         </div>
         <div className="hx-acoes">
-          {pronto && health ? <Link href={health.cta.href} className="hx-laca">{health.cta.label}</Link> : null}
+          {pronto && health?.cta ? <Link href={health.cta.href} className="hx-laca">{health.cta.label}</Link> : null}
           <button type="button" className="hx-liga" onClick={() => { invalidateCache(DASHBOARD_CACHE_KEY); fetchDashboard({ force: true, silent: Boolean(data) }); }} disabled={loading || refreshing}>{loading || refreshing ? 'Atualizando…' : 'Atualizar'}</button>
           {lidoAs ? <span role="status" className="text-[15px] text-slate-500">Lido às {lidoAs}</span> : null}
         </div>
@@ -318,44 +339,37 @@ export default function AutomacoesPageClient() {
       </ol>
 
       {pronto ? (
-        <div className="grid gap-6">
-          <section aria-label="Alertas">
-            <h2 className="text-[21px] font-semibold text-slate-900">{alerts.length ? 'Precisa de você' : 'Sem alertas agora'}</h2>
+        <section aria-label="Precisa de você">
+          <h2 className="text-[21px] font-semibold text-slate-900">{acoes.length || failures.length ? 'Precisa de você' : 'Nada precisa de você agora'}</h2>
+          {acoes.length || failures.length ? (
             <ul className="hx-alertas">
-              {alerts.map((alert, i) => (
+              {acoes.map((alert, i) => (
                 <li key={`${alert.type}-${i}`} data-tom={alert.level}>
                   <i aria-hidden="true" /><span>{legivel(alert.message)}</span>
                   {alert.cta?.href ? <Link href={alert.cta.href} className="hx-liga">{alert.cta.label}</Link> : null}
                   {alert.dismissKey ? <button type="button" className="hx-liga" onClick={() => handleDismissAlert(alert.dismissKey)} aria-label="Ocultar alerta" data-fechar>×</button> : null}
                 </li>
               ))}
-              {alerts.some((alert) => alert.type === 'cron_status') ? null : <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {legivel(data?.cron_status?.message || 'sem dados')}. Última execução: {data?.cron_status?.last_run_at ? dataCompleta(data.cron_status.last_run_at) : 'nenhuma'}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>}
+              {failures.map((log) => {
+                const tipo = nomeDoEnvio(log);
+                return (
+                  <li key={log.id} data-tom="critical" data-falha>
+                    <i aria-hidden="true" /><b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || formatarTelefone(log.recipient_number)}</b>
+                    <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Reenviando…' : 'Reenviar'}</button>
+                    <small>{[tipo, dataCurta(log.created_at)].filter(Boolean).join(' · ')}{log.error_message ? <span data-erro>{log.error_message}</span> : null}</small>
+                  </li>
+                );
+              })}
             </ul>
-            <div className="hx-acoes">
-              {alerts.length > 1 ? <button type="button" className="hx-liga" onClick={hideVisualAlerts}>Ocultar alertas</button> : null}
-              {hasHiddenAlerts ? <button type="button" className="hx-liga" onClick={restoreHiddenAlerts}>Reexibir alertas</button> : null}
-            </div>
-          </section>
-
-          <section aria-label="Falhas recentes">
-            <h2 className="text-[21px] font-semibold text-slate-900">{failures.length ? 'Últimas falhas' : 'Nenhuma falha recente'}</h2>
-            {failures.length ? (
-              <ul className="hx-alertas hx-alertas-falhas">
-                {failures.map((log) => {
-                  const tipo = nomeDoEnvio(log);
-                  return (
-                    <li key={log.id} data-tom={dataCurta(log.created_at) === dataCurta(new Date().toISOString()) ? 'critical' : 'attention'}>
-                      <i aria-hidden="true" /><b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || formatarTelefone(log.recipient_number)}</b>
-                      <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Reenviando…' : 'Reenviar'}</button>
-                      <small>{tipo ? <>{tipo} · </> : null}<span>{dataCurta(log.created_at)}{log.error_message ? ` · ${log.error_message}` : ''}</span></small>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="mt-1 text-[16px] text-slate-500">{systemState === 'configuration_pending_critical' ? 'O bloqueio atual é de configuração, não de envio.' : 'Os envios recentes passaram sem erro.'}</p>}
+          ) : null}
+          {failures.length ? null : <p className="mt-1 text-[16px] text-slate-500">{systemState === 'configuration_pending_critical' ? 'O bloqueio atual é de configuração, não de envio.' : 'Os envios recentes passaram sem erro.'}</p>}
+          {pronto && agendador && !agendador.parado ? <p className="mt-1 text-[16px] text-slate-500">{agendador.texto}</p> : null}
+          <div className="hx-acoes">
             <Link href="/automacoes/logs" className="hx-liga">Ver todos os envios</Link>
-          </section>
-        </div>
+            {acoes.length > 1 ? <button type="button" className="hx-liga" onClick={hideVisualAlerts}>Ocultar alertas</button> : null}
+            {hasHiddenAlerts ? <button type="button" className="hx-liga" onClick={restoreHiddenAlerts}>Reexibir alertas</button> : null}
+          </div>
+        </section>
       ) : null}
     </div>
   );

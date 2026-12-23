@@ -5,7 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
 import { invalidateCache } from '@/lib/client/light-cache';
 import { useConfirm } from '@/hooks/useConfirm';
-import { NOME_ORIGEM, PARA_QUEM, nomeDoEnvio, formatarTelefone, dataCurta, dataCompleta } from '@/components/automacoes/rotulos-envio';
+import useDialogo from '@/components/instrumento/useDialogo';
+import { PARA_QUEM, nomeDoEnvio, formatarTelefone, dataCurta, dataCompleta } from '@/components/automacoes/rotulos-envio';
 
 const PAGE_SIZE = 50;
 const LOGS_REFRESH_INTERVAL_MS = 5_000;
@@ -53,52 +54,6 @@ function getLogEndpoint(log) {
   );
 }
 
-function StatusBadge({ status }) {
-  if (status === 'sent') {
-    return (
-      <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-700">
-        Enviado
-      </span>
-    );
-  }
-  if (status === 'failed') {
-    return (
-      <span className="rounded-full bg-red-100 px-3 py-1 text-[11px] font-bold text-red-700">
-        Falha
-      </span>
-    );
-  }
-  if (status === 'skipped') {
-    return (
-      <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-700">
-        Ignorado
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700">
-      Pendente
-    </span>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-      <path d="M7 3.5A1.5 1.5 0 018.5 2h3.879a1.5 1.5 0 011.06.44l3.122 3.12A1.5 1.5 0 0117 6.622V12.5a1.5 1.5 0 01-1.5 1.5h-1v-3.379a3 3 0 00-.879-2.121L10.5 5.379A3 3 0 008.379 4.5H7v-1z" />
-      <path d="M4.5 6A1.5 1.5 0 003 7.5v9A1.5 1.5 0 004.5 18h7a1.5 1.5 0 001.5-1.5v-5.879a1.5 1.5 0 00-.44-1.06L9.44 6.439A1.5 1.5 0 008.378 6H4.5z" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-    </svg>
-  );
-}
-
 // ---------- Toast simples ----------
 function Toast({ message, type, onClose }) {
   useEffect(() => {
@@ -120,11 +75,15 @@ function Toast({ message, type, onClose }) {
   );
 }
 
-// ---------- Modal de detalhes do log ----------
+const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
+
+// ---------- Diálogo de detalhes do envio ----------
 function LogDetailModal({ log, onClose, onRetrySuccess }) {
   const [copied, setCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [toast, setToast] = useState(null);
+  // Prende o foco, fecha com Esc e devolve o foco ao "Ver detalhes" de origem (mesmo padrão da montagem de Escalas).
+  const dialogo = useDialogo(true, onClose);
 
   function handleCopy() {
     if (!log.rendered_message) return;
@@ -153,147 +112,64 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
     }
   }
 
+  const falhou = log.status === 'failed';
+  const telefone = formatarTelefone(getRecipientNumber(log));
+  const nome = log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || '';
+  const tipo = nomeDoEnvio(log);
+  // Só entra o que tem valor; identificadores ficam recolhidos em "Dados técnicos", com rótulo.
+  const dados = [
+    ['Para', nome ? `${nome}, ${telefone}` : telefone],
+    ['Tipo', [tipo, PARA_QUEM[log.recipient_type]].filter(Boolean).join(', ')],
+    ['Quando', dataCompleta(log.sent_at || log.created_at)],
+  ].filter(([, valor]) => valor && valor !== '-');
+  const tecnicos = [
+    ['Identificador do envio', log.id],
+    ['Provedor', getLogProvider(log)],
+    ['Endereço do provedor', getLogEndpoint(log)],
+    ['Identificador da regra', log.rule_id],
+    ['Identificador da mensagem', log.template_id],
+    ['Identificador do canal', log.channel_id],
+  ].filter(([, valor]) => valor);
+
   return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+    <div className="hx-envio-detalhe" role="dialog" aria-modal="true" aria-labelledby="hx-envio-detalhe-titulo" ref={dialogo} tabIndex={-1}>
+      <div className="hx-envio-detalhe-fundo" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-2xl overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[24px] sm:m-4 max-h-[92vh]">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              Detalhes do envio
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[#94a3b8] font-mono">{log.id}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusBadge status={log.status} />
-            <button
-              onClick={onClose}
-              className="rounded-full p-1.5 text-[#94a3b8] hover:bg-[#f1f5f9] hover:text-[#475569]"
-              aria-label="Fechar"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-              </svg>
-            </button>
-          </div>
-        </div>
+      <div className="hx-folha">
+        <header>
+          <h2 id="hx-envio-detalhe-titulo">Detalhes do envio</h2>
+          <em data-status={log.status}>{SITUACAO[log.status] || 'Pendente'}</em>
+          <button type="button" className="hx-liga" onClick={onClose} aria-label="Fechar" data-fechar>×</button>
+        </header>
 
-        <div className="mt-5 space-y-4">
-          {/* Meta info */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Destinatário</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{formatarTelefone(getRecipientNumber(log))}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Origem</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{NOME_ORIGEM[log.source] || log.source || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Provider</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{getLogProvider(log) || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Endpoint</div>
-              <div className="mt-1 truncate text-[13px] font-semibold text-[#0f172a]" title={getLogEndpoint(log) || ''}>{getLogEndpoint(log) || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Criado em</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{dataCompleta(log.created_at)}</div>
-            </div>
-            {log.rule_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Rule ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.rule_id}</div>
-              </div>
-            )}
-            {log.template_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Template ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.template_id}</div>
-              </div>
-            )}
-            {log.channel_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Channel ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.channel_id}</div>
-              </div>
-            )}
-          </div>
+        <dl className="hx-dados">{dados.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
 
-          {/* Mensagem enviada */}
-          {log.rendered_message && (
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="text-[13px] font-bold text-[#0f172a]">Mensagem enviada</label>
-                <button
-                  onClick={handleCopy}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold transition ${
-                    copied
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-[#e2e8f0] text-[#475569] hover:bg-[#f8fafc]'
-                  }`}
-                >
-                  {copied ? <CheckIcon /> : <CopyIcon />}
-                  {copied ? 'Copiado!' : 'Copiar mensagem'}
-                </button>
-              </div>
-              <div className="mt-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[13px] leading-relaxed text-[#475569] whitespace-pre-wrap">
-                {log.rendered_message}
-              </div>
-            </div>
-          )}
+        {log.error_message ? (
+          <section aria-label="Motivo da falha">
+            <h3>Motivo da falha</h3>
+            <p data-erro><SeverityDot severity={getFailureSeverity(log)} /> {log.error_message}</p>
+          </section>
+        ) : null}
 
-          {/* Erro */}
-          {log.error_message && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Mensagem de erro</label>
-              <div className="mt-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700 whitespace-pre-wrap">
-                {log.error_message}
-              </div>
-            </div>
-          )}
+        {log.rendered_message ? (
+          <section aria-label="Mensagem enviada">
+            <h3>Mensagem enviada <button type="button" className="hx-liga" onClick={handleCopy}>{copied ? 'Copiado' : 'Copiar mensagem'}</button></h3>
+            <p>{log.rendered_message}</p>
+          </section>
+        ) : null}
 
-          {/* Metadata */}
-          {log.metadata && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Metadata (payload)</label>
-              <pre className="mt-1.5 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[11px] leading-relaxed text-[#475569] max-h-36">
-                {JSON.stringify(log.metadata, null, 2)}
-              </pre>
-            </div>
-          )}
+        {tecnicos.length || log.metadata || log.provider_response ? (
+          <details className="hx-indice">
+            <summary>Dados técnicos</summary>
+            <dl className="hx-dados">{tecnicos.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
+            {log.metadata ? <><h3>Dados do envio</h3><pre tabIndex={0}>{JSON.stringify(log.metadata, null, 2)}</pre></> : null}
+            {log.provider_response ? <><h3>Resposta do provedor</h3><pre tabIndex={0}>{JSON.stringify(log.provider_response, null, 2)}</pre></> : null}
+          </details>
+        ) : null}
 
-          {/* Provider response */}
-          {log.provider_response && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Resposta do provider</label>
-              <pre className="mt-1.5 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[11px] leading-relaxed text-[#475569] max-h-36">
-                {JSON.stringify(log.provider_response, null, 2)}
-              </pre>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-          {log.status === 'failed' && (
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="rounded-full bg-amber-500 px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {retrying ? 'Reenviando…' : 'Reenviar'}
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="rounded-full border border-[#e2e8f0] px-5 py-2.5 text-[14px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-          >
-            Fechar
-          </button>
+        <div className="hx-acoes">
+          {falhou ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying}>{retrying ? 'Enviando…' : 'Reenviar'}</button> : null}
+          <button type="button" className="hx-liga" onClick={onClose}>Fechar</button>
         </div>
       </div>
 
@@ -349,8 +225,6 @@ function SeverityDot({ severity }) {
 }
 
 // ---------- Card de log na lista ----------
-const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
-
 function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
   const [retrying, setRetrying] = useState(false);
   const [toast, setToast] = useState(null);
@@ -376,7 +250,6 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
   }
 
   const falhou = log.status === 'failed';
-  const severity = falhou ? getFailureSeverity(log) : null;
   const telefone = formatarTelefone(getRecipientNumber(log));
   const tipo = nomeDoEnvio(log);
   const quando = log.sent_at || log.created_at;
@@ -388,11 +261,11 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
         <summary>
           <b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || telefone}</b>
           {falhou ? null : <em>{SITUACAO[log.status] || 'Pendente'}</em>}
-          <small>{tipo ? <>{tipo} · </> : null}<span>{dataCurta(quando, !falhou)}{falhou && log.error_message ? <> · <span data-erro>{log.error_message}</span></> : null}</span></small>
+          <small>{[tipo, dataCurta(quando, !falhou)].filter(Boolean).join(' · ')}{falhou && log.error_message ? <span data-erro>{log.error_message}</span> : null}</small>
         </summary>
         <div className="hx-telex-corpo">
           {log.rendered_message ? <p>{log.rendered_message}</p> : null}
-          <small>{severity ? <SeverityDot severity={severity} /> : null}{[tipo, PARA_QUEM[log.recipient_type], dataCompleta(quando)].filter(Boolean).join(' · ')}</small>
+          <small>{[tipo, PARA_QUEM[log.recipient_type], dataCompleta(quando)].filter(Boolean).join(' · ')}</small>
           <div className="hx-acoes">
             <button type="button" className="hx-liga" onClick={() => onVerDetalhes(log)}>Ver detalhes</button>
           </div>

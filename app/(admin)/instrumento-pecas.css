@@ -503,7 +503,7 @@ html[data-hx-tema=noite] .hx-admin :is(.hx-caixa,.hx-banco){background:linear-gr
 .hx-telex-marca{grid-area:1/1;position:relative;z-index:1;display:block;width:44px;height:44px;margin:9px 0 0 -11px;cursor:pointer}
 .hx-telex>details{grid-area:1/1/2/-1;min-width:0}.hx-telex>.hx-liga{grid-area:1/3;position:relative;z-index:1;margin-top:4px}
 .hx-telex summary{gap:0 10px;align-items:baseline;align-content:center;padding:8px 0 8px 34px}
-.hx-telex summary>small{grid-column:1/-1;line-height:1.3}.hx-telex summary>small>span{display:inline-block}
+.hx-telex summary>small{grid-column:1/-1;line-height:1.3}.hx-telex summary>small>[data-erro]{display:block}
 .hx-telex[data-status=failed] .hx-telex-marca{margin-top:4px}.hx-telex[data-status=failed] summary{align-content:start;padding-top:4px}
 .hx-telex[data-status=failed] summary>b{display:flex;align-items:center;min-height:44px;margin-right:84px}.hx-telex[data-status=failed] summary>small{margin-top:-6px}
 .hx-telex-corpo{padding-top:2px}.hx-telex-corpo>small{display:block}.hx-telex-corpo>small>span:first-child{margin-right:8px}
@@ -524,12 +524,28 @@ html[data-hx-tema=noite] .hx-admin .hx-impressora{--cx:#141c18;--cx-fio:#8ea597;
 .hx-pedal small>i{display:inline-block;width:9px;height:9px;margin:0 7px 1px 2px;border-radius:50%;background:#2a1111;box-shadow:0 0 0 1.5px #d6d2dd}
 .hx-pedal small>i[data-ligado]{background:#5fe39c;box-shadow:0 0 0 1.5px #d6d2dd,0 0 8px 2px rgba(95,227,156,.55)}
 .hx-pedal small>i[data-alerta]{background:#ff5340;box-shadow:0 0 0 1.5px #d6d2dd,0 0 9px 3px rgba(255,83,64,.7)}
-.hx-pedal small>i[data-alerta=leve]{background:#ffb648;box-shadow:0 0 0 1.5px #d6d2dd,0 0 8px 2px rgba(255,182,72,.55)}
 @media(min-width:1024px){.hx-pedal{grid-template-columns:auto auto minmax(0,1fr);min-height:50px}.hx-pedal small{grid-column:auto;justify-self:end}}
-/* Automação: em cada falha, nome e Reenviar na primeira faixa; tipo, data e motivo na linha de baixo */
-.hx-alertas-falhas li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;padding:3px 0 10px}
-.hx-alertas-falhas b{font-weight:500;font-variant-numeric:tabular-nums}
-.hx-alertas-falhas small{grid-column:2/-1;margin-top:-8px;line-height:1.3}.hx-alertas-falhas small>span{display:inline-block}
+/* Automação: em cada falha, nome e Reenviar na primeira faixa; tipo e data embaixo e o motivo em linha própria, na cor de falha */
+.hx-alertas li[data-falha]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;padding:3px 0 10px}
+.hx-alertas li[data-falha]>b{font-weight:500;font-variant-numeric:tabular-nums}
+.hx-alertas li[data-falha]>small{grid-column:2/-1;margin-top:-8px;line-height:1.3}.hx-alertas li[data-falha] [data-erro]{display:block;color:var(--cor-t)}
+/* Em tela larga o motivo cabe na mesma linha: o separador nasce junto dele e nunca fica pendurado */
+@media(min-width:768px){.hx-admin :is(.hx-telex summary>small,.hx-alertas li[data-falha]>small)>[data-erro]{display:inline}:is(.hx-telex summary>small,.hx-alertas li[data-falha]>small)>[data-erro]::before{content:" · ";color:var(--t2)}}
+/* Envios: "Ver detalhes" é um diálogo; folha de papel por cima do casco, sem cartões */
+.hx-envio-detalhe{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center}.hx-admin .hx-envio-detalhe:focus{outline:none;box-shadow:none}
+.hx-envio-detalhe-fundo{position:absolute;inset:0;background:rgba(8,6,20,.66)}
+.hx-envio-detalhe>.hx-folha{width:100%;max-width:640px;max-height:92dvh;overflow:hidden auto;overscroll-behavior:contain;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 8px);border-radius:14px 14px 0 0}
+.hx-envio-detalhe header{display:flex;align-items:center;gap:12px}.hx-envio-detalhe h2{flex:1;min-width:0;font-size:22px;font-weight:600;line-height:1.15;letter-spacing:-.01em;color:var(--t1)}
+.hx-envio-detalhe header>em{font-style:normal;font-size:16px;font-weight:600;color:var(--ver-t)}.hx-envio-detalhe header>em[data-status=failed]{color:var(--cor-t)}.hx-envio-detalhe header>em[data-status=skipped]{color:var(--amb-t)}
+.hx-envio-detalhe [data-fechar]{min-width:44px;justify-content:center;margin-right:-10px;font-size:26px;text-decoration:none}
+.hx-envio-detalhe .hx-dados{grid-template-columns:1fr;margin-top:8px;gap:6px}.hx-envio-detalhe .hx-dados dt{font-size:15px}.hx-envio-detalhe .hx-dados dd{font-size:17px}.hx-envio-detalhe .hx-folha>.hx-dados>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px}.hx-envio-detalhe .hx-folha>.hx-dados dd{text-align:right}
+.hx-envio-detalhe section{margin-top:14px;padding-top:6px;border-top:1px dashed var(--fio)}
+.hx-envio-detalhe h3{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:15px;font-weight:400;color:var(--t2)}
+.hx-envio-detalhe section>p{font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t1)}.hx-envio-detalhe section>p[data-erro]{color:var(--cor-t);font-weight:500}
+.hx-envio-detalhe .hx-indice{margin-top:14px}.hx-envio-detalhe .hx-indice>.hx-dados{margin:0 0 6px}.hx-envio-detalhe .hx-indice dd{font-size:15px;font-weight:400}
+.hx-envio-detalhe pre{max-height:160px;overflow:auto;margin-bottom:10px;padding:10px 12px;border:1px dashed var(--fio);border-radius:4px;font-size:15px;line-height:1.4;color:var(--t1)}
+.hx-envio-detalhe>.hx-folha>.hx-acoes{justify-content:flex-end;gap:10px 22px;margin-top:6px;padding-top:4px;border-top:1px solid var(--fio)}
+@media(min-width:640px){.hx-envio-detalhe{align-items:center;padding:16px}.hx-envio-detalhe>.hx-folha{padding:22px 26px 10px;border-radius:6px}}
 /* Dinheiro/Configurações/casco: ajustes do Critic */
 .hx-selo-amb,.hx-admin .hx-fita em.hx-selo-amb{display:inline-block;padding:1px 8px;border-radius:4px;font-style:normal;font-size:15px;font-weight:600;line-height:1.45;white-space:nowrap;color:var(--f-amb);background:var(--amb-l);box-shadow:0 0 0 1.5px var(--amb-b)}
 .hx-fita em.hx-selo-amb{justify-self:end}
@@ -541,18 +557,36 @@ html[data-hx-tema=noite] .hx-admin .hx-impressora{--cx:#141c18;--cx-fio:#8ea597;
 .hx-admin .hx-fita-mais{margin-top:0}.hx-admin .hx-fita-mais>summary{padding:0}.hx-fita-mais>.hx-dados{margin-top:6px}
 .hx-fita-mais-linhas{margin-top:4px}
 @media(min-width:768px){.hx-fita-corpo>.hx-bt{width:auto;min-width:240px}}
-.hx-disjuntor>*{min-height:63px}.hx-disjuntor small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-disjuntor>*{min-height:63px}.hx-disjuntor small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#2a2340}
 .hx-disjuntor[data-pede] small{font-weight:600;color:inherit}
-html .hx-admin .hx-disjuntores>.hx-disjuntor:last-child{box-shadow:none}
-@media(min-width:1024px){html .hx-admin .hx-disjuntores>.hx-disjuntor:nth-last-child(2):nth-child(even){border:0;box-shadow:none}}
-.hx-disjuntores-rodape{margin:14px 6px 0;font-size:15px;line-height:1.4;color:var(--t3)}
+.hx-disjuntor-fim{display:flex;align-items:center;gap:10px}
+.hx-disjuntor-led{flex:none;width:10px;height:10px;border-radius:50%;background:#2b2736;box-shadow:0 0 0 2px #1a1626}
+.hx-disjuntor-led[data-tom=ok]{background:#5fd495;box-shadow:0 0 0 2px #1a1626,0 0 8px 1px #5fd495}
+.hx-disjuntor-led[data-tom=pede]{background:#e9a92f;box-shadow:0 0 0 2px #1a1626,0 0 8px 1px #e9a92f}
+.hx-disjuntor-rodape{display:flex;align-items:center;min-height:44px;padding:4px 6px 0;font-size:15px;line-height:1.3;color:#2a2340}
+html[data-hx-tema=noite] .hx-admin .hx-disjuntor-rodape{color:#d2c7d2}
+@media(prefers-color-scheme:dark){html:not([data-hx-tema=dia]) .hx-admin .hx-disjuntor-rodape{color:#d2c7d2}}
+@media(min-width:1024px){html .hx-admin .hx-disjuntores>.hx-disjuntor:nth-last-child(2){border:0;box-shadow:none}.hx-disjuntor-rodape{padding:6px}}
+.hx-fita{--ver-t:#17613a;--amb-t:#734300}
+html[data-hx-tema=noite] .hx-admin .hx-fita{--ver-t:#8fdcb0;--amb-t:#ffc568}html[data-hx-tema=noite] .hx-admin .hx-fita-historico input[type=checkbox]{accent-color:#a78bfa;color-scheme:dark}
+@media(prefers-color-scheme:dark){html:not([data-hx-tema=dia]) .hx-admin .hx-fita{--ver-t:#8fdcb0;--amb-t:#ffc568}html:not([data-hx-tema=dia]) .hx-admin .hx-fita-historico input[type=checkbox]{accent-color:#a78bfa;color-scheme:dark}}
+.hx-fita-historico{margin-top:4px;border-top:1px dashed var(--fio)}
+.hx-fita-historico>li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;column-gap:4px;align-items:center;padding:6px 0 2px}
+.hx-fita-historico label{grid-row:1/3;display:grid;place-items:center;width:44px;height:44px;margin-left:-11px;cursor:pointer}
+.hx-fita-historico input[type=checkbox]{width:22px;height:22px;accent-color:#4b2a9c}
+.hx-fita-historico b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}.hx-fita-historico .hx-sit{font-size:15px;font-weight:600}
+.hx-fita-historico small{grid-column:2/-1}.hx-fita-historico p{grid-column:2/-1;font-size:15px;line-height:1.35;color:var(--t2)}
+.hx-fita-corpo .hx-fita-historico .hx-acoes{grid-column:2/-1;margin-top:0}
+@media(min-width:768px){.hx-chave-justa{width:max-content;max-width:100%}.hx-chave-justa>*{flex:none;padding-inline:24px}}
 
 /* Escalas/Agenda: ajustes do Critic */
 /* Mesa: nomes fixos, shows numa faixa que rola de lado com encaixe; a coluna inteira é o alvo (44 px ou mais). */
 .hx-mesa-face{display:flex;align-items:stretch;padding-top:0;--pe:68px}
 .hx-mesa-face::after{content:"";position:absolute;z-index:-2;inset:auto 0 0;height:var(--pe);border-top:4px solid #171019;background:linear-gradient(#dcd6ca,#cfc9bd);box-shadow:0 1px 0 #fff inset}
 .hx-mesa-nomes{flex:0 0 26.3%;min-width:0;padding:10px 0 var(--pe)}
-.hx-mesa-rolo{position:relative;flex:1;min-width:0;display:flex;margin-right:-8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+.hx-mesa-janela{position:relative;flex:1;min-width:0;display:flex;margin-right:-8px}
+.hx-mesa-seta{position:absolute;z-index:2;right:2px;bottom:21px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#171019;color:#f6efe1;font:600 17px/1 Jost,sans-serif;padding-bottom:2px;box-shadow:0 1px 0 rgba(255,255,255,.6);pointer-events:none}.hx-mesa-seta.antes{right:calc(100% + 5px)}
+.hx-mesa-rolo{position:relative;flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
 .hx-mesa-rolo::-webkit-scrollbar{display:none}
 .hx-mesa-rolo>button{position:relative;flex:0 0 calc(100%/max(var(--n),5));min-width:44px;display:flex;flex-direction:column;padding-top:10px;color:#171019;scroll-snap-align:start}
 .hx-mesa-rolo>button::before{content:"";position:absolute;z-index:-1;inset:0 1px;border-radius:6px;transition:background .25s,box-shadow .25s}
@@ -567,16 +601,20 @@ html .hx-admin .hx-disjuntores>.hx-disjuntor:last-child{box-shadow:none}
 .hx-mesa-data em{display:block;font-style:normal;font-size:14px;font-weight:500;line-height:1;color:#3f343c}
 .hx-mesa-data small{display:block;font-size:14px;font-weight:500}
 .hx-mesa-rolo .ab small{color:#7a1d05;font-weight:700}
-@media(max-width:767px){.hx-mesa-rolo:has(>:nth-child(6))>button{flex-basis:max(44px,calc(100%/5.4))}.hx-mesa-rolo:has(>:nth-child(6)){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}.hx-mesa-rolo:has(>:nth-child(6))::after{content:"";flex:0 0 20px}.hx-legenda.hx-so-md{display:none}}
-@media(min-width:768px){.hx-mesa-rolo:has(>:nth-child(8))>button{flex-basis:calc(100%/7.4)}.hx-mesa-rolo:has(>:nth-child(8)){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}.hx-mesa-rolo:has(>:nth-child(8))::after{content:"";flex:0 0 20px}.hx-legenda.hx-so-sm{display:none}}
+@media(max-width:767px){.hx-mesa-rolo:has(>:nth-child(6))>button{flex-basis:max(44px,calc(100%/5.4))}.hx-mesa-rolo:has(>:nth-child(6)){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}.hx-mesa-rolo:has(>:nth-child(6))::after{content:"";flex:0 0 20px}}
+@media(min-width:768px){.hx-mesa-rolo:has(>:nth-child(8))>button{flex-basis:calc(100%/7.4)}.hx-mesa-rolo:has(>:nth-child(8)){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}.hx-mesa-rolo:has(>:nth-child(8))::after{content:"";flex:0 0 20px}}
 @media(prefers-reduced-motion:no-preference){.hx-mesa-rolo{scroll-behavior:smooth}}
 /* Show em foco: a tecla que resolve fica na linha do nome; excluir sai do caminho. */
 .hx-foco-topo{gap:2px 14px;margin-bottom:8px}
-.hx-foco-topo>.hx-show-data{grid-row:1/3}.hx-foco-topo>h2{align-self:center;overflow-wrap:anywhere}.hx-foco-topo>.hx-tecla{white-space:nowrap}
+.hx-foco-topo>.hx-show-data{grid-row:1/3}.hx-foco-topo>.hx-tecla{white-space:nowrap}
+/* O nome nunca muda a altura do bloco: a primeira linha da grade já reserva duas linhas de nome (o resto vira reticências); no celular o corpo cai para o nome caber em uma. */
+.hx-foco-topo{grid-template-rows:54px auto}
+.hx-foco-topo>h2{align-self:center;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:767px){.hx-foco-topo{grid-template-rows:48px auto;column-gap:12px}.hx-foco-topo>h2{font-size:21px;line-height:1.12}.hx-foco-topo>.hx-tecla{padding-inline:14px}}
 .hx-foco-linha{grid-column:2/-1;min-width:0}
 .hx-foco-barra{justify-content:space-between;margin-bottom:12px}
 .hx-foco-fim{justify-content:flex-end;gap:4px 14px;margin-top:8px}
-.hx-foco~.hx-legenda{margin:6px 2px 0}
+.hx-mesa+.hx-legenda{margin-top:8px}
 .hx-titulo.hx-titulo-2{font-size:21px;font-weight:600;letter-spacing:0}
 /* Montagem: rodapé em duas linhas curtas no celular (salvar | só salvar; resumo | cancelar). */
 @media(max-width:899px){.hx-rodape{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding-top:12px}.hx-rodape .hx-acoes{display:contents}.hx-rodape>p{grid-area:2/1;margin:0}.hx-rodape .hx-acoes>:first-child{grid-area:1/1;padding-inline:12px}.hx-rodape .hx-acoes>:nth-child(2){grid-area:1/2}.hx-rodape .hx-acoes>:nth-child(3){grid-area:2/2;justify-self:end;min-height:44px}}
@@ -607,5 +645,6 @@ html[data-hx-tema=noite] .hx-admin .hx-dias-legenda{color:#c3b7c8}html[data-hx-t
 @media(min-width:768px){.hx-dados.hx-dados-4{grid-template-columns:repeat(4,auto);justify-content:start;gap:10px 40px}}
 .hx-mais>summary{display:inline-flex;list-style:none;cursor:pointer}.hx-mais>summary::-webkit-details-marker{display:none}
 .hx-mais[open]>summary .hx-liga{color:var(--t1)}
+.hx-mais-nota{cursor:pointer;gap:0}.hx-admin .hx-mais-nota>button{justify-content:flex-start;width:44px;height:44px;margin-right:-18px;padding:0;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;color:inherit!important}.hx-mais-nota>button>span{top:8px;right:auto;left:14px}
 .hx-mais{margin-top:-8px}.hx-mais>.hx-acoes{gap:0 14px;margin-top:-4px}
 /* fim: Escalas/Agenda */

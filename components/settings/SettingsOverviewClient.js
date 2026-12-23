@@ -53,7 +53,7 @@ function lerCanais(canais) {
 
 // Situação de cada item só com dado real: o que o painel já carregou (conta, workspace, papel, plano)
 // e uma leitura leve (canais). Sem dado, fica a descrição: nada aqui é inventado.
-function lerSituacoes({ temConta, nome, workspaceNome, workspaceStatus, planKey, role, onboarding, canais }) {
+function lerSituacoes({ temConta, nome, workspaceNome, workspaceStatus, planKey, role, onboarding, canais, ultimoAcesso }) {
   const sit = {};
 
   if (nome) sit.conta = { texto: nome };
@@ -72,6 +72,13 @@ function lerSituacoes({ temConta, nome, workspaceNome, workspaceStatus, planKey,
   if (planKey === 'internal') sit.assinatura = { texto: 'Plano interno, sem cobrança' };
   else if (planKey) sit.assinatura = { texto: `Plano ${planKey.charAt(0).toUpperCase()}${planKey.slice(1)}` };
 
+  // Segurança: o último acesso desta conta, que a sessão já traz. Sem data, fica a descrição.
+  const acesso = ultimoAcesso ? new Date(ultimoAcesso) : null;
+  if (acesso && !Number.isNaN(acesso.getTime())) {
+    const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(acesso).replace(', ', ' às ');
+    sit.seguranca = { texto: `Último acesso em ${quando}` };
+  }
+
   const sitCanais = lerCanais(canais);
   if (sitCanais) sit.integracoes = sitCanais;
 
@@ -80,7 +87,8 @@ function lerSituacoes({ temConta, nome, workspaceNome, workspaceStatus, planKey,
 
 function Disjuntor({ item, situacao }) {
   const Icone = item.icone;
-  // Lâmpada-piloto: acesa quando há leitura em ordem, âmbar quando pede ação, apagada sem leitura.
+  // Lâmpada-piloto: acesa quando há leitura em ordem, âmbar quando pede ação. Sem leitura não há lâmpada:
+  // uma lâmpada apagada ao lado de "Segurança" leria como proteção desligada.
   const lampada = situacao?.pede ? 'pede' : situacao && situacao.tom !== 'apagado' ? 'ok' : undefined;
   return (
     <li className="hx-disjuntor" data-pede={situacao?.pede ? '' : undefined}>
@@ -88,7 +96,7 @@ function Disjuntor({ item, situacao }) {
         <i aria-hidden="true"><Icone size={20} strokeWidth={1.9} /></i>
         <span><b>{item.title}</b><small>{situacao?.texto || item.description}</small></span>
         <span className="hx-disjuntor-fim">
-          <span className="hx-disjuntor-led" data-tom={lampada} aria-hidden="true" />
+          {lampada ? <span className="hx-disjuntor-led" data-tom={lampada} aria-hidden="true" /> : null}
           {situacao?.pede ? <span className="hx-selo-amb">{situacao.pede}</span> : <em aria-hidden="true">›</em>}
         </span>
       </Link>
@@ -137,6 +145,7 @@ export default function SettingsOverviewClient() {
       role: papel,
       onboarding: jaTemOnboarding ? onboardingDoPainel : leituras.onboarding,
       canais: leituras.canais,
+      ultimoAcesso: user?.last_sign_in_at || '',
     });
 
   return (

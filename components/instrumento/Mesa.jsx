@@ -73,6 +73,14 @@ export default function Mesa({ cards, foco, onFoco }) {
     else if (fim > faixa.scrollLeft + faixa.clientWidth - 20) faixa.scrollLeft = fim - faixa.clientWidth + 20;
   }, [foco, colunas.length]);
 
+  // As setas rolam a faixa uma página; não escolhem show.
+  const rolar = (sentido) => {
+    const faixa = rolo.current;
+    if (!faixa) return;
+    const calmo = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    faixa.scrollBy({ left: sentido * Math.max(88, faixa.clientWidth - 45), behavior: calmo ? 'auto' : 'smooth' });
+  };
+
   if (!colunas.length || !linhas.length) return null;
   const passo = linhas.length > 4 ? 25 : 30;
   const altura = 20 + linhas.length * passo;
@@ -97,8 +105,8 @@ export default function Mesa({ cards, foco, onFoco }) {
             </button>
           ))}
         </div>
-        {continua.antes ? <i className="hx-mesa-seta antes" aria-hidden="true">‹</i> : null}
-        {continua.depois ? <i className="hx-mesa-seta" aria-hidden="true">›</i> : null}
+        {continua.antes ? <button type="button" className="hx-mesa-seta antes" aria-label="Ver shows anteriores" onClick={() => rolar(-1)}>‹</button> : null}
+        {continua.depois ? <button type="button" className="hx-mesa-seta" aria-label="Ver mais shows" onClick={() => rolar(1)}>›</button> : null}
         </div>
       </div></div>
       <LegendaMesa />

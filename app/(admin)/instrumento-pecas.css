@@ -585,7 +585,7 @@ html[data-hx-tema=noite] .hx-admin .hx-fita{--ver-t:#8fdcb0;--amb-t:#ffc568}html
 .hx-mesa-face::after{content:"";position:absolute;z-index:-2;inset:auto 0 0;height:var(--pe);border-top:4px solid #171019;background:linear-gradient(#dcd6ca,#cfc9bd);box-shadow:0 1px 0 #fff inset}
 .hx-mesa-nomes{flex:0 0 26.3%;min-width:0;padding:10px 0 var(--pe)}
 .hx-mesa-janela{position:relative;flex:1;min-width:0;display:flex;margin-right:-8px}
-.hx-mesa-seta{position:absolute;z-index:2;right:2px;bottom:21px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#171019;color:#f6efe1;font:600 17px/1 Jost,sans-serif;padding-bottom:2px;box-shadow:0 1px 0 rgba(255,255,255,.6);pointer-events:none}.hx-mesa-seta.antes{right:calc(100% + 5px)}
+.hx-mesa-seta{position:absolute;z-index:2;right:2px;bottom:21px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#171019;color:#f6efe1;font:600 17px/1 Jost,sans-serif;padding-bottom:2px;box-shadow:0 1px 0 rgba(255,255,255,.6);border:0;cursor:pointer}.hx-mesa-seta::before{content:"";position:absolute;inset:-11px}.hx-mesa-seta.antes{right:calc(100% + 5px)}
 .hx-mesa-rolo{position:relative;flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
 .hx-mesa-rolo::-webkit-scrollbar{display:none}
 .hx-mesa-rolo>button{position:relative;flex:0 0 calc(100%/max(var(--n),5));min-width:44px;display:flex;flex-direction:column;padding-top:10px;color:#171019;scroll-snap-align:start}

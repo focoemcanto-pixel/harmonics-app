@@ -42,10 +42,10 @@ function Field({ label, children }) {
 
 function Card({ title, children, actions }) {
   return (
-    <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 text-slate-900">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-base font-bold text-slate-900">{title}</h2>{actions}</div>
-      {children}
-    </section>
+    <details className="hx-indice" open={title === 'Conhecimento' || undefined}>
+      <summary>{title}</summary>
+      <div className="space-y-3 pb-4">{actions}{children}</div>
+    </details>
   );
 }
 

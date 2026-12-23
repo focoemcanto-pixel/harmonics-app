@@ -2,12 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
 import { invalidateCache } from '@/lib/client/light-cache';
 import { useConfirm } from '@/hooks/useConfirm';
 
-const MESSAGE_PREVIEW_LENGTH = 120;
 const PAGE_SIZE = 50;
 const LOGS_REFRESH_INTERVAL_MS = 5_000;
 const VALID_STATUS_FILTERS = new Set(['sent', 'failed', 'skipped']);
@@ -374,6 +372,8 @@ function SeverityDot({ severity }) {
 }
 
 // ---------- Card de log na lista ----------
+const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
+
 function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
   const [retrying, setRetrying] = useState(false);
   const [toast, setToast] = useState(null);
@@ -398,101 +398,25 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
     }
   }
 
-  const preview =
-    log.rendered_message && log.rendered_message.length > MESSAGE_PREVIEW_LENGTH
-      ? log.rendered_message.substring(0, MESSAGE_PREVIEW_LENGTH) + '...'
-      : log.rendered_message || '';
-
   const severity = log.status === 'failed' ? getFailureSeverity(log) : null;
 
   return (
-    <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        {/* Checkbox de seleção */}
-        <div className="flex shrink-0 items-start pt-0.5">
-          <input
-            type="checkbox"
-            checked={isSelected}
-            onChange={() => onToggle(log.id)}
-            onClick={(e) => e.stopPropagation()}
-            className="h-4 w-4 rounded border-slate-300 accent-violet-600"
-            aria-label="Selecionar log"
-          />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          {/* Status + source */}
-          <div className="flex flex-wrap items-center gap-2">
-            {severity && <SeverityDot severity={severity} />}
-            <StatusBadge status={log.status} />
-            {log.source && (
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                {log.source}
-              </span>
-            )}
-            {log.recipient_type && (
-              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-                {log.recipient_type}
-              </span>
-            )}
-          </div>
-
-          {/* Número destinatário */}
-          <div className="mt-1.5 text-[14px] font-bold text-[#0f172a]">
-            {formatarTelefone(getRecipientNumber(log))}
-          </div>
-
-          <div className="mt-2 grid gap-1 text-[12px] text-[#64748b] sm:grid-cols-2">
-            <div><span className="font-bold text-[#475569]">Provider:</span> {getLogProvider(log) || '-'}</div>
-            <div className="truncate" title={getLogEndpoint(log) || ''}>
-              <span className="font-bold text-[#475569]">Endpoint:</span> {getLogEndpoint(log) || '-'}
-            </div>
-            <div><span className="font-bold text-[#475569]">Source:</span> {log.source || '-'}</div>
-            <div><span className="font-bold text-[#475569]">Criado em:</span> {formatarData(log.created_at)}</div>
-          </div>
-
-          {/* Mensagem */}
-          {log.rendered_message && (
-            <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">{preview}</p>
-          )}
-
-          {/* Erro */}
-          {log.error_message && (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
-              <span className="font-bold">Erro:</span> {log.error_message}
-            </div>
-          )}
-
-          {/* Data */}
-          <div className="mt-2 text-[12px] text-[#94a3b8]">
-            {formatarData(log.sent_at || log.created_at)}
+    <li className="hx-telex" data-status={log.status}>
+      <input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${formatarTelefone(getRecipientNumber(log))}`} />
+      <details name="envios">
+        <summary><span className="min-w-0"><b>{formatarTelefone(getRecipientNumber(log))}</b><small>{formatarData(log.sent_at || log.created_at)}</small></span><em>{SITUACAO[log.status] || log.status}</em></summary>
+        <div className="hx-telex-corpo">
+          {log.error_message ? <p data-erro>{severity ? <SeverityDot severity={severity} /> : null} {log.error_message}</p> : null}
+          {log.rendered_message ? <p>{log.rendered_message}</p> : null}
+          <small>{[log.source, log.recipient_type, getLogProvider(log), getLogEndpoint(log)].filter(Boolean).join(', ')}</small>
+          <div className="hx-acoes">
+            {log.status === 'failed' ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying}>{retrying ? 'Tentando...' : 'Tentar novamente'}</button> : null}
+            <button type="button" className="hx-liga" onClick={() => onVerDetalhes(log)}>Ver detalhes</button>
           </div>
         </div>
-
-        {/* Actions */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {log.status === 'failed' && (
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[12px] font-bold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {retrying ? 'Tentando...' : '🔄 Tentar novamente'}
-            </button>
-          )}
-          <button
-            onClick={() => onVerDetalhes(log)}
-            className="rounded-full border border-[#e2e8f0] px-3 py-1.5 text-[12px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-          >
-            Ver detalhes
-          </button>
-        </div>
-      </div>
-
-      {toast && (
-        <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
-      )}
-    </div>
+      </details>
+      {toast ? <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} /> : null}
+    </li>
   );
 }
 
@@ -780,249 +704,51 @@ export default function LogsPageClient() {
         <AutomationBackLink />
       </div>
 
-      {/* Hero Section */}
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b93a3]">
-          Logs
-        </div>
-        <h1 className="mt-1 text-[28px] font-black tracking-[-0.03em] text-[#0f172a]">
-          Logs de Automação
-        </h1>
-        <p className="mt-2 max-w-3xl text-[15px] leading-7 text-[#64748b]">
-          Acompanhe o histórico dos disparos, identifique falhas e monitore o comportamento das mensagens automáticas.
-        </p>
-      </section>
+      <header>
+        <h1 className="hx-titulo hidden md:block">Envios</h1>
+        <p className="mt-1 text-[17px] leading-snug text-slate-500">{carregando ? 'Lendo os envios…' : erro ? 'Não foi possível ler os envios.' : `${enviados} enviados e ${falhas} com falha, de ${total}${summaryLabelSuffix}.`}</p>
+      </header>
 
-      {/* Summary Cards */}
-      <section className="grid grid-cols-3 gap-4">
-        <AdminSummaryCard label={`Total${summaryLabelSuffix}`} value={carregando ? '–' : total} tone="default" />
-        <AdminSummaryCard label={`Enviados${summaryLabelSuffix}`} value={carregando ? '–' : enviados} tone="success" />
-        <AdminSummaryCard label={`Falhas${summaryLabelSuffix}`} value={carregando ? '–' : falhas} tone="warning" />
-      </section>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <label className="hx-campo">Situação<select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option value="">Todas</option><option value="sent">Enviado</option><option value="failed">Falhou</option><option value="skipped">Pulado</option></select></label>
+        <label className="hx-campo">Telefone<input type="search" inputMode="tel" value={filtroRecipient} onChange={(e) => setFiltroRecipient(e.target.value)} placeholder="Ex: 5511…" /></label>
+        <label className="hx-campo col-span-2 md:col-span-1">Origem<select value={filtroSource} onChange={(e) => setFiltroSource(e.target.value)}><option value="">Todas</option><option value="automation_center">Central de automação</option><option value="invite_member">Convite de músico</option><option value="contract_signed_admin">Contrato assinado</option><option value="repertoire_review_released_client">Repertório liberado</option><option value="legacy_send_invite">Convite (antigo)</option><option value="legacy_contract_signed">Contrato assinado (antigo)</option></select></label>
+      </div>
+      {temFiltros ? <button type="button" className="hx-liga" onClick={limparFiltros}>Limpar filtros</button> : null}
 
-      {/* Filtros */}
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-wrap items-end gap-3">
-          {/* Status */}
-          <div className="min-w-[140px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Status</label>
-            <select
-              value={filtroStatus}
-              onChange={(e) => setFiltroStatus(e.target.value)}
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            >
-              <option value="">Todos</option>
-              <option value="sent">Enviado</option>
-              <option value="failed">Falha</option>
-              <option value="skipped">Ignorado</option>
-            </select>
-          </div>
+      {!carregando && erro ? <div role="alert" className="hx-aviso erro">{erro} <button type="button" className="hx-liga" onClick={() => carregarLogs()}>Tentar novamente</button></div> : null}
+      {!carregando && !erro && logs.length === 0 ? <p className="hx-vazio">{temFiltros ? 'Nenhum envio com esses filtros.' : 'Nenhum envio ainda. O histórico aparece aqui quando a automação começar.'}</p> : null}
 
-          {/* Telefone */}
-          <div className="min-w-[180px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Buscar telefone</label>
-            <input
-              type="text"
-              value={filtroRecipient}
-              onChange={(e) => setFiltroRecipient(e.target.value)}
-              placeholder="Ex: 5511..."
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] placeholder-[#94a3b8] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            />
-          </div>
-
-          {/* Origem */}
-          <div className="min-w-[160px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Origem</label>
-            <select
-              value={filtroSource}
-              onChange={(e) => setFiltroSource(e.target.value)}
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            >
-              <option value="">Todas</option>
-              <option value="automation_center">automation_center</option>
-              <option value="invite_member">invite_member</option>
-              <option value="contract_signed_admin">contract_signed_admin</option>
-              <option value="repertoire_review_released_client">repertoire_review_released_client</option>
-              <option value="legacy_send_invite">legacy_send_invite</option>
-              <option value="legacy_contract_signed">legacy_contract_signed</option>
-            </select>
-          </div>
-
-
-          <button
-            onClick={handleTestContractAutomation}
-            disabled={testingAutomation}
-            className="rounded-full bg-violet-600 px-4 py-2 text-white text-sm font-bold hover:bg-violet-700 disabled:opacity-60"
-          >
-            {testingAutomation ? 'Testando...' : '🧪 Testar contrato assinado'}
-          </button>
-
-          {/* Limpar filtros */}
-          {temFiltros && (
-            <button
-              onClick={limparFiltros}
-              className="rounded-xl border border-[#e2e8f0] px-4 py-2 text-[13px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-            >
-              Limpar filtros
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Loading */}
-      {carregando && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="space-y-3 animate-pulse">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={index} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="h-3 w-20 rounded bg-slate-200" />
-                <div className="mt-3 h-4 w-48 rounded bg-slate-200" />
-                <div className="mt-2 h-3 w-full rounded bg-slate-200" />
-              </div>
+      {!carregando && !erro && logs.length > 0 ? (
+        <section aria-label="Histórico de envios" className="hx-impressora">
+          <label className="hx-telex-todos"><input type="checkbox" checked={selectedIds.length === logs.length && logs.length > 0} onChange={handleSelectAll} />Selecionar todos ({logs.length})</label>
+          {selectedIds.length > 0 ? (
+            <div className="hx-telex-lote"><b>{selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}</b>
+              <button type="button" className="hx-liga" onClick={handleBulkRetry} disabled={isProcessing}>{isProcessing ? 'Processando...' : 'Tentar novamente'}</button>
+              <button type="button" className="hx-liga perigo" onClick={handleDeleteSelected} disabled={isProcessing}>Excluir</button>
+              <button type="button" className="hx-liga" onClick={() => setSelectedIds([])}>Limpar seleção</button>
+            </div>
+          ) : null}
+          <ol>
+            {logs.slice(0, visibleCount).map((log) => (
+              <LogCard key={log.id} log={log} onVerDetalhes={setLogSelecionado} onRetrySuccess={() => { invalidateCache('automation:logs'); carregarLogs(); }} isSelected={selectedIds.includes(log.id)} onToggle={handleToggle} />
             ))}
-          </div>
+          </ol>
         </section>
-      )}
+      ) : null}
+      {!carregando && !erro && logs.length > visibleCount ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}>Mostrar mais {Math.min(PAGE_SIZE, logs.length - visibleCount)} de {logs.length - visibleCount}</button> : null}
 
-      {/* Error */}
-      {!carregando && erro && (
-        <section className="rounded-[24px] border border-red-200 bg-red-50 p-8 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mb-2 text-[32px]">⚠️</div>
-          <p className="text-[15px] font-bold text-red-700">{erro}</p>
-          <button
-            onClick={() => carregarLogs()}
-            className="mt-4 rounded-full border border-red-300 px-5 py-2 text-[13px] font-bold text-red-700 transition hover:bg-red-100"
-          >
-            Tentar novamente
-          </button>
-        </section>
-      )}
-
-      {/* Empty State */}
-      {!carregando && !erro && logs.length === 0 && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mx-auto max-w-md">
-            <div className="mb-4 text-[48px]">📊</div>
-            <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              {temFiltros ? 'Nenhum log com esses filtros' : 'Nenhum disparo registrado'}
-            </h2>
-            <p className="mt-2 text-[14px] leading-6 text-[#64748b]">
-              {temFiltros
-                ? 'Tente ajustar ou limpar os filtros.'
-                : 'Os logs dos disparos automáticos aparecerão aqui assim que o sistema começar a enviar mensagens.'}
-            </p>
-            {temFiltros && (
-              <button
-                onClick={limparFiltros}
-                className="mt-4 rounded-full border border-[#e2e8f0] px-5 py-2 text-[13px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-              >
-                Limpar filtros
-              </button>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Bulk action bar — aparece quando há seleção */}
-      {selectedIds.length > 0 && (
-        <section className="rounded-[20px] border border-violet-200 bg-violet-50 p-4 shadow-[0_4px_12px_rgba(109,40,217,0.08)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-[14px] font-bold text-violet-900">
-                {selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}
-              </span>
-              <button
-                onClick={() => setSelectedIds([])}
-                className="rounded-full border border-violet-300 px-3 py-1 text-[12px] font-bold text-violet-700 transition hover:bg-violet-100"
-              >
-                Limpar seleção
-              </button>
-            </div>
-
-            <button
-              onClick={handleBulkRetry}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2 text-[13px] font-bold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isProcessing ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Processando...
-                </>
-              ) : (
-                <>
-                  🔄 Tentar novamente selecionados
-                </>
-              )}
-            </button>
-            <button
-              onClick={handleDeleteSelected}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-2 rounded-full border border-red-300 bg-red-50 px-5 py-2 text-[13px] font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Excluir selecionados
-            </button>
-          </div>
-        </section>
-      )}
-
-      {!carregando && !erro && logs.length > 0 && (
-        <section className="rounded-[20px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="text-[12px] font-black uppercase tracking-[0.08em] text-[#475569]">
-            Limpar logs antigos
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={() => handleCleanupLogs('failed')} className="rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">Excluir falhas &gt; 30 dias</button>
-            <button onClick={() => handleCleanupLogs('sent')} className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Excluir enviados &gt; 30 dias</button>
-            <button onClick={() => handleCleanupLogs('')} className="rounded-full border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">Excluir todos filtrados &gt; 30 dias</button>
-          </div>
-        </section>
-      )}
-
-      {/* Checkbox "Selecionar todos" */}
-      {!carregando && !erro && logs.length > 0 && (
-        <div className="flex items-center gap-2 px-1">
-          <input
-            type="checkbox"
-            checked={selectedIds.length === logs.length && logs.length > 0}
-            onChange={handleSelectAll}
-            className="h-4 w-4 rounded border-slate-300 accent-violet-600"
-            aria-label="Selecionar todos os logs"
-          />
-          <span className="text-[13px] text-[#64748b]">
-            Selecionar todos ({logs.length})
-          </span>
+      <details className="hx-indice">
+        <summary>Teste e limpeza</summary>
+        <div className="hx-acoes pb-3">
+          <button type="button" className="hx-liga" onClick={handleTestContractAutomation} disabled={testingAutomation}>{testingAutomation ? 'Testando...' : 'Testar contrato assinado'}</button>
+          {!carregando && !erro && logs.length > 0 ? <>
+            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('failed')}>Excluir falhas &gt; 30 dias</button>
+            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('sent')}>Excluir enviados &gt; 30 dias</button>
+            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('')}>Excluir todos filtrados &gt; 30 dias</button>
+          </> : null}
         </div>
-      )}
-
-      {/* Logs List */}
-      {!carregando && !erro && logs.length > 0 && (
-        <section className="space-y-4">
-          {logs.slice(0, visibleCount).map((log) => (
-            <LogCard
-              key={log.id}
-              log={log}
-              onVerDetalhes={setLogSelecionado}
-              onRetrySuccess={() => {
-                invalidateCache('automation:logs');
-                carregarLogs();
-              }}
-              isSelected={selectedIds.includes(log.id)}
-              onToggle={handleToggle}
-            />
-          ))}
-          {logs.length > visibleCount && (
-            <div className="flex justify-center pt-2">
-              <button
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="rounded-full border border-slate-300 px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50"
-              >
-                Carregar mais ({Math.min(PAGE_SIZE, logs.length - visibleCount)} de {logs.length - visibleCount})
-              </button>
-            </div>
-          )}
-        </section>
-      )}
+      </details>
 
       {/* Modal de detalhes */}
       {logSelecionado && (

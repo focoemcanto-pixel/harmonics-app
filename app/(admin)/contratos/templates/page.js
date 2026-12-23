@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import { useAppToast } from '@/components/ui/ToastProvider';
 import { useConfirm } from '@/hooks/useConfirm';
 import PrepareDynamicFieldsModal from '@/components/contratos/PrepareDynamicFieldsModal';
@@ -492,49 +490,24 @@ export default function ContractTemplatesPage() {
   }, [templates]);
 
   return (
-    <AdminShell pageTitle="Templates de contrato" activeItem="contratos">
+    <AdminShell pageTitle="Modelos de contrato" activeItem="contratos">
       <div className="space-y-5 md:space-y-6">
-        <AdminPageHero
-          badge="Contratos"
-          title="Templates de contrato"
-          subtitle="Gerencie os modelos-base usados nos pré-contratos."
-          actions={(
-            <button
-              type="button"
-              onClick={iniciarNovo}
-              data-tour="template-new-button"
-              className="rounded-2xl bg-violet-600 px-5 py-3 text-sm font-black text-white shadow-[0_14px_28px_rgba(124,58,237,0.35)] transition hover:bg-violet-700"
-            >
-              Novo template
-            </button>
-          )}
-        />
-
-        <section className="grid gap-3 md:grid-cols-3">
-          <article className="rounded-[24px] border border-[#e4e7ec] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#64748b]">Total</p>
-            <p className="mt-2 text-3xl font-black tracking-[-0.04em] text-[#0f172a]">{totais.total}</p>
-          </article>
-          <article className="rounded-[24px] border border-[#e4e7ec] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#64748b]">Ativos</p>
-            <p className="mt-2 text-3xl font-black tracking-[-0.04em] text-emerald-600">{totais.ativos}</p>
-          </article>
-          <article className="rounded-[24px] border border-[#e4e7ec] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#64748b]">Defaults</p>
-            <p className="mt-2 text-3xl font-black tracking-[-0.04em] text-violet-700">{totais.defaults}</p>
-          </article>
-        </section>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div><h1 className="hx-titulo hidden md:block">Modelos de contrato</h1><p className="text-[17px] leading-snug text-slate-500">{totais.ativos} de {totais.total} ativos, {totais.defaults} padrão. São a base dos pré-contratos.</p></div>
+          <button type="button" onClick={iniciarNovo} data-tour="template-new-button" className="hx-laca">Novo modelo</button>
+        </header>
 
         <div className="md:hidden">
-          <AdminSegmentTabs items={MOBILE_TABS} active={mobileTab} onChange={setMobileTab} />
+          <div className="hx-chave" role="group" aria-label="Seções dos modelos">{MOBILE_TABS.map((tab) => <button key={tab.key} type="button" aria-pressed={mobileTab === tab.key} onClick={() => setMobileTab(tab.key)}>{tab.label}</button>)}</div>
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
           {(mobileTab === 'lista' || mobileTab === 'form') && (
             <section className={`rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${mobileTab !== 'lista' ? 'hidden md:block' : ''}`}>
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <h2 className="text-[22px] font-black tracking-[-0.03em] text-[#0f172a]">Lista de templates</h2>
+                <h2 className="text-[22px] font-black tracking-[-0.03em] text-[#0f172a]">Modelos</h2>
                 <input
+                  aria-label="Buscar modelo"
                   type="search"
                   value={busca}
                   onChange={(event) => setBusca(event.target.value)}
@@ -551,63 +524,22 @@ export default function ContractTemplatesPage() {
               )}
 
               {!carregando && !erro && templatesFiltrados.length > 0 && (
-                <div className="mt-5 space-y-3">
+                <ul className="hx-carimbos">
                   {templatesFiltrados.map((template) => (
-                    <article
-                      key={template.id}
-                      className="rounded-[22px] border border-[#e2e8f0] bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-[17px] font-black text-[#0f172a]">{template.name || 'Sem nome'}</h3>
-                          <p className="mt-1 text-xs font-semibold text-[#64748b]">slug: {template.slug || '—'}</p>
+                    <li key={template.id} data-inativo={template.is_active === false || undefined}>
+                      <details name="modelos">
+                        <summary><i aria-hidden="true">{(template.name || '?').replace(/^contrato( de| do| da)?\s+/i, '').slice(0, 2)}</i><span className="min-w-0"><b>{template.name || 'Sem nome'}</b><small>{template.is_default ? 'Padrão, ' : ''}{template.is_active !== false ? 'ativo' : 'inativo'}</small></span></summary>
+                        <p className="hx-obs">{template.description || 'Sem descrição.'}</p>
+                        <p className="text-[15px] text-slate-500">{template.slug || '—'}. Atualizado em {formatDateTime(template.updated_at || template.created_at)}</p>
+                        <div className="hx-acoes">
+                          <button type="button" className="hx-laca" onClick={() => iniciarEdicao(template)}>Editar</button>
+                          <button type="button" className="hx-liga" onClick={() => alternarStatus(template)}>{template.is_active !== false ? 'Inativar' : 'Ativar'}</button>
+                          <button type="button" className="hx-liga perigo" disabled={excluindoId === template.id} onClick={() => excluirTemplate(template)}>{excluindoId === template.id ? 'Excluindo...' : 'Excluir'}</button>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-3 py-1 text-[11px] font-black ${template.is_active !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
-                            {template.is_active !== false ? 'Ativo' : 'Inativo'}
-                          </span>
-                          <span className={`rounded-full px-3 py-1 text-[11px] font-black ${template.is_default ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>
-                            {template.is_default ? 'Default' : 'Não default'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <p className="mt-3 line-clamp-2 text-sm text-[#475569]">{template.description || 'Sem descrição'}</p>
-
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e8f0] pt-3">
-                        <p className="text-xs font-semibold text-[#64748b]">
-                          Atualizado em {formatDateTime(template.updated_at || template.created_at)}
-                        </p>
-
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => iniciarEdicao(template)}
-                            className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-700 transition hover:bg-violet-100"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => alternarStatus(template)}
-                            className="rounded-xl border border-[#e4e7ec] bg-white px-3 py-1.5 text-xs font-black text-[#334155] transition hover:bg-slate-50"
-                          >
-                            {template.is_active !== false ? 'Inativar' : 'Ativar'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={excluindoId === template.id}
-                            onClick={() => excluirTemplate(template)}
-                            className="rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-black text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {excluindoId === template.id ? 'Excluindo...' : 'Excluir'}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                      </details>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </section>
           )}
@@ -615,7 +547,7 @@ export default function ContractTemplatesPage() {
           <section data-tour="template-form-card" className={`rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${mobileTab !== 'form' ? 'hidden md:block' : ''}`}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[22px] font-black tracking-[-0.03em] text-[#0f172a]">
-                {editandoId ? 'Editar template' : 'Novo template'}
+                {editandoId ? 'Editar modelo' : 'Novo modelo'}
               </h2>
               {editandoId && (
                 <button

@@ -6,8 +6,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSectionTitle from '@/components/admin/AdminSectionTitle';
 import DeleteConfirmModal from '@/components/ui/DeleteConfirmModal';
 import PaymentProofSignedButton from '@/components/payments/PaymentProofSignedButton';
 import BulkActionBar from '@/components/ui/BulkActionBar';
@@ -51,14 +49,6 @@ function normalizeEntryStatus(status) {
   if (raw === 'em_analise' || raw === 'analysis' || raw === 'analyzing') return 'Em análise';
   if (raw === 'pending' || raw === 'pendente') return 'Pendente';
   return status || 'Pendente';
-}
-
-function getPaymentTone(status) {
-  const s = String(status || '').trim().toLowerCase();
-  if (s === 'pago') return 'emerald';
-  if (s === 'parcial') return 'amber';
-  if (s === 'pendente') return 'red';
-  return 'slate';
 }
 
 function isPastDate(dateValue) {
@@ -120,51 +110,6 @@ function PaymentPill({ tone = 'slate', children }) {
     >
       {children}
     </span>
-  );
-}
-
-function MetricTooltip({ text }) {
-  return (
-    <span
-      title={text}
-      aria-label={text}
-      className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current/30 text-[10px] font-black opacity-70"
-    >
-      ?
-    </span>
-  );
-}
-
-function FinanceMetricCard({
-  label,
-  value,
-  tooltip,
-  tone = 'neutral',
-  highlight = false,
-}) {
-  const tones = {
-    neutral: 'text-slate-900',
-    revenue: 'text-blue-700',
-    received: 'text-emerald-700',
-    open: 'text-amber-700',
-    costs: 'text-rose-700',
-    profit: 'text-violet-700',
-  };
-
-  return (
-    <article
-      className={`rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.04)] transition-transform duration-200 hover:scale-[1.02] ${
-        highlight ? 'min-w-[320px] md:min-w-0 md:col-span-2 xl:col-span-1' : 'min-w-[260px] md:min-w-0'
-      }`}
-    >
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>{label}</span>
-        <MetricTooltip text={tooltip} />
-      </div>
-      <div className={`mt-3 text-3xl font-bold tracking-tight ${tones[tone] || tones.neutral}`}>
-        {value}
-      </div>
-    </article>
   );
 }
 
@@ -284,6 +229,7 @@ function PagamentosPageContent() {
   const [feedback, setFeedback] = useState(null);
 
   const [busca, setBusca] = useState('');
+  const [limite, setLimite] = useState(12);
   const [statusFiltro, setStatusFiltro] = useState('todos');
   const [somentePendentes, setSomentePendentes] = useState(false);
   const [somenteAguardandoValidacao, setSomenteAguardandoValidacao] = useState(false);
@@ -1210,7 +1156,7 @@ function PagamentosPageContent() {
   if (carregando) {
     return (
       <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
-      <nav aria-label="Visões do financeiro" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[#e4e7ec] bg-white p-1 text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] [scrollbar-width:none]"><span aria-current="page" className="shrink-0 whitespace-nowrap rounded-full bg-[#0c0d12] px-4 py-2 font-medium text-white">Pagamentos / Legado</span><Link href="/pagamentos/operacional" className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-medium text-[#586174] transition hover:bg-[#f6f7f9] hover:text-[#0c0d12]">Caixa &amp; Compromissos — novo financeiro</Link></nav>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <div className="animate-pulse space-y-4">
             <div className="h-5 w-52 rounded bg-slate-200" />
@@ -1227,13 +1173,9 @@ function PagamentosPageContent() {
 
   return (
     <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
-      <nav aria-label="Visões do financeiro" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[#e4e7ec] bg-white p-1 text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] [scrollbar-width:none]"><span aria-current="page" className="shrink-0 whitespace-nowrap rounded-full bg-[#0c0d12] px-4 py-2 font-medium text-white">Pagamentos / Legado</span><Link href="/pagamentos/operacional" className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-medium text-[#586174] transition hover:bg-[#f6f7f9] hover:text-[#0c0d12]">Caixa &amp; Compromissos — novo financeiro</Link></nav>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
       <div className="space-y-5">
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Pagamentos"
-          subtitle="Resumo do filtro atual."
-        />
+        <h1 className="hx-titulo hidden md:block">Pagamentos</h1>
 
         {feedback ? (
           <FeedbackBanner
@@ -1242,179 +1184,42 @@ function PagamentosPageContent() {
           />
         ) : null}
 
-        <section className="space-y-4 rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-[#0f172a]">Resumo financeiro</h2>
-              <p className="text-sm text-muted-foreground">
-                Leitura orientada à decisão: receita contratada, caixa realizado, custos e resultado.
-              </p>
-            </div>
-            <div className="inline-flex rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-1">
-              <button
-                type="button"
-                onClick={() => setFinanceViewMode('previsto')}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                  financeViewMode === 'previsto' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-slate-500'
-                }`}
-              >
-                Previsto
-              </button>
-              <button
-                type="button"
-                onClick={() => setFinanceViewMode('realizado')}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                  financeViewMode === 'realizado' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-slate-500'
-                }`}
-              >
-                Realizado
-              </button>
-            </div>
+        <div className="hx-caixa-registradora">
+        <section className="hx-registradora" aria-label="Resumo do filtro">
+          <div className="hx-chave" role="group" aria-label="Base do resultado">
+            {[['previsto', 'Previsto'], ['realizado', 'Realizado']].map(([id, nome]) => <button key={id} type="button" aria-pressed={financeViewMode === id} onClick={() => setFinanceViewMode(id)}>{nome}</button>)}
           </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🔵 Receita</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Receita contratada"
-                  value={formatMoney(resumo.receitaContratada)}
-                  tooltip="Soma dos valores dos contratos"
-                  tone="revenue"
-                  highlight
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Recebido"
-                  value={formatMoney(resumo.recebido)}
-                  tooltip="Pagamentos confirmados"
-                  tone="received"
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Em aberto"
-                  value={formatMoney(resumo.emAberto)}
-                  tooltip="Valor ainda não recebido"
-                  tone="open"
-                />
-              </div>
-            </div>
+          <div className="hx-registradora-visor">
+            <span>{financeViewMode === 'previsto' ? 'Lucro previsto (receita menos custos)' : 'Lucro realizado (base recebida)'}</span>
+            <strong>{formatMoney(financeViewMode === 'previsto' ? resumo.lucroPrevisto : resumo.lucroRealizado)}</strong>
           </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🟡 Custos</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start md:col-span-1">
-                <FinanceMetricCard
-                  label="Custos totais"
-                  value={formatMoney(resumo.custosTotais)}
-                  tooltip="Soma dos custos dos eventos"
-                  tone="costs"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🟣 Resultado</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Lucro previsto"
-                  value={formatMoney(resumo.lucroPrevisto)}
-                  tooltip="Receita - custos"
-                  tone="profit"
-                  highlight
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Lucro realizado"
-                  value={formatMoney(resumo.lucroRealizado)}
-                  tooltip="Recebido (base confirmada)"
-                  tone="profit"
-                />
-              </div>
-              <div className="hidden md:block" />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Modo selecionado: {financeViewMode === 'previsto' ? 'Previsto (base contratos)' : 'Realizado (base pagamentos)'}.
-            </p>
+          <dl>
+            {[['Contratado', resumo.receitaContratada], ['Recebido', resumo.recebido], ['Em aberto', resumo.emAberto], ['Custos', resumo.custosTotais]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{formatMoney(valor)}</dd></div>)}
+          </dl>
+          <div className="hx-registradora-teclas">
+            <button type="button" className="hx-tecla hx-bt" onClick={() => abrirModalPagamentoManual()}>Inserir pagamento</button>
+            <button type="button" className="hx-tecla hx-bt" onClick={abrirModalCustosPadrao}>Custos padrão</button>
           </div>
         </section>
 
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <AdminSectionTitle
-            title="Controle financeiro"
-            subtitle="Filtre os eventos e acompanhe a fotografia financeira consolidada e o histórico real de entradas."
-          />
-
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => abrirModalPagamentoManual()}
-              className="rounded-[18px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white"
-            >
-              Inserir pagamento
-            </button>
-            <button
-              type="button"
-              onClick={abrirModalCustosPadrao}
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-            >
-              Custos padrão
-            </button>
+        <section aria-label="Pagamentos por evento" className="min-w-0">
+          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+            <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente ou local" autoComplete="off" /></label>
+            <label className="hx-campo">Mostrar
+              <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value)}>
+                <option value="todos">Todos</option>
+                <option value="pago">Pago</option>
+                <option value="parcial">Parcial</option>
+                <option value="pendente">Pendente</option>
+              </select>
+            </label>
+          </div>
+          <div className="hx-acoes mb-3">
+            <button type="button" className="hx-liga" aria-pressed={somentePendentes} onClick={() => setSomentePendentes((prev) => !prev)}>{somentePendentes ? 'Ver todos' : 'Só pendentes'}</button>
+            <button type="button" className="hx-liga" aria-pressed={somenteAguardandoValidacao} onClick={() => setSomenteAguardandoValidacao((prev) => !prev)}>{somenteAguardandoValidacao ? 'Ver sem comprovante também' : 'Comprovantes a validar'}</button>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por cliente, local, tipo..."
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            />
-
-            <select
-              value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value)}
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            >
-              <option value="todos">Todos os status</option>
-              <option value="pago">Pago</option>
-              <option value="parcial">Parcial</option>
-              <option value="pendente">Pendente</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setSomentePendentes((prev) => !prev)}
-              className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                somentePendentes
-                  ? 'bg-[#0c0d12] text-white'
-                  : 'border border-[#e4e7ec] bg-white text-[#0f172a]'
-              }`}
-            >
-              {somentePendentes ? 'Mostrando apenas pendentes' : 'Filtrar apenas pendentes'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSomenteAguardandoValidacao((prev) => !prev)}
-              className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                somenteAguardandoValidacao
-                  ? 'bg-amber-500 text-white shadow-[0_12px_28px_rgba(245,158,11,0.18)]'
-                  : 'border border-[#e4e7ec] bg-white text-[#0f172a]'
-              }`}
-            >
-              {somenteAguardandoValidacao
-                ? 'Somente aguardando validação'
-                : 'Pendências de comprovante'}
-            </button>
-          </div>
-
-          <div className="mt-6 space-y-4">
+          <div>
             {!carregando && pagamentosFiltrados.length === 0 && events.length === 0 && payments.length === 0 ? (
               <SmartEmptyState
                 icon="💰"
@@ -1431,109 +1236,23 @@ function PagamentosPageContent() {
                 Nenhum pagamento encontrado com esse filtro.
               </div>
             ) : (
-              pagamentosFiltrados.map((item) => {
-                const tone = getPaymentTone(item.paymentStatus);
+              <ol className="hx-fita">
+              {pagamentosFiltrados.slice(0, limite).map((item) => {
                 const visualState = getPaymentVisualState(item);
                 const historicoAberto = String(historicoAbertoId) === String(item.id);
 
                 return (
-                  <div
-                    key={item.id}
-                    className={`rounded-[24px] border p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${visualState.cardClass}`}
-                  >
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                      <div className="min-w-0">
-                        <div className="text-[20px] font-black tracking-[-0.03em] text-[#0f172a]">
-                          {item.client_name || 'Evento sem cliente'}
-                        </div>
-
-                        <div className="mt-1 text-[14px] font-semibold text-[#64748b]">
-                          {item.event_type || 'Evento'} • {formatDateBR(item.event_date)} • {item.location_name || 'Local não informado'}
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <PaymentPill tone={visualState.tone}>
-                            {visualState.label}
-                          </PaymentPill>
-
-                          <PaymentPill tone={tone}>
-                            {item.paymentStatus}
-                          </PaymentPill>
-
-                          <PaymentPill tone="slate">
-                            {item.formation || 'Sem formação'}
-                          </PaymentPill>
-
-                          <PaymentPill tone={item.paymentEntries.length > 0 ? 'blue' : 'slate'}>
-                            {item.paymentEntries.length > 0
-                              ? `${item.paymentEntries.length} lançamento(s)`
-                              : 'Sem histórico'}
-                          </PaymentPill>
-
-                          {item.pendenciasValidacaoCount > 0 ? (
-                            <PaymentPill tone="amber">
-                              {item.pendenciasValidacaoCount === 1
-                                ? '1 comprovante aguardando validação'
-                                : `${item.pendenciasValidacaoCount} lançamentos em análise`}
-                            </PaymentPill>
-                          ) : null}
-                        </div>
-
-                        <div className="mt-4 text-[13px] font-semibold leading-6 text-[#64748b]">
-                          <div>
-                            <strong>Último pagamento:</strong>{' '}
-                            {item.ultimoPagamento?.payment_date
-                              ? formatDateBR(item.ultimoPagamento.payment_date)
-                              : '-'}
-                          </div>
-                          <div>
-                            <strong>Última forma:</strong>{' '}
-                            {formatPaymentMethod(item.ultimoPagamento?.payment_method)}
-                          </div>
-                          <div>
-                            <strong>Atualizado em:</strong>{' '}
-                            {item.updated_at
-                              ? new Date(item.updated_at).toLocaleDateString('pt-BR')
-                              : '-'}
-                          </div>
-                          {item.pendenciaMaisAntiga?.payment_date ? (
-                            <div>
-                              <strong>Pendência mais antiga:</strong>{' '}
-                              {formatDateBR(item.pendenciaMaisAntiga.payment_date)}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="grid w-full gap-3 md:grid-cols-2 xl:w-[430px]">
-                        <div className="rounded-[18px] border border-[#e8edf5] bg-[#f8fafc] px-4 py-4 text-[13px] text-[#475569]">
-                          <div>
-                            <strong>Bruto:</strong> {formatMoney(item.bruto)}
-                          </div>
-                          <div className="mt-1">
-                            <strong>Custos:</strong> {formatMoney(item.custos)}
-                          </div>
-                          <div className="mt-1 font-semibold text-violet-700">
-                            Líquido: {formatMoney(item.liquido)}
-                          </div>
-                          <div className="mt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748b]">
-                            {resolveCostsSourceLabel(item.costsSource)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-[18px] border border-[#e8edf5] bg-[#f8fafc] px-4 py-4 text-[13px] text-[#475569]">
-                          <div>
-                            <strong>Quitado:</strong> {formatMoney(item.quitado)}
-                          </div>
-                          <div className="mt-1">
-                            <strong>Histórico:</strong> {formatMoney(item.totalHistorico)}
-                          </div>
-                          <div className="mt-1 font-semibold text-amber-700">
-                            Em aberto: {formatMoney(item.aberto)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                  <li key={item.id} data-tom={item.aberto > 0 ? 'aberto' : 'pago'}>
+                    <details name="pagamentos">
+                    <summary>
+                      <b>{item.client_name || 'Evento sem cliente'}</b><i aria-hidden="true" /><strong>{formatMoney(item.aberto > 0 ? item.aberto : item.quitado)}</strong>
+                      <small>{[formatDateBR(item.event_date), item.location_name].filter(Boolean).join(', ')}</small>
+                      <em>{item.pendenciasValidacaoCount > 0 ? 'Validar comprovante' : item.aberto > 0 ? 'em aberto' : 'recebido'}</em>
+                    </summary>
+                    <div className="hx-fita-corpo">
+                    <dl className="hx-dados">
+                      {[['Bruto', formatMoney(item.bruto)], ['Custos', formatMoney(item.custos)], ['Líquido', formatMoney(item.liquido)], ['Quitado', formatMoney(item.quitado)], ['Histórico', formatMoney(item.totalHistorico)], ['Em aberto', formatMoney(item.aberto)], ['Situação', [visualState.label, item.paymentStatus].filter((v, k, l) => v && l.indexOf(v) === k).join(', ')], ['Formação', item.formation || '-'], ['Último pagamento', item.ultimoPagamento?.payment_date ? `${formatDateBR(item.ultimoPagamento.payment_date)}, ${formatPaymentMethod(item.ultimoPagamento?.payment_method)}` : '-'], ['Origem dos custos', resolveCostsSourceLabel(item.costsSource)], ['Atualizado em', item.updated_at ? new Date(item.updated_at).toLocaleDateString('pt-BR') : '-'], ...(item.pendenciaMaisAntiga?.payment_date ? [['Pendência mais antiga', formatDateBR(item.pendenciaMaisAntiga.payment_date)]] : [])].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+                    </dl>
 
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button
@@ -1699,12 +1418,17 @@ function PagamentosPageContent() {
                         )}
                       </div>
                     ) : null}
-                  </div>
+                    </div>
+                    </details>
+                  </li>
                 );
-              })
+              })}
+              </ol>
             )}
+            {pagamentosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt mt-4 w-full" onClick={() => setLimite(limite + 20)}>Mostrar mais {Math.min(20, pagamentosFiltrados.length - limite)} de {pagamentosFiltrados.length - limite}</button> : null}
           </div>
         </section>
+        </div>
 
         <BulkActionBar
           selectedCount={selectedIds.length}

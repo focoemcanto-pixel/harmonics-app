@@ -705,56 +705,13 @@ export default function AvaliacaoCard({ item }) {
 
   return (
     <>
-      <article className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50/80 p-6 shadow-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-violet-100/40 blur-2xl" />
-
-        <div className="relative flex h-full flex-col gap-4">
-          <div className="mx-auto w-full max-w-[360px]">
-            <TestimonialArt
-              item={item}
-              coupleName={coupleName}
-              eventName={eventName}
-              testimonial={testimonial}
-              stars={stars}
-              format={ART_FORMATS[1]}
-              templateId={autoDecision.selectedTemplateId}
-              fit={resolveTemplateSelection({
-                text: testimonial,
-                format: ART_FORMATS[1],
-                preferredTemplateId: autoDecision.selectedTemplateId,
-              }).fitResult}
-              exportId={`${exportElementId}-list`}
-              compact
-            />
-          </div>
-
-          <div className="space-y-3 text-xs text-slate-500">
-            <p className="font-semibold uppercase tracking-[0.15em] text-violet-600">
-              Sugestão: {(TEMPLATE_OPTIONS.find((template) => template.id === autoDecision.selectedTemplateId) || TEMPLATE_OPTIONS[0]).label}
-            </p>
-            <p className="line-clamp-2">{testimonial}</p>
-          </div>
-
-          <div className="mt-auto grid gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-            >
-              {copyStatus === 'done'
-                ? 'Legenda copiada!'
-                : copyStatus === 'error'
-                  ? 'Falha ao copiar'
-                  : 'Copiar legenda'}
-            </button>
-            <button
-              type="button"
-              onClick={openModal}
-              className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm font-semibold text-violet-700 transition hover:border-violet-300 hover:bg-violet-100"
-            >
-              Gerar arte
-            </button>
-          </div>
+      <article className="hx-depoimento">
+        <p className="hx-estrelas" aria-label={`Nota ${item?.rating || 0} de 5`}>{'★'.repeat(Math.round(Number(item?.rating) || 0))}<span>{'★'.repeat(5 - Math.min(5, Math.round(Number(item?.rating) || 0)))}</span></p>
+        <blockquote data-vazio={!item?.testimonial?.trim() || undefined}>{item?.testimonial?.trim() || 'Deixou a nota, sem comentário.'}</blockquote>
+        <p className="hx-assina">{coupleName}<small>{[eventName, item?.would_recommend ? 'Recomendaria' : ''].filter(Boolean).join('. ')}</small></p>
+        <div className="hx-acoes">
+          <button type="button" className="hx-laca" onClick={openModal}>Gerar arte</button>
+          <button type="button" className="hx-liga" onClick={handleCopy}>{copyStatus === 'done' ? 'Legenda copiada!' : copyStatus === 'error' ? 'Falha ao copiar' : 'Copiar legenda'}</button>
         </div>
       </article>
 
@@ -762,7 +719,7 @@ export default function AvaliacaoCard({ item }) {
         <div className="fixed inset-0 z-[180] flex items-end justify-center bg-[rgba(15,23,42,0.6)] p-4 backdrop-blur-[4px] md:items-center" role="dialog" aria-modal="true">
           <div className="absolute inset-0" onClick={() => setModalOpen(false)} />
 
-          <div className="relative z-10 w-full max-w-5xl rounded-3xl border border-white/30 bg-white p-6 shadow-2xl">
+          <div className="relative z-10 max-h-full w-full max-w-5xl overflow-y-auto overscroll-contain rounded-3xl border border-white/30 bg-white p-6 shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-600">Gerador profissional</p>

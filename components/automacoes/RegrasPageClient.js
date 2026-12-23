@@ -985,74 +985,28 @@ export default function RegrasPageClient() {
     <div className="space-y-6 pb-8">
       <AutomationBackLink />
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="text-xs font-bold uppercase tracking-[0.22em] text-violet-600">AUTOMAÇÃO</div>
-        <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-950">Regras rápidas</h1>
-        <p className="mt-3 max-w-3xl text-base text-slate-500">
-          Ative automações prontas para contratos, escalas, repertórios e financeiro sem precisar configurar lógica técnica.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <button onClick={abrirCriarAvancado} className="rounded-full bg-violet-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-violet-700">
-            Nova regra avançada
-          </button>
-          <Link href="/automacoes/templates" className="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
-            Ver templates
-          </Link>
-          <Link href="/automacoes/logs" className="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
-            Ver logs
-          </Link>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="hx-titulo">Regras</h1>
+          <p className="mt-1 text-[17px] leading-snug text-slate-500">{regrasAtivas.length} ligadas: {gatilhosInstantaneos.length} na hora e {gatilhosProgramados.length} programadas.</p>
         </div>
-      </section>
+        <div className="hx-acoes">
+          <button type="button" className="hx-laca" onClick={abrirCriarAvancado}>Nova regra</button>
+          <button type="button" className="hx-liga" onClick={() => setManualModalAberto(true)}>Enviar agora</button>
+        </div>
+      </header>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-400">Regras ativas</div>
-          <div className="mt-2 text-3xl font-black tracking-tight text-slate-900">{regrasAtivas.length}</div>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Gatilhos instantâneos</div>
-          <div className="mt-2 text-3xl font-black tracking-tight text-emerald-900">{gatilhosInstantaneos.length}</div>
-        </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Gatilhos programados</div>
-          <div className="mt-2 text-3xl font-black tracking-tight text-amber-900">{gatilhosProgramados.length}</div>
-        </div>
-        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-sky-700">Envio manual disponível</div>
-          <div className="mt-2 text-sm font-bold text-sky-900">Sempre ativo para disparos sob demanda</div>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => setVisao('quick')}
-            className={classNames(
-              'rounded-xl px-4 py-2.5 text-sm font-bold',
-              visao === 'quick' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700'
-            )}
-          >
-            Regras rápidas
-          </button>
-          <button
-            onClick={() => setVisao('advanced')}
-            className={classNames(
-              'rounded-xl px-4 py-2.5 text-sm font-bold',
-              visao === 'advanced' ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700'
-            )}
-          >
-            Modo avançado
-          </button>
-        </div>
-      </section>
+      <div className="hx-chave" role="group" aria-label="Modo">
+        <button type="button" aria-pressed={visao === 'quick'} onClick={() => setVisao('quick')}>Regras rápidas</button>
+        <button type="button" aria-pressed={visao === 'advanced'} onClick={() => setVisao('advanced')}>Modo avançado</button>
+      </div>
 
       {visao === 'quick' && (
-        <div className="space-y-6">
+        <div className="hx-chaveiro">
           {QUICK_SECTIONS.map((section) => (
-            <section key={section.id} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-2xl font-black text-slate-950">{section.title}</h2>
-              <p className="mt-1 text-base text-slate-500">{section.description}</p>
-              <div className="mt-5 grid gap-3 lg:grid-cols-2">
+            <section key={section.id} aria-label={section.title}>
+              <h2 title={section.description}>{section.title}</h2>
+              <ul>
                 {section.presets.map((preset) => {
                   const isPaymentReminderPreset = preset.id === 'payment_due_2_days_reminder';
                   const regra = rulesByPreset.get(preset.id);
@@ -1060,24 +1014,11 @@ export default function RegrasPageClient() {
                   const channelName = regra?.channel?.name || 'Canal padrão';
                   const active = isPaymentReminderPreset ? paymentReminderConfig.isEnabled : regra?.is_active || false;
                   return (
-                    <article key={preset.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-lg font-black text-slate-900">{preset.title}</h3>
-                          <p className="mt-1 text-sm text-slate-500">{preset.subtitle}</p>
-                        </div>
-                        <span
-                          className={classNames(
-                            'rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide',
-                            preset.triggerType === 'instant'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-amber-100 text-amber-700'
-                          )}
-                        >
-                          {preset.badge}
-                        </span>
-                      </div>
-
+                    <li key={preset.id} className="hx-interruptor">
+                      <details name="regras">
+                      <summary><b>{preset.title}</b><small>{preset.badge}{regra || isPaymentReminderPreset ? '' : ', sem configurar'}</small></summary>
+                      <div className="hx-interruptor-corpo">
+                      <p className="text-sm text-slate-500">{preset.subtitle}</p>
                       <div className="mt-3 grid gap-1 text-sm text-slate-600">
                         <div>Template: <span className="font-semibold text-slate-800">{isPaymentReminderPreset ? 'Lembrete de quitação D-2' : templateName}</span></div>
                         <div>Canal: <span className="font-semibold text-slate-800">{isPaymentReminderPreset ? 'WhatsApp' : channelName}</span></div>
@@ -1098,6 +1039,7 @@ export default function RegrasPageClient() {
                           <div className="mt-3">
                             <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Mensagem do WhatsApp</label>
                             <textarea
+                              aria-label="Mensagem do WhatsApp"
                               value={paymentReminderConfig.message}
                               onChange={(e) => setPaymentReminderConfig((prev) => ({ ...prev, message: e.target.value }))}
                               rows={5}
@@ -1169,36 +1111,25 @@ export default function RegrasPageClient() {
                               Enviar manualmente
                             </button>
                           )}
-                          <button
-                            onClick={() => regra && toggleAtivo(regra)}
-                            disabled={!regra}
-                            className={classNames(
-                              'rounded-full px-3 py-1.5 text-xs font-bold',
-                              active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600',
-                              !regra && 'opacity-50'
-                            )}
-                          >
-                            {active ? 'Ativo' : 'Inativo'}
-                          </button>
                         </div>
                       )}
-                    </article>
+                      </div>
+                      </details>
+                      {isPaymentReminderPreset ? (
+                        <span className="hx-interruptor-sit">{active ? 'Ligado' : 'Desligado'}</span>
+                      ) : regra ? (
+                        <button type="button" role="switch" aria-checked={active} aria-label={preset.title} onClick={() => toggleAtivo(regra)}><i aria-hidden="true" /></button>
+                      ) : (
+                        <button type="button" className="hx-liga" onClick={() => abrirCriarPreset(preset.id)} aria-label={`Configurar ${preset.title}`}>Configurar</button>
+                      )}
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </section>
           ))}
 
-          <section className="rounded-3xl border border-sky-200 bg-sky-50 p-6">
-            <h2 className="text-2xl font-black text-slate-950">Enviar agora</h2>
-            <p className="mt-1 text-base text-slate-500">Dispare uma mensagem manualmente quando precisar.</p>
-            <button
-              onClick={() => setManualModalAberto(true)}
-              className="mt-4 rounded-full bg-sky-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-sky-700"
-            >
-              Novo envio manual
-            </button>
-          </section>
+          <p className="hx-acoes"><Link href="/automacoes/templates" className="hx-liga">Ver mensagens</Link><Link href="/automacoes/logs" className="hx-liga">Ver envios</Link></p>
         </div>
       )}
 

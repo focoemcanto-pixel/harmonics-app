@@ -3,9 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiError, isPlanBlock, offerUpgrade } from '@/lib/billing/upgrade-prompt';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
-import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { cachedPromise, invalidateCache, readCachedValue } from '@/lib/client/light-cache';
 import { useConfirm } from '@/components/ui/ConfirmDialogProvider';
 import { useAppToast } from '@/components/ui/ToastProvider';
@@ -85,14 +83,6 @@ function formatarData(isoString) {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function StatusBadge({ isActive }) {
-  return isActive ? (
-    <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-700">Ativo</span>
-  ) : (
-    <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-600">Inativo</span>
-  );
 }
 
 function validateForm(form, isEdit = false) {
@@ -311,78 +301,50 @@ export default function CanaisPageClient() {
     <div className="space-y-6">
       <AutomationBackLink />
 
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b93a3]">Canais</div>
-            <h1 className="mt-1 text-[28px] font-black tracking-[-0.03em] text-[#0f172a]">Canais WhatsApp</h1>
-            <p className="mt-2 max-w-2xl text-[14px] font-semibold leading-6 text-[#64748b]">
-              Conecte a API WhatsApp do próprio workspace. O Harmonics organiza os disparos, mas cada cliente pode usar seu provedor preferido.
-            </p>
-          </div>
-          <button type="button" onClick={abrirModalNovo} className="rounded-full bg-violet-600 px-5 py-2.5 text-[14px] font-bold text-white">+ Novo canal</button>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="hx-titulo hidden md:block">Canais</h1>
+          <p className="mt-1 text-[17px] leading-snug text-slate-500">{carregando ? 'Lendo as linhas…' : erro ? 'Não foi possível ler as linhas.' : `${ativos} de ${total} linhas ativas. ${canalPadrao ? `As mensagens saem por ${canalPadrao.name}.` : 'Nenhuma linha padrão.'} ${adminConfigurado ? 'Alertas do admin configurados.' : 'Falta o WhatsApp do admin para alertas.'}`}</p>
         </div>
-      </section>
+        <button type="button" onClick={abrirModalNovo} className="hx-laca">Novo canal</button>
+      </header>
 
-      <section className="grid grid-cols-3 gap-4">
-        <AdminSummaryCard label="Total" value={carregando ? '–' : total} tone="default" />
-        <AdminSummaryCard label="Ativos" value={carregando ? '–' : ativos} tone="success" />
-        <AdminSummaryCard label="Canal padrão" value={carregando ? '–' : canalPadrao ? canalPadrao.name : '—'} tone="accent" />
-      </section>
-
-      <section className="rounded-[20px] border border-[#e4e7ec] bg-white px-5 py-4 text-[13px] text-[#475569]">
-        <span className="font-semibold">Status admin:</span>{' '}
-        <span className={adminConfigurado ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'}>
-          {adminConfigurado ? 'Admin configurado' : 'Admin não configurado'}
-        </span>
-      </section>
-
-      {!carregando && !erro && canais.length === 0 && (
-        <SmartEmptyState
-          eyebrow="Automação"
-          title="Você ainda não conectou um canal WhatsApp."
-          description="Conecte um provedor para liberar convites, lembretes, mensagens operacionais e alertas automáticos dentro do workspace."
-          bullets={['Convites automáticos', 'Lembretes de evento', 'Alertas para administradores', 'Logs de envio']}
-          primaryHref="/automacoes/canais"
-          primaryLabel="Conectar primeiro canal"
-          icon="📲"
-        />
-      )}
+      {!carregando && !erro && canais.length === 0 ? (
+        <div className="hx-central" data-vazia>
+          <p>Nenhuma linha conectada. Ligue um WhatsApp para enviar convites, lembretes e alertas.</p>
+          <button type="button" className="hx-laca" onClick={abrirModalNovo}>Conectar primeiro canal</button>
+        </div>
+      ) : null}
 
       {!carregando && erro && <section className="rounded-[24px] border border-red-200 bg-red-50 p-8">{erro}</section>}
 
       {!carregando && !erro && canais.length > 0 && (
-        <section className="space-y-4">
+        <ul className="hx-central">
           {canais.map((canal) => (
-            <div key={canal.id} className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[16px] font-black text-[#0f172a]">{canal.name}</span>
-                    <StatusBadge isActive={canal.is_active} />
-                    {canal.is_default && <span className="rounded-full bg-violet-600 px-3 py-1 text-[11px] font-bold text-white">Padrão</span>}
+            <li key={canal.id}>
+              <details name="canais">
+                <summary data-ativo={canal.is_active || undefined}><i aria-hidden="true" /><span><b>{canal.name}</b><small>{getProviderLabel(canal.provider)}</small></span><em>{canal.is_default ? 'Padrão' : canal.is_active ? 'Ativo' : 'Inativo'}</em></summary>
+                <div className="hx-central-corpo">
+                  <dl className="hx-dados">
+                    <div><dt>Situação</dt><dd>{canal.is_active ? 'Ativo' : 'Inativo'}</dd></div>
+                    <div><dt>Chave da API</dt><dd>{canal.has_api_key ? 'Configurada' : 'Não configurada'}</dd></div>
+                    <div><dt>Instância</dt><dd>{canal.instance_id || '—'}</dd></div>
+                    <div><dt>WhatsApp do admin</dt><dd>{canal.admin_alert_number || '—'}</dd></div>
+                    <div><dt>Endereço da API</dt><dd className="break-all">{canal.api_url || '—'}</dd></div>
+                    <div><dt>Criado em</dt><dd>{formatarData(canal.created_at)}</dd></div>
+                  </dl>
+                  <div className="hx-acoes">
+                    <button type="button" className="hx-laca" onClick={() => { setCanalParaTestar(canal); setTelefoneTest(''); setToastTest(null); }}>Testar envio</button>
+                    {!canal.is_default ? <button type="button" className="hx-liga" onClick={() => definirPadrao(canal.id)}>Tornar padrão</button> : null}
+                    <button type="button" className="hx-liga" onClick={() => abrirModalEditar(canal)}>Editar</button>
+                    <button type="button" className="hx-liga" onClick={() => toggleAtivo(canal.id, canal.is_active)}>{canal.is_active ? 'Desativar' : 'Ativar'}</button>
+                    <button type="button" className="hx-liga perigo" onClick={() => excluirCanal(canal.id)}>Excluir</button>
                   </div>
-                  <div className="mt-2 text-[13px] text-[#64748b] space-y-0.5">
-                    <div><span className="font-semibold">Provider:</span> {getProviderLabel(canal.provider)}</div>
-                    <div><span className="font-semibold">API URL:</span> {canal.api_url || '—'}</div>
-                    <div><span className="font-semibold">API Key:</span> {canal.has_api_key ? '•••••••• configurada' : 'não configurada'}</div>
-                    <div><span className="font-semibold">Instance ID:</span> {canal.instance_id || '—'}</div>
-                    <div><span className="font-semibold">WhatsApp do admin:</span> {canal.admin_alert_number || '—'}</div>
-                  </div>
-                  <div className="mt-2 text-[12px] text-[#94a3b8]">Criado em {formatarData(canal.created_at)}</div>
                 </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => { setCanalParaTestar(canal); setTelefoneTest(''); setToastTest(null); }} className="rounded-full border border-sky-200 bg-sky-50 px-4 py-1.5 text-[13px] font-bold text-sky-700">Testar envio</button>
-                  {!canal.is_default && <button type="button" onClick={() => definirPadrao(canal.id)} className="rounded-full border border-violet-200 px-4 py-1.5 text-[13px] font-bold text-violet-700">Definir padrão</button>}
-                  <button type="button" onClick={() => abrirModalEditar(canal)} className="rounded-full border border-[#e2e8f0] px-4 py-1.5 text-[13px] font-bold text-[#475569]">Editar</button>
-                  <button type="button" onClick={() => toggleAtivo(canal.id, canal.is_active)} className="rounded-full border border-gray-200 px-4 py-1.5 text-[13px] font-bold text-gray-600">{canal.is_active ? 'Desativar' : 'Ativar'}</button>
-                  <button type="button" onClick={() => excluirCanal(canal.id)} className="rounded-full border border-red-200 px-4 py-1.5 text-[13px] font-bold text-red-700">Excluir</button>
-                </div>
-              </div>
-            </div>
+              </details>
+            </li>
           ))}
-        </section>
+        </ul>
       )}
 
       <AppModal open={modalAberto} onClose={fecharModal} title={editandoId ? 'Editar canal' : 'Novo canal'} maxWidthClass="max-w-2xl" footer={(<div className="flex gap-3 justify-end"><button type="button" onClick={fecharModal} className="rounded-full border border-[#e2e8f0] bg-white px-4 py-2 text-[13px] font-bold text-[#475569]">Cancelar</button><button type="button" onClick={testarConexao} disabled={testandoConexao} className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-[13px] font-bold text-violet-700 disabled:cursor-not-allowed disabled:opacity-60">{testandoConexao ? 'Testando...' : 'Testar conexão'}</button><button type="button" onClick={salvarCanal} disabled={salvando} className="rounded-full bg-violet-600 px-4 py-2 text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">{salvando ? 'Salvando...' : 'Salvar canal'}</button></div>)}>

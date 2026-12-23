@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
 import { cachedPromise, invalidateCache, readCachedValue } from '@/lib/client/light-cache';
 import { useAppToast } from '@/components/ui/ToastProvider';
@@ -96,40 +95,8 @@ function formatarData(isoString) {
   });
 }
 
-function StatusBadge({ isActive }) {
-  return isActive ? (
-    <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-700">
-      Ativo
-    </span>
-  ) : (
-    <span className="rounded-full bg-gray-100 px-3 py-1 text-[11px] font-bold text-gray-600">
-      Inativo
-    </span>
-  );
-}
-
-function ChannelBadge({ channel }) {
-  const labels = { whatsapp: 'WhatsApp', email: 'Email', sms: 'SMS' };
-  return (
-    <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-700">
-      {labels[channel] || channel}
-    </span>
-  );
-}
-
-function RecipientBadge({ recipientType }) {
-  const labels = {
-    musician: 'Músico',
-    client: 'Cliente',
-    team: 'Equipe',
-    admin: 'Admin',
-  };
-  return (
-    <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-      {labels[recipientType] || recipientType}
-    </span>
-  );
-}
+const PARA = { musician: 'Para o músico', client: 'Para o cliente', team: 'Para a equipe', admin: 'Para o admin' };
+const VIA = { whatsapp: 'WhatsApp', email: 'e-mail', sms: 'SMS' };
 
 export default function TemplatesPageClient() {
   const [templates, setTemplates] = useState(() => readCachedValue(TEMPLATES_CACHE_KEY)?.templates || []);
@@ -273,7 +240,6 @@ export default function TemplatesPageClient() {
 
   const total = templates.length;
   const ativos = templates.filter((t) => t.is_active).length;
-  const inativos = total - ativos;
 
   return (
     <div className="space-y-6">
@@ -282,47 +248,10 @@ export default function TemplatesPageClient() {
         <AutomationBackLink />
       </div>
 
-      {/* Hero Section */}
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b93a3]">
-              Templates
-            </div>
-            <h1 className="mt-1 text-[28px] font-black tracking-[-0.03em] text-[#0f172a]">
-              Templates de Mensagens
-            </h1>
-            <p className="mt-2 max-w-3xl text-[15px] leading-7 text-[#64748b]">
-              Gerencie as mensagens automáticas do sistema com variáveis dinâmicas e controle editorial centralizado.
-            </p>
-          </div>
-          <div className="shrink-0">
-            <button
-              onClick={abrirModalNovo}
-              className="rounded-full bg-violet-600 px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-violet-700 active:scale-95"
-            >
-              + Novo template
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Summary Cards */}
-      <section className="grid grid-cols-3 gap-4">
-        <AdminSummaryCard label="Total" value={carregando ? '–' : total} tone="default" />
-        <AdminSummaryCard label="Ativos" value={carregando ? '–' : ativos} tone="success" />
-        <AdminSummaryCard label="Inativos" value={carregando ? '–' : inativos} tone="default" />
-      </section>
-
-      {/* Loading */}
-      {carregando && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mx-auto flex max-w-xs flex-col items-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" />
-            <p className="text-[14px] font-semibold text-[#64748b]">Carregando templates...</p>
-          </div>
-        </section>
-      )}
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="hx-titulo hidden md:block">Mensagens</h1><p className="mt-1 text-[17px] leading-snug text-slate-500">{carregando ? 'Lendo as mensagens…' : erro ? 'Não foi possível ler as mensagens.' : `${ativos} de ${total} em uso. Toque para ler o texto que sai.`}</p></div>
+        <button type="button" onClick={abrirModalNovo} className="hx-laca">Nova mensagem</button>
+      </header>
 
       {/* Error */}
       {!carregando && erro && (
@@ -338,112 +267,28 @@ export default function TemplatesPageClient() {
         </section>
       )}
 
-      {/* Empty State */}
-      {!carregando && !erro && templates.length === 0 && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mx-auto max-w-md">
-            <div className="mb-4 text-[48px]">🎨</div>
-            <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              Nenhum template cadastrado
-            </h2>
-            <p className="mt-2 text-[14px] leading-6 text-[#64748b]">
-              Crie seu primeiro template de mensagem automática para começar a usar o sistema de automação.
-            </p>
-            <div className="mt-6 flex justify-center">
-              <button
-                onClick={abrirModalNovo}
-                className="rounded-full bg-violet-600 px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-violet-700"
-              >
-                Criar primeiro template
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
+      {!carregando && !erro && templates.length === 0 ? <p className="hx-vazio">Nenhuma mensagem ainda. Crie a primeira para usar a automação.</p> : null}
 
-      {/* Templates List */}
-      {!carregando && !erro && templates.length > 0 && (
-        <section className="space-y-4">
-          {templates.map((template) => {
-            const preview =
-              template.body && template.body.length > 150
-                ? template.body.substring(0, 150) + '...'
-                : template.body || '';
-
-            return (
-              <div
-                key={template.id}
-                className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-              >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 flex-1">
-                    {/* Name + status */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[16px] font-black tracking-[-0.02em] text-[#0f172a]">
-                        {template.name}
-                      </span>
-                      <StatusBadge isActive={template.is_active} />
-                    </div>
-
-                    {/* Key */}
-                    <div className="mt-1">
-                      <code className="rounded bg-[#f1f5f9] px-2 py-0.5 text-[12px] font-bold text-[#475569]">
-                        {template.key}
-                      </code>
-                    </div>
-
-                    {/* Channel + recipient pills */}
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <ChannelBadge channel={template.channel} />
-                      <RecipientBadge recipientType={template.recipient_type} />
-                    </div>
-
-                    {/* Body preview */}
-                    <div className="mt-2 line-clamp-3 text-[13px] leading-relaxed text-[#64748b]">
-                      {preview}
-                    </div>
-
-                    {/* Updated at */}
-                    <div className="mt-2 text-[12px] text-[#94a3b8]">
-                      Atualizado em {formatarData(template.updated_at)}
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setTemplateParaTestar(template);
-                        setPreviewVars(MOCK_VARS);
-                        setPreviewRendered(renderTemplatePreview(template.body, MOCK_VARS));
-                      }}
-                      className="rounded-full border border-violet-200 bg-violet-50 px-4 py-1.5 text-[13px] font-bold text-violet-700 transition hover:bg-violet-100"
-                    >
-                      Testar
-                    </button>
-                    <button
-                      onClick={() => abrirModalEditar(template)}
-                      className="rounded-full border border-[#e2e8f0] px-4 py-1.5 text-[13px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => toggleAtivo(template.id, template.is_active)}
-                      className={`rounded-full border px-4 py-1.5 text-[13px] font-bold transition ${
-                        template.is_active
-                          ? 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                          : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                      }`}
-                    >
-                      {template.is_active ? 'Desativar' : 'Ativar'}
-                    </button>
-                  </div>
+      {!carregando && !erro && templates.length > 0 ? (
+        <ul className="hx-telegramas">
+          {templates.map((template) => (
+            <li key={template.id} data-inativo={!template.is_active || undefined}>
+              <details name="mensagens">
+                <summary><span className="min-w-0"><b>{template.name}</b><small>{PARA[template.recipient_type] || template.recipient_type || 'Sem destinatário'}, por {VIA[template.channel] || template.channel}</small></span><em>{template.is_active ? 'Em uso' : 'Parada'}</em></summary>
+                <div className="hx-telegrama">
+                  <p>{template.body || 'Sem texto.'}</p>
+                  <footer>{template.key} <span>Atualizada em {formatarData(template.updated_at)}</span></footer>
                 </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
+                <div className="hx-acoes">
+                  <button type="button" className="hx-laca" onClick={() => abrirModalEditar(template)}>Editar</button>
+                  <button type="button" className="hx-liga" onClick={() => { setTemplateParaTestar(template); setPreviewVars(MOCK_VARS); setPreviewRendered(renderTemplatePreview(template.body, MOCK_VARS)); }}>Testar</button>
+                  <button type="button" className="hx-liga" onClick={() => toggleAtivo(template.id, template.is_active)}>{template.is_active ? 'Desativar' : 'Ativar'}</button>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {/* Modal */}
       <AppModal

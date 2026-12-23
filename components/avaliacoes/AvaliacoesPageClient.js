@@ -1,12 +1,7 @@
 'use client';
 
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { useEffect, useMemo, useState } from 'react';
 import AvaliacaoCard from '@/components/avaliacoes/AvaliacaoCard';
-
-function SummaryCard({ label, value, helper }) {
-  return <AdminSummaryCard label={label} value={value} helper={helper} />;
-}
 
 export default function AvaliacoesPageClient() {
   const [reviews, setReviews] = useState([]);
@@ -41,6 +36,9 @@ export default function AvaliacoesPageClient() {
     loadReviews();
   }, []);
 
+  const [pagina, setPagina] = useState(0);
+  const atual = reviews[pagina];
+
   const average = useMemo(() => {
     if (!reviews.length) return '0.0';
     const total = reviews.reduce((sum, item) => sum + Number(item.rating || 0), 0);
@@ -52,50 +50,25 @@ export default function AvaliacoesPageClient() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-7 shadow-lg">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-600">Prova social premium</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
-          Painel de depoimentos
-        </h1>
-        <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">
-          Transforme cada avaliação em ativo de marketing: selecione depoimentos, copie para redes
-          sociais e prepare artes com um clique.
-        </p>
+      <header>
+        <h1 className="hx-titulo hidden md:block">Depoimentos</h1>
+        <p className="text-[17px] leading-snug text-slate-500">{loading ? 'Abrindo o livro…' : error ? 'Não foi possível abrir os depoimentos.' : reviews.length ? `Nota ${average.replace('.', ',')} em ${reviews.length} ${reviews.length === 1 ? 'depoimento' : 'depoimentos'}. ${recommendCount} recomendariam, ${withComment} escreveram.` : 'O livro ainda está em branco.'}</p>
+      </header>
 
-        <div className="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="Total" value={reviews.length} helper="depoimentos recebidos" />
-          <SummaryCard label="Nota média" value={average} helper="de 5 estrelas" />
-          <SummaryCard label="Recomendariam" value={recommendCount} helper="badge verde" />
-          <SummaryCard label="Com comentário" value={withComment} helper="texto em destaque" />
-        </div>
-      </section>
+      {error ? <div role="alert" className="hx-aviso erro">{error} <button type="button" className="hx-liga" onClick={loadReviews}>Tentar novamente</button></div> : null}
 
-      {error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-bold text-red-700">
-          {error}
-        </div>
-      ) : null}
-
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-[330px] animate-pulse rounded-2xl bg-slate-200/70" />
-          ))}
-        </div>
-      ) : reviews.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-9 text-center">
-          <p className="text-xl font-extrabold text-slate-900">Ainda não há depoimentos publicados</p>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-7 text-slate-600">
-            Assim que os noivos enviarem feedback pós-evento, os cards premium aparecerão aqui.
-          </p>
-        </div>
-      ) : (
-        <section className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
-          {reviews.map((item) => (
-            <AvaliacaoCard key={item.id} item={item} />
-          ))}
+      {!loading && !error ? (
+        <section className="hx-livro" aria-label="Livro de depoimentos">
+          {atual ? <AvaliacaoCard key={atual.id} item={atual} /> : <p>As palavras dos noivos aparecem nesta página depois do evento.</p>}
+          {reviews.length > 1 ? (
+            <nav aria-label="Páginas do livro">
+              <button type="button" className="hx-liga" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</button>
+              <span>{pagina + 1} de {reviews.length}</span>
+              <button type="button" className="hx-liga" disabled={pagina >= reviews.length - 1} onClick={() => setPagina(pagina + 1)}>Próximo</button>
+            </nav>
+          ) : null}
         </section>
-      )}
+      ) : null}
     </div>
   );
 }

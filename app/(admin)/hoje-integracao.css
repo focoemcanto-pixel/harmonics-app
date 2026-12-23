@@ -15,7 +15,7 @@
 .hxi .hxi-numeros>summary::after{content:"";width:9px;height:9px;margin-right:6px;border:solid var(--am);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 .hxi .hxi-numeros[open]>summary::after{transform:rotate(-135deg)}
 /* Números da operação: é uma "folha" do design system do admin. Fundo E texto vêm dos mesmos tokens de folha
-   (dia = papel creme com tinta escura; noite/sistema escuro = baquelite com texto claro), como em .hx-admin section.bg-white.
+   (dia = papel creme com tinta escura; noite/sistema escuro = baquelite com texto claro), como as seções-folha do admin.
    Antes o fundo era creme fixo e o texto herdava --t1/--t2 da laca (claros): contraste ~1:1 no iPhone. */
 .hxi .hxi-numeros-miolo{margin-top:14px;padding:18px 16px;border-radius:8px;background:var(--papel),linear-gradient(var(--fundo2),var(--folha) 26px,var(--fundo));box-shadow:0 14px 26px rgba(2,3,12,.6),0 3px 0 var(--f-fio);
   color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}

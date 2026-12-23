@@ -18,6 +18,8 @@
 .hxi .hxi-numeros-miolo button{text-align:center}
 .hxi .folha .dado b a{color:inherit;text-decoration:underline;text-underline-offset:3px;min-height:24px;display:inline-block}
 .hxi .folha ul .it{padding:14px 0}
-/* paleta de busca: o anel de foco abraça a faixa inteira, sem vazar dos cantos */
-.hx-admin .hx-paleta-campo:focus-visible{outline:0;box-shadow:none}
-.hx-admin .hx-paleta-busca:focus-within{box-shadow:inset 0 0 0 2px #a78bfa;border-radius:var(--hx-radius-xl) var(--hx-radius-xl) 0 0}
+/* tambor: o link fica reto (alvo de toque sem invadir a ficha vizinha); a ficha dentro dele gira em perspectiva */
+.hxi .tambor>.face-l{display:flex;flex:none;scroll-snap-align:center;color:inherit;text-decoration:none}
+.hxi .tambor>.face-l>.face{scroll-snap-align:none}
+.hxi .tambor>.face-l:focus-visible{outline:3px solid #fff;outline-offset:-4px}
+.hxi .rolo i{text-align:center}

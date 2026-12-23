@@ -46,7 +46,7 @@ html[data-hx-tema=noite] .hx-admin{
 .hx-admin::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;pointer-events:none;
   background:radial-gradient(60% 34% at 34% 0,rgba(255,190,150,.26),transparent),radial-gradient(75% 42% at 92% 46%,rgba(57,32,120,.75),transparent),linear-gradient(104deg,transparent 30%,rgba(255,214,178,.1) 41%,rgba(255,214,178,.02) 46%,transparent 47%),linear-gradient(172deg,#392078 0,#21143f 26%,#0d0f22 58%,#080b18 80%)}
 .hx-admin ::selection{background:#a78bfa;color:#171019}
-.hx-admin :focus-visible:not(.hxi *){outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #7c55e6}
+.hx-admin :focus-visible:not([data-instrumento] *){outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #7c55e6}
 
 /* tipografia: sem rótulos em caixa alta, pesos de Jost, mínimo de 13px */
 .hx-admin :is(.font-black,.font-extrabold){font-weight:600}
@@ -79,9 +79,9 @@ html[data-hx-tema=noite] .hx-admin{
 .hx-admin :is(button,a):disabled{cursor:not-allowed}
 
 /* campos: rasgo no painel */
-.hx-admin :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not([class*="bg-transparent"],.hxi *){background-color:var(--campo);color:var(--f1);border-color:var(--f-fio);box-shadow:0 2px 4px rgba(60,35,10,.2) inset;border-radius:8px}
-.hx-admin :is(input,textarea):not(.hxi *)::placeholder{color:var(--f3);opacity:1}
-.hx-admin :is(input,select,textarea):not(.hxi *):focus{outline:3px solid #8a6cf0;outline-offset:1px;border-color:transparent}
+.hx-admin :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not([class*="bg-transparent"],[data-instrumento] *){background-color:var(--campo);color:var(--f1);border-color:var(--f-fio);box-shadow:0 2px 4px rgba(60,35,10,.2) inset;border-radius:8px}
+.hx-admin :is(input,textarea):not([data-instrumento] *)::placeholder{color:var(--f3);opacity:1}
+.hx-admin :is(input,select,textarea):not([data-instrumento] *):focus{outline:3px solid #8a6cf0;outline-offset:1px;border-color:transparent}
 .hx-admin :is(input[type=checkbox],input[type=radio]){accent-color:#5b3fc0;width:20px;height:20px;flex:none}
 .hx-admin input[type=range]{accent-color:#8a6cf0}
 
@@ -144,3 +144,6 @@ html[data-hx-tema=noite] .hx-admin{
 @media(max-width:480px){.hx-abas button{padding-inline:8px;font-size:14.5px}}
 .hx-admin :is(div,section):has(>nav>.hx-abas):not(main,.space-y-4,.space-y-5,.space-y-6){background:none!important;border:0;box-shadow:none;padding:0}
 .hx-medidor{container-type:inline-size}.hx-medidor strong{white-space:nowrap;font-size:clamp(17px,15.5cqw,27px)}.hx-medidor-destaque strong{font-size:clamp(18px,16cqw,34px)}
+/* paleta de busca: o anel de foco abraça a faixa inteira, sem vazar dos cantos */
+.hx-admin .hx-paleta-campo:focus-visible{outline:0;box-shadow:none}
+.hx-admin .hx-paleta-busca:focus-within{box-shadow:inset 0 0 0 2px #a78bfa;border-radius:var(--hx-radius-xl) var(--hx-radius-xl) 0 0}

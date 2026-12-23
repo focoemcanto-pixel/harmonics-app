@@ -81,11 +81,20 @@ function useSom() {
   return som;
 }
 
+// Contador de rolo do artefato: os dígitos rolam e, ao parar, viram o próprio número (sem a fita 0–9 escondida).
 function Rolo({ valor }) {
   const s = reais(valor).replace(/\s/g, ' ');
+  const [parado, setParado] = useState(false);
+  useEffect(() => {
+    if (calmo()) { setParado(true); return undefined; }
+    setParado(false); const t = setTimeout(() => setParado(true), 900 + s.length * 50 + 120);
+    return () => clearTimeout(t);
+  }, [s]);
   return (
     <span className="rolo" role="img" aria-label={s} key={s}>
-      {[...s].map((c, i) => (/\d/.test(c) ? <i key={i} style={{ '--d': c, '--i': i }}><u aria-hidden="true">0123456789</u></i> : <i key={i} className="fx" aria-hidden="true">{c}</i>))}
+      {[...s].map((c, i) => (/\d/.test(c)
+        ? <i key={i} style={{ '--d': c, '--i': i }} aria-hidden="true">{parado ? c : <u>0123456789</u>}</i>
+        : <i key={i} className="fx" aria-hidden="true">{c}</i>))}
     </span>
   );
 }
@@ -173,7 +182,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
   // ---------- dial (cena.js do artefato) ----------
   const gira = useCallback(() => { kn.current?.style.setProperty('--a', `${fis.current.ang + INICIO}deg`); }, []);
   const leva = useCallback((i) => {
-    const t = tam.current; const f = t?.querySelectorAll('a.face')[i];
+    const t = tam.current; const f = t?.querySelectorAll('a.face-l')[i];
     if (f) t.scrollTo({ left: f.offsetLeft + f.offsetWidth / 2 - t.clientWidth / 2, behavior: calmo() ? 'auto' : 'smooth' });
   }, []);
   const selRef = useRef(0); selRef.current = i0;
@@ -287,7 +296,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
   const nAbertas = abertas.length;
 
   return (
-    <div ref={raiz} className={`hxi${nv ? ' nv' : ''}`}>
+    <div ref={raiz} className={`hxi${nv ? ' nv' : ''}`} data-instrumento="">
       <div id="fundo" aria-hidden="true"><i /></div>
       <div className="mesa" inert={folha ? true : undefined}>
         <div className="esq">
@@ -394,8 +403,8 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
                 <div className="tambor" ref={tam} tabIndex={0} role="group" aria-label="Próximos shows" onScroll={tambor}>
                   <i className="face vazia" aria-hidden="true" />
                   {shows.map((s, i) => (
-                    <Link key={s.id} href={`/eventos/${s.id}`} className={`face${s.aberto ? ' ab' : ''}`} onFocus={() => vai(i)}>
-                      <b>{dia(s.data)}</b><span>{[semana(s.data), mes(s.data), hora(s.hora)].filter(Boolean).join(', ')}</span><strong>{s.nome}</strong>{s.equipe ? <em>{s.equipe}</em> : null}
+                    <Link key={s.id} href={`/eventos/${s.id}`} className="face-l" onFocus={() => vai(i)}>
+                      <span className={`face${s.aberto ? ' ab' : ''}`}><b>{dia(s.data)}</b><span>{[semana(s.data), mes(s.data), hora(s.hora)].filter(Boolean).join(', ')}</span><strong>{s.nome}</strong>{s.equipe ? <em>{s.equipe}</em> : null}</span>
                     </Link>
                   ))}
                   <i className="face vazia" aria-hidden="true" />

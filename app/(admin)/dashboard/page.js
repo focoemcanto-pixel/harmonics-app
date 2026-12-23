@@ -58,7 +58,7 @@ function filterRowsByMonth(rows = [], dateField, referenceDate = new Date()) {
 function DashboardLoading() {
   // Mesmo palco do artefato Instrumento enquanto o dia carrega (fundo, visor, dial e tecla no lugar).
   return (
-    <div className="hxi nv" role="status" aria-label="Carregando o dia">
+    <div className="hxi nv" data-instrumento="" role="status" aria-label="Carregando o dia">
       <div id="fundo" aria-hidden="true"><i /></div>
       <div className="mesa"><div className="esq">
         <div className="cabe"><p className="hxi-h1">Harmonics<span>&nbsp;</span></p></div>

@@ -100,7 +100,7 @@ export default function ContatosListaTab({
 
       {contatosFiltrados.length === 0 ? <EmptyState segment={segment} busca={busca} /> : (
         <div className="hx-fichario">
-          {porNome && grupos.length > 3 ? (
+          {porNome && contatosFiltrados.length > 20 ? (
             <nav aria-label="Ir para a letra">{grupos.map(([letra]) => <a key={letra} href={`#${grupo}-${letra}`}>{letra}</a>)}</nav>
           ) : null}
           <div>

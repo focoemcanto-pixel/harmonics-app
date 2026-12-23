@@ -252,7 +252,12 @@ export default function ConvitesPage() {
           </label>
         </div>
 
-        <QuadroConvites grupos={proximos} vazio={falhou ? 'O quadro volta assim que a leitura funcionar.' : 'Nenhum show futuro com esse filtro.'} {...quadro} />
+        {proximos.length ? [['Resolver', proximos.filter((item) => !pedeAcao(item))], ['Completos', proximos.filter(pedeAcao)]].map(([titulo, grupos]) => (grupos.length ? (
+          <section key={titulo} aria-label={titulo}>
+            <h2 className="hx-quadro-titulo">{titulo} <span>{grupos.length}</span></h2>
+            <QuadroConvites grupos={grupos} {...quadro} />
+          </section>
+        ) : null)) : <QuadroConvites grupos={[]} vazio={falhou ? 'O quadro volta assim que a leitura funcionar.' : 'Nenhum show futuro com esse filtro.'} {...quadro} />}
 
         {passados.length ? (
           <details className="hx-indice" open={(busca.trim() && !proximos.length) || undefined}>

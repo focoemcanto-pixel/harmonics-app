@@ -9,7 +9,7 @@ import { useConfirm } from '@/hooks/useConfirm';
 import { apiError, isPlanBlock, offerUpgrade } from '@/lib/billing/upgrade-prompt';
 
 const ROLE_OPTIONS = [
-  { value: 'owner', label: 'Owner', description: 'Controle total do workspace.' },
+  { value: 'owner', label: 'Dono', description: 'Controle total do workspace.' },
   { value: 'admin', label: 'Admin', description: 'Gerencia operação e configurações.' },
   { value: 'financeiro', label: 'Financeiro', description: 'Foco em pagamentos e contratos.' },
   { value: 'operacional', label: 'Operacional', description: 'Eventos, escalas, convites e repertórios.' },
@@ -460,13 +460,15 @@ function EquipeContent() {
           )}
         </section>
 
+        <details className="hx-indice">
+        <summary>Dar acesso a alguém</summary>
         <form onSubmit={convidarMembro} className="grid gap-4 md:grid-cols-[1.4fr_1fr_auto] md:items-end">
-          <h2 className="text-[23px] font-semibold text-slate-900 md:col-span-3">Dar acesso a alguém</h2>
           <label className="hx-campo">E-mail<input type="email" value={inviteForm.email} onChange={(event) => setInviteForm((prev) => ({ ...prev, email: event.target.value }))} placeholder="pessoa@email.com" required /></label>
           <label className="hx-campo">Cargo<select value={inviteForm.role} onChange={(event) => setInviteForm((prev) => ({ ...prev, role: event.target.value }))}>{ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>
           <button type="submit" disabled={saving} className="hx-laca">{saving ? 'Salvando...' : 'Convidar'}</button>
           <p className="text-[16px] text-slate-500 md:col-span-3">{ROLE_OPTIONS.find((role) => role.value === inviteForm.role)?.description || 'Permissão personalizada.'}</p>
         </form>
+        </details>
       </div>
     </AdminShell>
   );

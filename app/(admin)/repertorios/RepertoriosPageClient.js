@@ -1,5 +1,6 @@
 'use client';
 
+import { dia, mes } from '@/components/instrumento/datas';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -690,7 +691,7 @@ export default function RepertoriosPage() {
                     <details name="repertorios">
                     <summary>
                       <i aria-hidden="true" />
-                      <span className="min-w-0"><b>{entry.event.client_name || 'Evento sem cliente'}</b><small>{[formatDateBR(entry.event.event_date), entry.event.location_name].filter(Boolean).join(', ')}</small></span>
+                      <span className="min-w-0"><b>{entry.event.client_name || 'Evento sem cliente'}</b><small>{[entry.event.event_date && `${dia(String(entry.event.event_date).slice(0, 10))} ${mes(String(entry.event.event_date).slice(0, 10))}`, entry.event.location_name].filter(Boolean).join(', ')}</small></span>
                       <em>{hasReviewRequested ? 'Pede revisão' : statusLabel}</em>
                     </summary>
                     <div className="hx-compasso-corpo">

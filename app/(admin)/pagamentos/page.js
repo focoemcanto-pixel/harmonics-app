@@ -1235,9 +1235,12 @@ function PagamentosPageContent() {
               <div className="rounded-[20px] bg-[#f8fafc] px-5 py-5 text-[14px] font-semibold text-[#64748b]">
                 Nenhum pagamento encontrado com esse filtro.
               </div>
-            ) : (
+            ) : (() => {
+              const abertos = pagamentosFiltrados.filter((item) => item.aberto > 0 || item.pendenciasValidacaoCount > 0);
+              const quitados = pagamentosFiltrados.filter((item) => !abertos.includes(item));
+              const fita = (lista) => (
               <ol className="hx-fita">
-              {pagamentosFiltrados.slice(0, limite).map((item) => {
+              {lista.slice(0, limite).map((item) => {
                 const visualState = getPaymentVisualState(item);
                 const historicoAberto = String(historicoAbertoId) === String(item.id);
 
@@ -1424,7 +1427,13 @@ function PagamentosPageContent() {
                 );
               })}
               </ol>
-            )}
+              );
+              const alvoQuitado = quitados.some((item) => String(item.id) === String(historicoAbertoId));
+              return <>
+                {abertos.length ? fita(abertos) : <p className="hx-vazio">Nada em aberto neste filtro.</p>}
+                {quitados.length ? <details className="hx-indice" open={!abertos.length || alvoQuitado || undefined}><summary>Já recebidos ({quitados.length})</summary>{fita(quitados)}</details> : null}
+              </>;
+            })()}
             {pagamentosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt mt-4 w-full" onClick={() => setLimite(limite + 20)}>Mostrar mais {Math.min(20, pagamentosFiltrados.length - limite)} de {pagamentosFiltrados.length - limite}</button> : null}
           </div>
         </section>

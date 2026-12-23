@@ -77,6 +77,7 @@ export default function AdminSegmentTabs({
   resetScrollOnChange = true,
   syncWithUrl = true,
   urlParamName = 'tab',
+  discreto = false,
 }) {
   const initializedFromUrlRef = useRef(false);
   const lastInteractionRef = useRef('external');
@@ -147,7 +148,7 @@ export default function AdminSegmentTabs({
       aria-label="Abas da seção"
       className="relative z-0 -mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="hx-abas min-w-full md:inline-grid md:min-w-0">
+      <div className={discreto ? 'hx-chave' : 'hx-abas min-w-full md:inline-grid md:min-w-0'}>
         {items.map((item) => {
           const selected = active === item.key;
           return (

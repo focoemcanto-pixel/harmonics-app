@@ -277,7 +277,7 @@ export default function TemplatesPageClient() {
                 <summary><span className="min-w-0"><b>{template.name}</b><small>{PARA[template.recipient_type] || template.recipient_type || 'Sem destinatário'}, por {VIA[template.channel] || template.channel}</small></span><em>{template.is_active ? 'Em uso' : 'Parada'}</em></summary>
                 <div className="hx-telegrama">
                   <p>{template.body || 'Sem texto.'}</p>
-                  <footer>{template.key} <span>Atualizada em {formatarData(template.updated_at)}</span></footer>
+                  <footer><span>Atualizada em {formatarData(template.updated_at)}</span></footer>
                 </div>
                 <div className="hx-acoes">
                   <button type="button" className="hx-laca" onClick={() => abrirModalEditar(template)}>Editar</button>

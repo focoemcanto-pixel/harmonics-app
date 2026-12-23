@@ -806,7 +806,7 @@ function SuggestoesBibliotecaTab({
           onAction={onCreate}
         />
       ) : (
-        <ul className="hx-discoteca">
+        <ul className="hx-discoteca hx-caixote">
           {filteredSongs.slice(0, limite).map((song) => (
             <SugestaoCard
               key={song.id}

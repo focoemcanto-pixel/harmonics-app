@@ -127,6 +127,7 @@ export default function AdminSidebar({ sections = [], workspace, workspaceLoadin
             onClick={handleLogout}
             disabled={loggingOut}
             title="Sair da conta"
+            aria-label="Sair da conta"
             className={`flex min-h-10 w-full items-center gap-3 rounded-[12px] px-3 text-[13px] font-medium text-[var(--hx-text-2)] transition-colors hover:bg-white/10 hover:text-[var(--hx-text)] disabled:opacity-60 ${collapsed ? 'justify-center' : 'justify-center lg:justify-start'}`}
           >
             <LogOut size={18} strokeWidth={1.9} />

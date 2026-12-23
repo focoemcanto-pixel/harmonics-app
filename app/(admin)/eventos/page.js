@@ -71,7 +71,7 @@ const VIEW_MODES = ['Mês atual', 'Todos', 'Realizados'];
 const SORT_MODES = ['Data do evento', 'Data de adição'];
 const DESKTOP_TABS = [
   { key: 'visao', label: 'Calendário' },
-  { key: 'evento', label: 'Novo / Editar' },
+  { key: 'evento', label: 'Novo evento' },
   { key: 'precos', label: 'Preços' },
 ];
 const ADMIN_LIST_LIMIT = 100;
@@ -1963,15 +1963,6 @@ export default function EventosPage() {
     { key: 'precos', label: 'Preços' },
   ];
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={() => setMobileTab('evento')}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white"
-    >
-      Novo
-    </button>
-  );
 
   const agenda = (
     <FolhinhaAgenda
@@ -1998,7 +1989,6 @@ export default function EventosPage() {
     return (
       <AdminShell
         pageTitle="Agenda"
-        mobileActions={mobileActions}
         activeItem="eventos"
       >
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -2011,7 +2001,6 @@ export default function EventosPage() {
   return (
     <AdminShell
       pageTitle="Agenda"
-      mobileActions={mobileActions}
       activeItem="eventos"
     >
       <div className="space-y-5">
@@ -2051,36 +2040,9 @@ export default function EventosPage() {
         />
         <header className="hidden flex-wrap items-end justify-between gap-3 md:flex">
           <h1 className="hx-titulo">Agenda</h1>
-          <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setDesktopTab('precos');
-                  setMobileTab('precos');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="rounded-[18px] border border-[#e4e7ec] bg-white px-5 py-4 text-[14px] font-black text-[#0f172a]"
-              >
-                Preços automáticos
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEditandoId(null);
-                  setForm(getInitialForm());
-                  setDesktopTab('evento');
-                  setMobileTab('evento');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
-              >
-                Novo evento
-              </button>
-            </div>
         </header>
 
-        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
+        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'visao' && agenda}

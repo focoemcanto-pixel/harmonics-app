@@ -649,7 +649,7 @@ export default function TemplatesEscalaPage() {
           <button type="button" className="hx-laca" onClick={iniciarNovo}>Novo modelo</button>
         </header>
 
-        <div className="hidden md:block"><div className="hx-chave" role="group" aria-label="Seções dos modelos">
+        <div className={desktopTab === 'lista' ? 'hidden' : 'hidden md:block'}><div className="hx-chave" role="group" aria-label="Seções dos modelos">
           {DESKTOP_TABS.map((tab) => <button key={tab.key} type="button" aria-pressed={desktopTab === tab.key} onClick={() => setDesktopTab(tab.key)}>{tab.label}</button>)}
         </div></div>
 
@@ -688,7 +688,7 @@ export default function TemplatesEscalaPage() {
           )}
         </div>
 
-        <div className="md:hidden">
+        <div className={mobileTab === 'lista' ? 'hidden' : 'md:hidden'}>
           <div className="hx-chave" role="group" aria-label="Seções dos modelos">{mobileTabs.map((tab) => <button key={tab.key} type="button" aria-pressed={mobileTab === tab.key} onClick={() => setMobileTab(tab.key)}>{tab.label}</button>)}</div>
         </div>
 

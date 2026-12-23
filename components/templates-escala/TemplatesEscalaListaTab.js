@@ -4,6 +4,9 @@ import { useId } from 'react';
 
 const vagasDe = (template) => String(template.instruments || template.formation || '').split(/[,;+/]| e /).map((x) => x.trim()).filter(Boolean);
 
+const SIGLAS = [[/viol[aã]o/i, 'Vlão'], [/violino/i, 'Vln'], [/voz|vocal/i, 'Voz'], [/teclado|piano/i, 'Tec'], [/sax/i, 'Sax'], [/percuss|bateria/i, 'Perc'], [/cello|violoncelo/i, 'Cel']];
+const sigla = (vaga = '') => (SIGLAS.find(([regra]) => regra.test(vaga)) || [])[1] || vaga.slice(0, 3);
+
 /* Planta de palco: cada músico é um foco em semicírculo. */
 function Palco({ vagas }) {
   const n = Math.max(1, Math.min(vagas.length, 8));
@@ -11,7 +14,7 @@ function Palco({ vagas }) {
     <span className="hx-palco" aria-hidden="true">
       {Array.from({ length: n }).map((_, i) => {
         const a = Math.PI * (n === 1 ? 0.5 : 0.12 + (0.76 * i) / (n - 1));
-        return <i key={i} style={{ left: `${50 - Math.cos(a) * 36}%`, top: `${74 - Math.sin(a) * 46}%` }}>{(vagas[i] || '').slice(0, 2)}</i>;
+        return <i key={i} style={{ left: `${50 - Math.cos(a) * 36}%`, top: `${74 - Math.sin(a) * 46}%` }}>{sigla(vagas[i])}</i>;
       })}
     </span>
   );

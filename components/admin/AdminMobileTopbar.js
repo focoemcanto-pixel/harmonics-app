@@ -13,7 +13,7 @@ export default function AdminMobileTopbar({ title, actions, subtitle, workspaceN
           <div className="truncate text-[13px] text-[var(--hx-text-2)]">
             {brandingName}
           </div>
-          <div className="mt-0.5 truncate text-[22px] font-medium leading-tight tracking-[-0.02em] text-[var(--hx-text)]">{title}</div>
+          <h1 className="mt-0.5 truncate text-[22px] font-medium leading-tight tracking-[-0.02em] text-[var(--hx-text)]">{title}</h1>
           {subtitle ? <div className="mt-0.5 truncate text-[12px] text-[var(--hx-text-2)]">{subtitle}</div> : null}
         </div>
 

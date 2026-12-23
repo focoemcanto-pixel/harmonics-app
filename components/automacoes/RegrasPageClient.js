@@ -480,6 +480,7 @@ export default function RegrasPageClient() {
   );
   const [erro, setErro] = useState(null);
   const [visao, setVisao] = useState('quick');
+  const [areaVista, setAreaVista] = useState(QUICK_SECTIONS[0]?.id);
 
   const [editandoId, setEditandoId] = useState(null);
   const [modalAberto, setModalAberto] = useState(false);
@@ -981,14 +982,16 @@ export default function RegrasPageClient() {
       'Olá {cliente_nome}, sua escala para {evento_nome} foi salva. Confira os detalhes no link: {link_escala}'
   );
 
+  const presetLigado = (preset) => (preset.id === 'payment_due_2_days_reminder' ? paymentReminderConfig.isEnabled : rulesByPreset.get(preset.id)?.is_active || false);
+
   return (
     <div className="space-y-6 pb-8">
       <AutomationBackLink />
 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="hx-titulo">Regras</h1>
-          <p className="mt-1 text-[17px] leading-snug text-slate-500">{regrasAtivas.length} ligadas: {gatilhosInstantaneos.length} na hora e {gatilhosProgramados.length} programadas.</p>
+          <h1 className="hx-titulo hidden md:block">Regras</h1>
+          <p className="mt-1 text-[17px] leading-snug text-slate-500">{regrasAtivas.length} ligadas: {regrasAtivas.filter((r) => !isScheduledRule(r)).length} na hora e {regrasAtivas.filter(isScheduledRule).length} programadas.</p>
         </div>
         <div className="hx-acoes">
           <button type="button" className="hx-laca" onClick={abrirCriarAvancado}>Nova regra</button>
@@ -1003,9 +1006,15 @@ export default function RegrasPageClient() {
 
       {visao === 'quick' && (
         <div className="hx-chaveiro">
-          {QUICK_SECTIONS.map((section) => (
+          <div className="hx-banco" role="group" aria-label="Área">
+            {QUICK_SECTIONS.map((section) => {
+              const ligadas = section.presets.filter(presetLigado).length;
+              return <button key={section.id} type="button" aria-pressed={areaVista === section.id} onClick={() => setAreaVista(section.id)}><b>{section.title}</b><small>{ligadas} de {section.presets.length} {ligadas === 1 ? 'ligada' : 'ligadas'}</small><i aria-hidden="true">{section.presets.map((preset) => <s key={preset.id} data-on={presetLigado(preset) || undefined} />)}</i></button>;
+            })}
+          </div>
+          {QUICK_SECTIONS.filter((section) => section.id === areaVista).map((section) => (
             <section key={section.id} aria-label={section.title}>
-              <h2 title={section.description}>{section.title}</h2>
+              <h2 className="sr-only">{section.title}</h2>
               <ul>
                 {section.presets.map((preset) => {
                   const isPaymentReminderPreset = preset.id === 'payment_due_2_days_reminder';

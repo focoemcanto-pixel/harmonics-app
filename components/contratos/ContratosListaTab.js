@@ -4,6 +4,8 @@ import { useState } from 'react';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import ContractCard from './ContractCard';
 
+const grupoDe = (item) => (item.assinadoEm || item.statusTone === 'emerald' ? 'Assinados' : item.statusKey === 'CANCELADO' ? 'Cancelados' : 'Aguardando');
+
 export default function ContratosListaTab({
   contratosFiltrados,
   busca,
@@ -60,8 +62,14 @@ export default function ContratosListaTab({
         ) : null}
 
         {!carregando && contratosFiltrados.length ? (
+          ['Aguardando', 'Assinados', 'Cancelados'].map((titulo) => {
+            const lista = contratosFiltrados.slice(0, limite).filter((item) => grupoDe(item) === titulo);
+            if (!lista.length) return null;
+            return (
+          <section key={titulo} aria-label={titulo}>
+          <h2 className="hx-quadro-titulo">{titulo} <span>{contratosFiltrados.filter((item) => grupoDe(item) === titulo).length}</span></h2>
           <ul className="hx-arquivo">
-            {contratosFiltrados.slice(0, limite).map((item) => {
+            {lista.map((item) => {
               const stableId = item.precontractId || item.contractId || item.id;
               return (
                 <ContractCard
@@ -75,6 +83,9 @@ export default function ContratosListaTab({
               );
             })}
           </ul>
+          </section>
+            );
+          })
         ) : null}
         {contratosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setLimite(limite + 20)}>Mostrar mais {Math.min(20, contratosFiltrados.length - limite)}</button> : null}
         {contratosFiltrados.length > 0 ? (

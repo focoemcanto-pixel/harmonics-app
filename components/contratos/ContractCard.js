@@ -154,8 +154,8 @@ export default function ContractCard({ item, onCopyLink, onDeleteContract, selec
         {onToggleSelect ? <input type="checkbox" aria-label={`Selecionar contrato de ${item.clienteNome}`} checked={!!selected} onChange={() => onToggleSelect(item.stableId || item.precontractId)} /> : null}
         <details name="contratos">
           <summary>
-            <time>{item.dataEvento ? <><b>{dia(item.dataEvento)}</b>{mes(item.dataEvento)}</> : 'Sem data'}</time>
-            <span className="min-w-0"><b>{item.clienteNome}</b><small>{[item.eventoTipo, item.localEvento].filter(Boolean).join(', ') || item.eventoTitulo}</small></span>
+            <time>{item.dataEvento ? <><b>{dia(item.dataEvento)}</b>{mes(item.dataEvento)}{String(item.dataEvento).slice(0, 4) !== String(new Date().getFullYear()) ? ` ${String(item.dataEvento).slice(2, 4)}` : ''}</> : 'Sem data'}</time>
+            <span className="min-w-0"><b>{item.clienteNome}</b><small>{[item.eventoTipo, item.localEvento].filter(Boolean).join(', ') || (item.eventoTitulo === 'Contrato' ? 'Local a definir' : item.eventoTitulo)}</small></span>
             <em>{assinado ? 'Assinado' : item.visualizado ? 'Visto' : 'Não visto'}</em>
           </summary>
           <div className="hx-pasta-corpo">

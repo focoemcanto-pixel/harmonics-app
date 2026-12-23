@@ -409,21 +409,10 @@ export default function ContratosPage() {
     }
   }
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={handleNovoContrato}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white transition hover:opacity-95 active:scale-[0.99]"
-    >
-      Novo
-    </button>
-  );
-
   if (carregando) {
     return (
       <AdminShell
         pageTitle="Contratos"
-        mobileActions={mobileActions}
         activeItem="contratos"
       >
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -436,7 +425,6 @@ export default function ContratosPage() {
   return (
     <AdminShell
       pageTitle="Contratos"
-      mobileActions={mobileActions}
       activeItem="contratos"
     >
       <div className="space-y-5">

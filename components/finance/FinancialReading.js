@@ -45,13 +45,13 @@ export default function FinancialReading({ decision, planning, events, sheets = 
     </details>
     {op.unchecked > 0 && <aside className={styles.partial}><p><strong>Operação parcial.</strong> {op.unchecked} evento(s) do mês sem conferência. Receita, custos e resultado podem mudar.</p><details className={styles.disclosure}><summary>Conferir as fichas deste mês <span aria-hidden="true">+</span></summary><ul className={styles.unconfirmedList}>{unconfirmed.map((event) => <li key={event.id}><button onClick={() => onEvent(event)}>{event.client_name} · {dateName(event.event_date)} <span aria-hidden="true">↗</span></button></li>)}</ul></details><button onClick={onUnchecked}>Abrir checklist geral</button></aside>}
   </section>;
-  const abas = [["caixa", isCurrent ? "Proteção" : "Cobertura"], ["operacao", "Resultado"], ["caminho", "Próximos meses"], ...(contas ? [["contas", "Contas"]] : [])];
+  const abas = [["caixa", isCurrent ? "Proteção" : "Cobertura"], ["operacao", "Resultado"], ["caminho", "Meses"], ...(contas ? [["contas", "Contas"]] : [])];
   return <div className={styles.reading}>
     <section className={styles.visor} aria-label={`Seu caixa — ${monthName(month)}`}>
-      <header><h2>{isCurrent ? "Livre para usar" : isFuture ? "Saldo futuro do mês" : "Pendências do mês"}</h2><label><span className="sr-only">Mês de referência</span><input type="month" aria-label="Mês de referência" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label></header>
+      <header><h2>{isCurrent ? "Livre para usar, previsto" : isFuture ? "Saldo futuro do mês" : "Pendências do mês"}</h2><label><span className="sr-only">Mês de referência</span><input type="month" aria-label="Mês de referência" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label></header>
       {isCurrent ? <>
         <strong className={negative ? styles.falta : ""}>{negative ? "− " : ""}{money(Math.abs(op.free || 0))}</strong>
-        <p>{negative ? `Falta proteger. As entradas previstas não cobrem os compromissos conhecidos${context.risk ? ` até ${dateName(context.risk.on)}` : " no horizonte projetado"}.` : "Se as entradas previstas chegarem e as fichas conferidas se mantiverem."}</p>
+        <p>{negative ? `Falta proteger. As entradas previstas não cobrem os compromissos conhecidos${context.risk ? ` até ${dateName(context.risk.on)}` : " no horizonte projetado"}.` : "Se as entradas previstas chegarem e as fichas conferidas se mantiverem."} {op.withoutReceipts < 0 ? <>Se nenhuma outra entrada acontecesse, <b>faltariam {money(-op.withoutReceipts)}</b>.</> : <>Se nenhuma outra entrada acontecesse, <b>sobrariam {money(op.withoutReceipts)}</b>.</>}</p>
         <dl className={styles.conta}>
           <div><dt>Caixa hoje</dt><dd>{money(decision.cash)}</dd></div>
           <div><dt>Ainda entra</dt><dd>+ {money(op.receivable)}</dd></div>
@@ -65,9 +65,10 @@ export default function FinancialReading({ decision, planning, events, sheets = 
       </>}
     </section>
     {decision.unchecked > 0 && <button type="button" className={styles.parcial} onClick={onUnchecked}><span><b>Projeção parcial.</b> {decision.unchecked} {decision.unchecked === 1 ? "evento futuro" : "eventos futuros"} sem conferência.</span><u>Conferir</u></button>}
+    {decision.uncertainReceivable > 0 && <button type="button" className={styles.parcial} onClick={() => setLeitura(contas ? "contas" : "caminho")}><span><b>{money(decision.uncertainReceivable)} vencidos ou sem data.</b> Continuam pendentes e ficam fora da projeção.</span><u>Ver</u></button>}
     <div className="hx-chave" role="group" aria-label="O que você quer ver">{abas.map(([chave, nome]) => <button key={chave} type="button" aria-pressed={leitura === chave} onClick={() => setLeitura(chave)}>{nome}</button>)}</div>
     <div hidden={leitura !== "caixa"} className={styles.painel}>
-      {isCurrent ? <div className={styles.folha}>{protection}<aside className={styles.todayRisk}><span className={styles.eyebrow}>Se nenhuma outra entrada acontecesse</span><p>{op.withoutReceipts < 0 ? <><strong>Faltariam {money(-op.withoutReceipts)}</strong> para cumprir os compromissos restantes de {shortMonth(month)}.</> : <><strong>Sobrariam {money(op.withoutReceipts)}</strong> após cumprir os compromissos restantes de {shortMonth(month)} com o caixa de hoje.</>}</p></aside></div> : null}
+      {isCurrent ? <div className={styles.folha}>{protection}</div> : null}
       {!isCurrent && <section className={styles.coverage} aria-label={`Cobertura futura de ${monthName(month)}`}>
       <span className={styles.eyebrow}>{isFuture ? "Financiamento restante" : "Pendências com previsão no período"}</span><h2>Cobertura de {shortMonth(month)}</h2>
       <p className={styles.note}>{money(op.received)} já {isFuture ? "recebidos antecipadamente pelos eventos" : "recebidos pelos eventos"}. Esse valor compõe a operação acima e não entra novamente como recebimento futuro.</p>
@@ -81,7 +82,6 @@ export default function FinancialReading({ decision, planning, events, sheets = 
       {context.crossingReceipts.map((item) => <div key={item.event_id} className={styles.bridgeItem}><button onClick={() => openEvent(item.event_id)}>{item.event_name} <span aria-hidden="true">↗</span></button><strong>+ {money(item.amount)}</strong><p>Recebimento em {dateName(item.due_on)} · {item.event_date ? `evento em ${dateName(item.event_date)}` : "Evento sem data definida"}. Faz parte do caixa de {shortMonth(month)}{item.event_date ? ` e da operação de ${monthName(item.event_date.slice(0, 7))}.` : ". A competência econômica será definida quando a data do evento for informada."}</p></div>)}
       {context.outsideReceipts.map(({ event, receipt, uncertain }) => <div key={event.id} className={styles.bridgeItem}><button onClick={() => openEvent(event.id)}>{event.client_name} <span aria-hidden="true">↗</span></button><strong>{money((receipt || uncertain).amount)}</strong><p>Evento de {shortMonth(month)} · {uncertain ? "Recebimento vencido ou sem previsão vigente; fora da projeção datada." : `entrada prevista em ${dateName(receipt.due_on)}, fora deste mês.`}</p></div>)}
     </details>}
-      {decision.uncertainReceivable > 0 && <p className={styles.partial}>Há {money(decision.uncertainReceivable)} em recebimentos vencidos ou sem previsão vigente. Continuam pendentes; não financiam a projeção datada. Consulte os detalhes do fluxo abaixo.</p>}
     </div>
     <div hidden={leitura !== "operacao"} className={styles.painel}>{operation}</div>
     <div hidden={leitura !== "caminho"} className={styles.painel}>

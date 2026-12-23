@@ -134,4 +134,6 @@
 @media(max-width:700px){ .operation,.coverage,.timeline { padding:18px; }.bridge { padding:0 18px; } }
 .bridge { background:var(--folha); --ink:var(--f1); --muted:var(--f2); --line:var(--f-fio); --accent:var(--f-vio); --t1:var(--f1); --t2:var(--f2); color:var(--f1); border-radius:6px; }
 .conta dd { white-space:nowrap; }
-@media(max-width:480px){ .conta dd { font-size:18px; }.reading .visor h2 { white-space:nowrap; }.visor input { max-width:150px; } }
+@media(max-width:480px){ .conta dd { font-size:18px; }.visor header { gap:8px; }.visor input { max-width:158px; padding:0 6px; } }
+
+.visor>p b { color:#ffe0ae; font-weight:600; }

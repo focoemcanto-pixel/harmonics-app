@@ -62,12 +62,12 @@ function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
           <button type="button" className="hx-redondo" onClick={() => onAndar(1)} disabled={posicao >= total - 1} aria-label="Próximo show"><ChevronRight size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      {card.vagas.length ? <Vagas vagas={card.vagas} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
-      <div className="hx-acoes mt-4">
-        <button type="button" className={card.aberta ? 'hx-laca' : 'hx-tecla'} onClick={() => onAbrir(card)} aria-label={`${card.situacao.acao}: ${card.clientName || 'show'}`}>{card.situacao.acao}</button>
+      <div className="hx-acoes mb-4">
+        <button type="button" className="hx-tecla" onClick={() => onAbrir(card)} aria-label={`${card.situacao.acao}: ${card.clientName || 'show'}`}>{card.situacao.acao}</button>
         <Link className="hx-liga" href={`/eventos/${card.eventId}?tab=escala`}>Ver evento</Link>
         {temEscala ? <button type="button" className="hx-liga perigo" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir</button> : null}
       </div>
+      {card.vagas.length ? <Vagas vagas={card.vagas} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
     </article>
   );
 }
@@ -217,7 +217,7 @@ export default function EscalasPage() {
 
   return (
     <AdminShell pageTitle="Escalas" activeItem="escalas">
-      <div className="space-y-4 md:space-y-6">
+      <div className="space-y-3 md:space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <div>
             <h1 className="hx-titulo hidden md:block">Escalas</h1>
@@ -236,7 +236,7 @@ export default function EscalasPage() {
 
         <div className="hx-sala">
           <div className="space-y-4">
-            <AdminSegmentTabs items={abas} active={aba} onChange={(chave) => { setAba(chave); setFocoId(null); }} resetScrollOnChange={false} />
+            <AdminSegmentTabs discreto items={abas} active={aba} onChange={(chave) => { setAba(chave); setFocoId(null); }} resetScrollOnChange={false} />
             {naMesa.length ? (
               <section aria-label="Mesa dos shows">
                 <Mesa cards={naMesa} foco={foco?.eventId} onFoco={setFocoId} />

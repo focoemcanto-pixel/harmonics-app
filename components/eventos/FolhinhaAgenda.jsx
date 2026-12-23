@@ -29,6 +29,10 @@ function Folhinha({ eventos, mesVisto, diaVisto, onMes, onDia }) {
     if (iso.startsWith(mesVisto)) porDia.set(iso, [...(porDia.get(iso) || []), ev]);
   }
   const mover = (passo) => onMes(chave(new Date(ano, numero - 1 + passo, 1)));
+  // No mês corrente, as semanas que já passaram ficam dobradas.
+  const [inteiro, setInteiro] = useState(false);
+  const domingo = hoje.getDate() - hoje.getDay();
+  const dobra = mesVisto === chave(hoje) && domingo > 1 && !inteiro ? domingo : 1;
   const nome = primeiro.toLocaleDateString('pt-BR', { month: 'long' });
 
   return (
@@ -44,6 +48,7 @@ function Folhinha({ eventos, mesVisto, diaVisto, onMes, onDia }) {
         {Array.from({ length: total }, (_, i) => {
           const iso = `${mesVisto}-${String(i + 1).padStart(2, '0')}`;
           const shows = porDia.get(iso) || [];
+          if (i + 1 < dobra) return null;
           const estilo = i === 0 ? { gridColumnStart: primeiro.getDay() + 1 } : undefined;
           const marca = iso === hojeIso ? 'date' : undefined;
           if (!shows.length) return <i key={iso} style={estilo} aria-current={marca}>{i + 1}</i>;
@@ -55,6 +60,7 @@ function Folhinha({ eventos, mesVisto, diaVisto, onMes, onDia }) {
           );
         })}
       </div>
+      {mesVisto === chave(hoje) && domingo > 1 ? <button type="button" className="hx-dobra" aria-expanded={inteiro} onClick={() => setInteiro(!inteiro)}>{inteiro ? 'Só daqui para frente' : 'Ver o mês inteiro'}</button> : null}
     </section>
   );
 }
@@ -164,7 +170,7 @@ export default function FolhinhaAgenda({ eventos, filtrados, agrupados, resumo, 
 
       <div className="min-w-0">
         <div className="hx-chave" role="group" aria-label="O que mostrar">
-          {chaves.map(([id, nome, conta]) => <button key={id} type="button" aria-pressed={(operacaoFiltro || 'todos') === id} onClick={() => setOperacaoFiltro(id)}>{nome} <span>{conta}</span></button>)}
+          {chaves.filter(([id, , conta]) => id === 'todos' || Number(conta) !== 0 || operacaoFiltro === id).map(([id, nome, conta]) => <button key={id} type="button" aria-pressed={(operacaoFiltro || 'todos') === id} onClick={() => setOperacaoFiltro(id)}>{nome} <span>{conta}</span></button>)}
         </div>
         {diaVisto ? <div className="hx-acoes mt-2"><button type="button" className="hx-liga" onClick={() => setDiaVisto('')}>Ver o mês inteiro</button></div> : null}
 

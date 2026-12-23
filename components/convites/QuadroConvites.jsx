@@ -13,8 +13,10 @@ const TOM = { recusado: 'red', pendente: 'amber', confirmado: 'emerald' };
 const RESPOSTA = { recusado: 'Recusou', pendente: 'Sem resposta', confirmado: 'Confirmou' };
 
 function frase(grupo) {
-  if (grupo.recusados) return [`${grupo.recusados} ${grupo.recusados === 1 ? 'recusou' : 'recusaram'}`, 'red'];
-  if (grupo.pendentes) return [`${grupo.pendentes} sem resposta`, 'amber'];
+  const nomes = (chave) => grupo.invites.filter((item) => item.statusKey === chave).map((item) => String(item.contact?.name || 'Músico').trim().split(/\s+/)[0]);
+  const lista = (itens) => (itens.length > 2 ? `${itens.slice(0, 2).join(', ')} e mais ${itens.length - 2}` : itens.join(' e '));
+  if (grupo.recusados) return [`${lista(nomes('recusado'))} ${grupo.recusados === 1 ? 'recusou' : 'recusaram'}${grupo.pendentes ? `, ${grupo.pendentes} sem resposta` : ''}`, 'red'];
+  if (grupo.pendentes) return [`${lista(nomes('pendente'))} sem resposta`, 'amber'];
   return ['Completo', 'emerald'];
 }
 
@@ -69,10 +71,15 @@ export default function QuadroConvites({ grupos, vazio, selecionando, selecionad
               <time><b>{dia(grupo.event.event_date)}</b>{semana(grupo.event.event_date)}, {mes(grupo.event.event_date)}</time>
               <span className="min-w-0"><b>{grupo.event.client_name || 'Evento sem cliente'}</b><small className="hx-sit" data-tom={tom}>{texto}</small></span>
               <span className="hx-plaquetas" aria-hidden="true">
-                {convites.slice(0, 4).map((convite) => <i key={convite.id} data-estado={convite.statusKey}>{iniciais(convite.contact?.name)}</i>)}
-                {convites.length > 4 ? <em>+{convites.length - 4}</em> : null}
+                {convites.slice(0, 6).map((convite) => <i key={convite.id} data-estado={convite.statusKey}>{iniciais(convite.contact?.name)}</i>)}
+                {convites.length > 6 ? <em>+{convites.length - 6}</em> : null}
               </span>
             </button>
+            {!expandido && grupo.recusados
+              ? <Link className="hx-ripa-acao" href={`/escalas?event=${grupo.eventId}`} aria-label={`Trocar músico em ${grupo.event.client_name || 'evento'}`}>Trocar</Link>
+              : !expandido && grupo.pendentes
+                ? <button type="button" className="hx-ripa-acao" disabled={enviando} onClick={() => onReenviarPendentes(grupo)} aria-label={`Reenviar convites pendentes de ${grupo.event.client_name || 'evento'}`}>{enviando ? 'Enviando' : 'Reenviar'}</button>
+                : null}
             {expandido ? (
               <div className="hx-gaveta">
                 <p>{[grupo.event.event_type || 'Evento', hora(grupo.event.event_time), grupo.event.location_name, grupo.event.formation].filter(Boolean).join(', ')}. {grupo.confirmados} de {grupo.total} confirmados.</p>

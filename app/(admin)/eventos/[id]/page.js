@@ -101,11 +101,13 @@ function formatTeamSummary(team) {
   return { total, confirmed, pending };
 }
 
+const URGENCIA = { falta: 0, espera: 1, neutro: 2, ok: 3 };
+
 function Registro({ estado, titulo, valor, detalhe, children, aberto, onAlternar }) {
-  const miolo = <><i data-estado={estado} aria-hidden="true" /><span><b>{titulo}</b><small>{detalhe}</small></span><strong>{valor}</strong></>;
-  if (!children) return <li>{typeof onAlternar === 'function' ? <button type="button" onClick={onAlternar}>{miolo}</button> : <div>{miolo}</div>}</li>;
+  const miolo = <><i data-estado={estado} aria-hidden="true" /><span><b>{titulo}</b><small>{detalhe}</small></span><strong data-dado={/\d/.test(String(valor)) || undefined}>{valor}</strong><s aria-hidden="true">›</s></>;
+  if (!children) return <li data-estado={estado}>{typeof onAlternar === 'function' ? <button type="button" onClick={onAlternar}>{miolo}</button> : <div>{miolo}</div>}</li>;
   return (
-    <li>
+    <li data-estado={estado}>
       <button type="button" aria-expanded={Boolean(aberto)} onClick={onAlternar}>{miolo}</button>
       <div hidden={!aberto} className="hx-registro-corpo">{children}</div>
     </li>
@@ -400,9 +402,9 @@ export default function EventoDetalhePage() {
             <p>{evento?.location_name || ''}</p>
           </div>
           <div className="hx-cartaz-acoes">
-            <Link href={backHref} className="hx-liga">Voltar</Link>
-            {evento?.id ? <Link href={`/eventos?edit=${evento.id}`} className="hx-liga">Editar</Link> : null}
-            {evento?.id ? <button type="button" onClick={excluirEvento} disabled={excluindo} className="hx-liga perigo disabled:opacity-60">{excluindo ? 'Excluindo…' : 'Excluir'}</button> : null}
+            <Link href={backHref} className="hx-liga" aria-label="Voltar">‹ Voltar</Link>
+            {evento?.id ? <Link href={`/eventos?edit=${evento.id}`} className="hx-tecla hx-bt">Editar</Link> : null}
+            {evento?.id ? <button type="button" onClick={excluirEvento} disabled={excluindo} className="hx-liga perigo ml-auto disabled:opacity-60">{excluindo ? 'Excluindo…' : 'Excluir'}</button> : null}
           </div>
         </header>
 
@@ -443,14 +445,22 @@ export default function EventoDetalhePage() {
                 </section>
               ) : null}
               <div className="hx-ficha">
-                <p className="hx-ficha-frase">{attentionItems.length || teamSummary.pending ? 'O que falta para este show ficar pronto:' : 'Tudo certo para este show.'}</p>
+                <p className="hx-ficha-frase">{attentionItems.length || teamSummary.pending ? 'Falta para o show ficar pronto' : 'Tudo certo para este show.'}</p>
                 <ul className="hx-registros">
-                  <Registro estado={teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok'} titulo="Equipe" detalhe={teamSummary.total === 0 ? 'Definir escala' : teamSummary.pending ? `${teamSummary.pending} sem confirmar` : 'Todos confirmaram'} valor={teamSummary.total ? `${teamSummary.confirmed}/${teamSummary.total}` : 'Montar'} onAlternar={() => handleTabChange('escala')} />
-                  <Registro estado={resumoFinanceiro?.open > 0 ? 'espera' : 'ok'} titulo="Pagamento" detalhe={resumoFinanceiro?.open > 0 ? 'Falta receber' : 'Quitado'} valor={formatMoney(resumoFinanceiro?.open > 0 ? resumoFinanceiro.open : resumoFinanceiro?.paid)} onAlternar={() => handleTabChange('financeiro')} />
-                  <Registro estado={String(repertoireStatus).toLowerCase() === 'approved' ? 'ok' : 'espera'} titulo="Repertório" detalhe={getRepertoireStatusLabel(repertoireStatus)} valor="Ver" aberto={registro === 'repertorio'} onAlternar={() => alternar('repertorio')}>
+                  {[
+                    [teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok', (
+                  <Registro key="equipe" estado={teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok'} titulo="Equipe" detalhe={teamSummary.total === 0 ? 'Definir escala' : teamSummary.pending ? `${teamSummary.pending} sem confirmar` : 'Todos confirmaram'} valor={teamSummary.total ? `${teamSummary.confirmed}/${teamSummary.total}` : 'Montar'} onAlternar={() => handleTabChange('escala')} />
+                    )],
+                    [resumoFinanceiro?.open > 0 ? 'espera' : 'ok', (
+                  <Registro key="pagamento" estado={resumoFinanceiro?.open > 0 ? 'espera' : 'ok'} titulo="Pagamento" detalhe={resumoFinanceiro?.open > 0 ? 'Falta receber' : 'Quitado'} valor={formatMoney(resumoFinanceiro?.open > 0 ? resumoFinanceiro.open : resumoFinanceiro?.paid)} onAlternar={() => handleTabChange('financeiro')} />
+                    )],
+                    [String(repertoireStatus).toLowerCase() === 'approved' ? 'ok' : 'espera', (
+                  <Registro key="repertorio" estado={String(repertoireStatus).toLowerCase() === 'approved' ? 'ok' : 'espera'} titulo="Repertório" detalhe={getRepertoireStatusLabel(repertoireStatus)} valor="Ver" aberto={registro === 'repertorio'} onAlternar={() => alternar('repertorio')}>
                     <Link href="/repertorios" className="hx-liga">Abrir repertórios</Link>
                   </Registro>
-                  <Registro estado={externalContract?.id ? 'ok' : 'neutro'} titulo="Contrato" detalhe={externalContract?.id ? 'Anexado' : 'Sem contrato externo'} valor={externalContract?.id ? 'Abrir' : 'Anexar'} aberto={registro === 'contrato'} onAlternar={() => alternar('contrato')}>
+                    )],
+                    [externalContract?.id ? 'ok' : 'neutro', (
+                  <Registro key="contrato" estado={externalContract?.id ? 'ok' : 'neutro'} titulo="Contrato" detalhe={externalContract?.id ? 'Anexado' : 'Sem contrato externo'} valor={externalContract?.id ? 'Abrir' : 'Anexar'} aberto={registro === 'contrato'} onAlternar={() => alternar('contrato')}>
                     <div className="space-y-3">
                 {externalContract?.pdf_url ? (
                   <ContractSignedPdfButton
@@ -484,6 +494,10 @@ export default function EventoDetalhePage() {
                       {externalContract?.precontract_id && externalContract?.id && externalContract?.status === 'signed' ? <div id="contract-revision-area"><ContractRevisionPanel contractId={externalContract.id} /></div> : null}
                     </div>
                   </Registro>
+                    )],
+                  ].sort(([a], [b]) => URGENCIA[a] - URGENCIA[b]).map(([, item]) => item)}
+                </ul>
+                <ul className="hx-registros hx-registros-nota">
                   <Registro estado="neutro" titulo="Formação" detalhe={suggestionTitle} valor="Opções" aberto={registro === 'formacao'} onAlternar={() => alternar('formacao')}>
                     <p>Outras opções: {otherOptions.join('; ')}.</p>
                     <button type="button" onClick={() => handleTabChange('escala')} className="hx-liga">Ajustar escala</button>

@@ -137,7 +137,7 @@ export default function Hoje({ firstName, events, summary, erro, parcial, pronto
   return (
     <div className="hx-hoje">
       <div className="hx-hoje-palco">
-        <h1 className="sr-only">Hoje{firstName ? `, ${firstName}` : ''}</h1>
+        <h1 className="sr-only hidden md:block" style={{ left: 0 }}>Hoje{firstName ? `, ${firstName}` : ''}</h1>
         <section className="hx-letreiro" aria-live="polite" aria-label="Show em destaque">
           {show ? (
             <div key={show.id}>

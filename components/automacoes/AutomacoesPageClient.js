@@ -161,15 +161,17 @@ function formatarTelefone(numero) {
   return numero;
 }
 
-function Pedal({ nome, href, valor, detalhe, ligado, cor }) {
+const NOME_ORIGEM = { automation_center: 'Central de automação', invite_member: 'Convite de músico', contract_signed_admin: 'Contrato assinado', repertoire_review_released_client: 'Repertório liberado', legacy_send_invite: 'Convite', legacy_contract_signed: 'Contrato assinado' };
+const legivel = (texto) => String(texto || '').replace(/\bcron\b/gi, 'agendador').replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (chave) => NOME_ORIGEM[chave] || chave).replace(/^./, (letra) => letra.toUpperCase());
+
+function Pedal({ nome, href, valor, detalhe, ligado, alerta, cor }) {
   return (
     <li>
       <Link href={href} className="hx-pedal" data-cor={cor}>
-        <i aria-hidden="true" data-ligado={ligado || undefined} />
+        <i aria-hidden="true" data-ligado={ligado || undefined} data-alerta={alerta || undefined} />
         <strong>{valor ?? '–'}</strong>
         <b>{nome}</b>
         <small>{detalhe}</small>
-        <span aria-hidden="true" />
       </Link>
     </li>
   );
@@ -306,7 +308,7 @@ export default function AutomacoesPageClient() {
         <Pedal nome="Regras" href="/automacoes/regras" valor={pronto ? summary.active_rules : null} detalhe={pronto && !etapas.has_active_rule ? 'Criar regra' : 'ativas'} ligado={etapas.has_active_rule} cor="violeta" />
         <Pedal nome="Mensagens" href="/automacoes/templates" valor={pronto ? summary.active_templates : null} detalhe={pronto && !etapas.has_active_template ? 'Criar mensagem' : 'ativas'} ligado={etapas.has_active_template} cor="ambar" />
         <Pedal nome="Canais" href="/automacoes/canais" valor={pronto ? summary.active_channels : null} detalhe={pronto && !(etapas.has_default_channel && etapas.default_channel_ready) ? 'Configurar padrão' : 'ativos'} ligado={etapas.has_default_channel && etapas.default_channel_ready} cor="verde" />
-        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? `hoje. ${summary.failed_today ?? '–'} falhas, ${summary.skipped_today ?? '–'} pulados` : 'hoje'} ligado={summary.sent_today > 0} cor="azul" />
+        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje'} ligado={summary.sent_today > 0} alerta={Number(summary.failed_today) > 0} cor="azul" />
       </ol>
 
       {pronto ? (
@@ -316,15 +318,15 @@ export default function AutomacoesPageClient() {
             <ul className="hx-alertas">
               {alerts.map((alert, i) => (
                 <li key={`${alert.type}-${i}`} data-tom={alert.level}>
-                  <i aria-hidden="true" /><span>{alert.message}</span>
+                  <i aria-hidden="true" /><span>{legivel(alert.message)}</span>
                   {alert.cta?.href ? <Link href={alert.cta.href} className="hx-liga">{alert.cta.label}</Link> : null}
                   {alert.dismissKey ? <button type="button" className="hx-liga" onClick={() => handleDismissAlert(alert.dismissKey)}>Ocultar</button> : null}
                 </li>
               ))}
-              <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {data?.cron_status?.message || 'sem dados'}. Última execução: {formatarData(data?.cron_status?.last_run_at)}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>
+              {alerts.some((alert) => alert.type === 'cron_status') ? null : <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {legivel(data?.cron_status?.message || 'sem dados')}. Última execução: {formatarData(data?.cron_status?.last_run_at)}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>}
             </ul>
             <div className="hx-acoes">
-              {alerts.length ? <button type="button" className="hx-liga" onClick={hideVisualAlerts}>Ocultar alertas</button> : null}
+              {alerts.length > 1 ? <button type="button" className="hx-liga" onClick={hideVisualAlerts}>Ocultar alertas</button> : null}
               {hasHiddenAlerts ? <button type="button" className="hx-liga" onClick={restoreHiddenAlerts}>Reexibir alertas</button> : null}
             </div>
           </section>
@@ -335,7 +337,7 @@ export default function AutomacoesPageClient() {
               <ul className="hx-alertas">
                 {failures.map((log) => (
                   <li key={log.id} data-tom="critical">
-                    <i aria-hidden="true" /><span>{formatarTelefone(log.recipient_number)}<small>{[log.rule_name || log.source, formatarData(log.created_at), log.error_message].filter(Boolean).join('. ')}</small></span>
+                    <i aria-hidden="true" /><span>{formatarTelefone(log.recipient_number)}<small>{[legivel(log.rule_name || log.source), formatarData(log.created_at), log.error_message].filter(Boolean).join('. ')}</small></span>
                     <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Processando...' : 'Tentar de novo'}</button>
                   </li>
                 ))}

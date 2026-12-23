@@ -36,7 +36,7 @@ function getInitialForm() {
 
 const DESKTOP_TABS = [
   { key: 'lista', label: 'Lista' },
-  { key: 'novo', label: 'Novo / Editar' },
+  { key: 'novo', label: 'Novo contato' },
 ];
 const CONTACTS_SELECT_FIELDS =
   'id, created_at, name, email, phone, tag, notes, contact_type, is_active, can_view_all_events, can_manage_schedules';
@@ -385,31 +385,16 @@ export default function ContatosPage() {
 
   const mobileTabs = [
     { key: 'lista', label: 'Lista' },
-    { key: 'novo', label: editandoId ? 'Editar' : 'Novo' },
+    { key: 'novo', label: editandoId ? 'Editar' : 'Novo contato' },
   ];
 
   useEffect(() => {
     setSelectedIds(new Set());
   }, [segment, busca, activeFilter, sortMode, typeFilter]);
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={() => {
-        setErrorMessage('');
-        setEditandoId(null);
-        setForm(getInitialForm());
-        setMobileTab('novo');
-      }}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white"
-    >
-      Novo
-    </button>
-  );
-
   if (carregando) {
     return (
-      <AdminShell pageTitle="Contatos" activeItem="contatos" mobileActions={mobileActions}>
+      <AdminShell pageTitle="Contatos" activeItem="contatos">
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <p className="text-center text-[#64748b]">Carregando contatos...</p>
         </section>
@@ -418,7 +403,7 @@ export default function ContatosPage() {
   }
 
   return (
-    <AdminShell pageTitle="Contatos" activeItem="contatos" mobileActions={mobileActions}>
+    <AdminShell pageTitle="Contatos" activeItem="contatos">
       <div className="space-y-5">
         {errorMessage && (
           <div className="rounded-[18px] border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -431,22 +416,9 @@ export default function ContatosPage() {
             <h1 className="hx-titulo hidden md:block">Contatos</h1>
             <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{errorMessage ? 'Confira o aviso acima.' : `${resumo.membrosAtivos} membros ativos e ${resumo.clientes} clientes, de ${resumo.total} contatos. ${resumo.novosContatos} novos em 30 dias.`}</p>
           </div>
-          <div className="hidden md:block"><button
-              type="button"
-              onClick={() => {
-                setErrorMessage('');
-                setEditandoId(null);
-                setForm(getInitialForm());
-                setDesktopTab('novo');
-                setMobileTab('novo');
-              }}
-              className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
-            >
-              Novo contato
-            </button></div>
         </header>
 
-        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
+        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'novo' && editandoId ? { ...tab, label: 'Editar contato' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'lista' && (

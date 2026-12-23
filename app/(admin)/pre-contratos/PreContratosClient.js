@@ -1763,7 +1763,7 @@ async function carregarModelosContrato({ force = false } = {}) {
                     value={form.client_name}
                     onChange={(e) => handleFormChange('client_name', e.target.value)}
                     data-guide="client_name"
-                    placeholder="Pode deixar em branco e deixar o cliente preencher depois"
+                    placeholder="O cliente pode preencher depois"
                   />
 
                   <Input
@@ -2124,7 +2124,7 @@ async function carregarModelosContrato({ force = false } = {}) {
               </div>
           <footer>
             {etapa !== 'cliente' ? <button type="button" className="hx-liga" onClick={() => setEtapa(ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) - 1][0])}>Voltar</button> : <span />}
-            {etapa !== 'contrato' ? <button type="button" className="hx-liga" onClick={() => setEtapa(ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][0])}>Seguinte: {ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][1]}</button> : null}
+            {etapa !== 'contrato' ? <button type="button" className="hx-tecla hx-bt" onClick={() => setEtapa(ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][0])}>Seguinte: {ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][1]}</button> : null}
           </footer>
           </section>
 
@@ -2135,7 +2135,7 @@ async function carregarModelosContrato({ force = false } = {}) {
               <small>{formatMoney(financeiro.base)} de base, {formatMoney(financeiro.addReception + financeiro.addAntesala + financeiro.addSound + financeiro.addTransport)} de adicionais. Calculado: {formatMoney(financeiro.calculado)}</small>
               <p role="status" data-tom={!form.event_date ? '' : conflitos.length ? 'atencao' : 'livre'}>{!form.event_date ? 'Falta a data' : conflitos.length ? `${conflitos.length} show${conflitos.length > 1 ? 's' : ''} perto desta data` : 'Agenda livre'}</p>
             </div>
-            <button type="button" className="hx-tecla hx-caixa-salvar" onClick={salvarPreContrato} disabled={salvando}>{salvando ? 'Salvando...' : editandoId ? 'Atualizar e enviar' : 'Salvar e enviar'}</button>
+            <button type="button" className={`${etapa === 'contrato' || editandoId ? 'hx-tecla' : 'hx-laca'} hx-caixa-salvar`} onClick={salvarPreContrato} disabled={salvando}>{salvando ? 'Salvando...' : editandoId ? 'Atualizar e enviar' : 'Salvar e enviar'}</button>
             {editandoId ? (
               <div className="hx-acoes">
                 {pendingAdjustment && String(pendingAdjustment.status || '').toLowerCase() === 'pending' ? <button type="button" className="hx-liga" onClick={confirmarAjusteRealizado} disabled={salvando}>Confirmar ajuste realizado</button> : null}

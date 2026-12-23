@@ -44,3 +44,4 @@
 @media(min-width:1024px){.hx-hoje{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:52px;align-items:start}.hx-hoje-palco{position:sticky;top:92px;gap:16px}.hx-dial{width:min(300px,34vh)}.hx-tambor{margin:0;border-radius:4px}.hx-tarefa{min-height:78px}.hx-tarefa b{font-size:21px}.hx-regs span{height:200px}.hx-chave button{font-size:17px}}
 @media(max-height:720px) and (max-width:1023px){.hx-letreiro{padding:9px 16px}.hx-letreiro h2{font-size:34px}.hx-novo{min-height:56px}.hx-hoje-palco{gap:10px}}
 @media(prefers-reduced-motion:reduce){.hx-letreiro>div,.hx-hoje-painel,.hx-foco,.hx-gaveta,.hx-rolo u,.hx-pisca{animation:none!important}}
+.hx-hoje-palco{position:relative}

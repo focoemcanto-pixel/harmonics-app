@@ -191,7 +191,7 @@ function DashboardUpcomingEvents({
         </div>
       ) : (
         <>
-          <div className="mt-4 flex gap-4 overflow-x-auto pb-2 md:hidden">
+          <div className="mt-4 flex gap-4 overflow-x-auto pb-2 md:hidden" tabIndex={0} role="region" aria-label="Próximos eventos">
             {upcomingEvents.map((event) => {
               const contractInfo = contractsByEventId.get(String(event.id));
               const contractStatus = normalizeContractStatus(contractInfo?.status);

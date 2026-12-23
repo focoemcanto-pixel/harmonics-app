@@ -99,6 +99,8 @@ html[data-hx-tema=noite] .hx-admin{
 .hx-placa{background:linear-gradient(135deg,#f6dfa6,#b58a45 55%,#7c5a26);color:#1d1208;box-shadow:0 1px 0 rgba(255,250,230,.8) inset,0 3px 6px rgba(2,3,12,.5)}
 .hx-tecla{color:var(--tec-t);background:linear-gradient(#fffdf7,#efe5d2 78%,#dfd2b9);--al:5px;--tec-t:#171019;box-shadow:0 1px 0 #fff inset,0 var(--al) 0 #b7a585,0 calc(var(--al) + 1px) 0 #7c6b4c,0 calc(var(--al) + 8px) 14px rgba(2,3,12,.5);border-radius:8px;transition:transform .09s,box-shadow .09s;font-weight:600;touch-action:manipulation}
 .hx-tecla:active{--al:1px;transform:translateY(4px)}
+/* a tecla é sempre marfim (tinta --tec-t fixa): os tokens de texto herdados da laca (claros) viram tinta escura, senão o mapa de cores (ex.: .text-[#4c4053] → --vio-t) pinta lavanda clara sobre marfim (~1,3:1) */
+.hx-tecla{--t1:#171019;--t2:#4c4053;--t3:#665867;--hx-text:#171019;--hx-text-2:#4c4053;--hx-text-3:#665867;--vio-t:#4a2ea2;--ver-t:#1b5e3d;--amb-t:#734300;--cor-t:#982a0e;--azu-t:#1e4b86}
 .hx-tecla svg{color:#5b32c9}
 .hx-laca{color:#fff;background:linear-gradient(#5a40b2,#2f2069);border-radius:8px;font-weight:500;box-shadow:0 1px 0 rgba(200,182,255,.55) inset,0 4px 0 #0d0a24,0 9px 12px rgba(2,3,12,.4);transition:transform .09s,box-shadow .09s;touch-action:manipulation}
 .hx-laca:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(200,182,255,.4) inset,0 1px 0 #0d0a24}

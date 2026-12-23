@@ -34,3 +34,7 @@
 .hxi .rolo i{text-align:center}
 /* registro zerado: a tecla fica no chão do trilho, sem descer sobre o nome do mês */
 .hxi .regs i{min-height:16px}
+/* estados vazios fora do painel creme: o artefato aplicava a tinta do creme (#5d4f5e) também sobre a laca (2,6:1) */
+.hxi .dir>section:not(#decidir) .zero{color:var(--s)}
+/* Números no desktop: a coluna é estreita para 5 cartões lado a lado; os valores não podem ser cortados */
+.hxi .hxi-numeros-miolo [class*="xl:grid-cols-"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}

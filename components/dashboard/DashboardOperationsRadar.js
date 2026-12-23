@@ -101,7 +101,7 @@ export default function DashboardOperationsRadar({ summary }) {
         subtitle="Radar operacional com pendências reais que merecem leitura e ação imediata."
       />
 
-      <div className="mt-4 flex gap-4 overflow-x-auto pb-2 md:hidden">
+      <div className="mt-4 flex gap-4 overflow-x-auto pb-2 md:hidden" tabIndex={0} role="region" aria-label="Radar da operação">
         {items.map((item) => {
           const value = Number(summary?.[item.key] || 0);
           return (

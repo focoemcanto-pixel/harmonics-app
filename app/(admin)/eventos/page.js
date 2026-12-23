@@ -69,10 +69,11 @@ const FORMATIONS = [
 
 const VIEW_MODES = ['Mês atual', 'Todos', 'Realizados'];
 const SORT_MODES = ['Data do evento', 'Data de adição'];
+// Calendário e Preços trocam a vista; "Novo evento" é a ação e fica por último, como tecla.
 const DESKTOP_TABS = [
   { key: 'visao', label: 'Calendário' },
-  { key: 'evento', label: 'Novo evento' },
   { key: 'precos', label: 'Preços' },
+  { key: 'evento', label: 'Novo evento' },
 ];
 const ADMIN_LIST_LIMIT = 100;
 const EVENTS_SELECT_FIELDS =
@@ -1959,8 +1960,8 @@ export default function EventosPage() {
 
   const mobileTabs = [
     { key: 'resumo', label: 'Calendário' },
-    { key: 'evento', label: editandoId ? 'Editar' : 'Novo evento' },
     { key: 'precos', label: 'Preços' },
+    { key: 'evento', label: editandoId ? 'Editar' : 'Novo evento' },
   ];
 
 
@@ -2042,7 +2043,7 @@ export default function EventosPage() {
           <h1 className="hx-titulo">Agenda</h1>
         </header>
 
-        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
+        <div className="hx-agenda-teclas hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'visao' && agenda}
@@ -2073,7 +2074,7 @@ export default function EventosPage() {
           )}
         </div>
 
-        <div className="md:hidden">
+        <div className="hx-agenda-teclas md:hidden">
           <AdminSegmentTabs
             items={mobileTabs}
             active={safeMobileTab}

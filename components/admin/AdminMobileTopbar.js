@@ -7,7 +7,7 @@ export default function AdminMobileTopbar({ title, actions, subtitle, workspaceN
   const brandingName = workspaceLoading ? 'Carregando…' : workspaceName || 'Workspace';
 
   return (
-    <header className="sticky top-0 z-[80] bg-[linear-gradient(#392078,rgba(47,28,101,.94))] shadow-[0_1px_0_rgba(190,170,255,.3),0_8px_16px_rgba(2,3,12,.35)] px-4 pb-2.5 pt-[calc(env(safe-area-inset-top,0px)+10px)] md:hidden">
+    <header className="sticky top-0 z-[80] bg-[linear-gradient(#392078,#2f1c65)] shadow-[0_1px_0_rgba(190,170,255,.3),0_8px_16px_rgba(2,3,12,.35)] px-4 pb-2.5 pt-[calc(env(safe-area-inset-top,0px)+10px)] md:hidden">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] text-[var(--hx-text-2)]">

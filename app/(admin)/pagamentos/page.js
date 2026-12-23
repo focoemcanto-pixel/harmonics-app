@@ -46,6 +46,7 @@ function normalizePaymentStatus(status, paidAmount, openAmount, agreedAmount) {
 function normalizeEntryStatus(status) {
   const raw = String(status || '').trim().toLowerCase();
   if (raw === 'confirmed' || raw === 'confirmado') return 'Confirmado';
+  if (raw === 'paid' || raw === 'pago') return 'Pago';
   if (raw === 'cancelled' || raw === 'cancelado') return 'Cancelado';
   if (raw === 'em_analise' || raw === 'analysis' || raw === 'analyzing') return 'Em análise';
   if (raw === 'pending' || raw === 'pendente') return 'Pendente';
@@ -78,7 +79,7 @@ function getPaymentVisualState(item) {
 
 function getEntryTone(status) {
   const s = String(status || '').trim().toLowerCase();
-  if (s === 'confirmado') return 'emerald';
+  if (s === 'confirmado' || s === 'pago') return 'emerald';
   if (s === 'cancelado') return 'red';
   if (s === 'em análise') return 'blue';
   if (s === 'pendente') return 'amber';
@@ -234,6 +235,7 @@ function PagamentosPageContent() {
   const [statusFiltro, setStatusFiltro] = useState('todos');
   const [somentePendentes, setSomentePendentes] = useState(false);
   const [somenteAguardandoValidacao, setSomenteAguardandoValidacao] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [historicoAbertoId, setHistoricoAbertoId] = useState(null);
   const [historicoSelecionadoId, setHistoricoSelecionadoId] = useState(null);
   const [processingAction, setProcessingAction] = useState('');
@@ -1152,9 +1154,27 @@ function PagamentosPageContent() {
     });
   }, [events, payments, pagamentosFiltrados]);
 
+  // Os totais do visor seguem a lista: com busca ou filtro ligado, o visor avisa que está filtrado.
+  const filtroAtivo = Boolean(busca.trim()) || statusFiltro !== 'todos' || somentePendentes || somenteAguardandoValidacao;
+  function limparFiltros() {
+    setBusca('');
+    setStatusFiltro('todos');
+    setSomentePendentes(false);
+    setSomenteAguardandoValidacao(false);
+  }
+
+  // Ao abrir uma linha, a ação que ela pede tem de ficar à vista (acima da barra inferior no celular).
+  function mostrarLinhaAberta(event) {
+    const linha = event.currentTarget;
+    if (!linha.open) return;
+    const calmo = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    linha.closest('li')?.scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' });
+  }
+
   if (carregando) {
     return (
-      <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
+      <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
+      <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
       <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <div className="animate-pulse space-y-4">
@@ -1171,10 +1191,10 @@ function PagamentosPageContent() {
   }
 
   return (
-    <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
+    <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
+      <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
       <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
       <div className="space-y-5">
-        <h1 className="hx-titulo hidden md:block">Pagamentos</h1>
 
         {feedback ? (
           <FeedbackBanner
@@ -1184,13 +1204,14 @@ function PagamentosPageContent() {
         ) : null}
 
         <div className="hx-caixa-registradora">
-        <section className="hx-registradora" aria-label="Resumo do filtro">
+        <section className="hx-registradora" aria-label={filtroAtivo ? 'Resumo do que está filtrado' : 'Resumo geral'}>
           <div className="hx-registradora-visor" data-base={financeViewMode}>
             <div className="hx-base" role="group" aria-label="Base do resultado">
             {[['previsto', 'Previsto'], ['realizado', 'Realizado']].map(([id, nome]) => <button key={id} type="button" aria-pressed={financeViewMode === id} onClick={() => setFinanceViewMode(id)}>{nome}</button>)}
             </div>
-            <span>{financeViewMode === 'previsto' ? 'Lucro previsto (receita menos custos)' : 'Lucro realizado (base recebida)'}</span>
+            <span>{financeViewMode === 'previsto' ? 'Lucro previsto' : 'Lucro realizado'}</span>
             <strong>{formatMoney(financeViewMode === 'previsto' ? resumo.lucroPrevisto : resumo.lucroRealizado)}</strong>
+            <small>{financeViewMode === 'previsto' ? 'Receita menos custos' : 'Sobre o que já foi recebido'}{filtroAtivo ? <>, <b>filtrado: {pagamentosFiltrados.length} de {pagamentos.length} eventos</b></> : null}</small>
           </div>
           <dl>
             {[['Contratado', resumo.receitaContratada], ['Recebido', resumo.recebido], ['Em aberto', resumo.emAberto], ['Custos', resumo.custosTotais]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{formatMoney(valor)}</dd></div>)}
@@ -1202,6 +1223,9 @@ function PagamentosPageContent() {
         </section>
 
         <section aria-label="Pagamentos por evento" className="min-w-0">
+          <div className="hx-busca-linha">
+          <details className="hx-busca" open={filtrosAbertos || filtroAtivo} onToggle={(e) => setFiltrosAbertos(e.currentTarget.open)}>
+          <summary>Buscar e filtrar</summary>
           <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
             <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente ou local" autoComplete="off" /></label>
             <label className="hx-campo">Mostrar
@@ -1217,6 +1241,9 @@ function PagamentosPageContent() {
             <button type="button" className="hx-liga" aria-pressed={somentePendentes} onClick={() => setSomentePendentes((prev) => !prev)}>{somentePendentes ? 'Ver todos' : 'Só pendentes'}</button>
             <button type="button" className="hx-liga" aria-pressed={somenteAguardandoValidacao} onClick={() => setSomenteAguardandoValidacao((prev) => !prev)}>{somenteAguardandoValidacao ? 'Ver sem comprovante também' : 'Comprovantes a validar'}</button>
           </div>
+          </details>
+          {filtroAtivo ? <p className="hx-busca-sit"><span role="status">{pagamentosFiltrados.length ? `${pagamentosFiltrados.length} de ${pagamentos.length}` : 'Nada encontrado'}</span><button type="button" className="hx-liga" onClick={limparFiltros}>Limpar busca</button></p> : null}
+          </div>
 
           <div>
             {!carregando && pagamentosFiltrados.length === 0 && events.length === 0 && payments.length === 0 ? (
@@ -1231,104 +1258,102 @@ function PagamentosPageContent() {
                 secondaryLabel="Ver financeiro operacional"
               />
             ) : pagamentosFiltrados.length === 0 ? (
-              <div className="rounded-[20px] bg-[#f8fafc] px-5 py-5 text-[14px] font-semibold text-[#64748b]">
-                Nenhum pagamento encontrado com esse filtro.
-              </div>
+              <p className="hx-vazio">Nenhum pagamento com essa busca ou filtro.</p>
             ) : (() => {
               const abertos = pagamentosFiltrados.filter((item) => item.aberto > 0 || item.pendenciasValidacaoCount > 0);
               const quitados = pagamentosFiltrados.filter((item) => !abertos.includes(item));
               const fita = (lista) => (
+              <>
               <ol className="hx-fita">
               {lista.slice(0, limite).map((item) => {
                 const visualState = getPaymentVisualState(item);
                 const historicoAberto = String(historicoAbertoId) === String(item.id);
+                const pedeValidacao = Boolean(item.pendenciaMaisAntiga);
 
                 return (
-                  <li key={item.id} data-tom={item.aberto > 0 ? 'aberto' : 'pago'}>
-                    <details name="pagamentos">
+                  <li key={item.id} data-tom={item.aberto > 0 ? 'aberto' : 'pago'} data-pede={pedeValidacao ? 'validar' : undefined}>
+                    <details name="pagamentos" onToggle={mostrarLinhaAberta}>
                     <summary>
                       <b>{item.client_name || 'Evento sem cliente'}</b><i aria-hidden="true" /><strong>{formatMoney(item.aberto > 0 ? item.aberto : item.quitado)}</strong>
                       <small>{[formatDateBR(item.event_date), item.location_name].filter(Boolean).join(', ')}</small>
-                      <em>{item.pendenciasValidacaoCount > 0 ? 'Validar comprovante' : item.aberto > 0 ? 'em aberto' : 'recebido'}</em>
+                      <em className={pedeValidacao ? 'hx-selo-amb' : undefined}>{pedeValidacao ? 'Validar comprovante' : item.aberto > 0 ? 'em aberto' : 'recebido'}</em>
                     </summary>
                     <div className="hx-fita-corpo">
-                    <dl className="hx-dados">
-                      {[['Bruto', formatMoney(item.bruto)], ['Custos', formatMoney(item.custos)], ['Líquido', formatMoney(item.liquido)], ['Quitado', formatMoney(item.quitado)], ['Histórico', formatMoney(item.totalHistorico)], ['Em aberto', formatMoney(item.aberto)], ['Situação', [visualState.label, item.paymentStatus].filter((v, k, l) => v && l.indexOf(v) === k).join(', ')], ['Formação', item.formation || '-'], ['Último pagamento', item.ultimoPagamento?.payment_date ? `${formatDateBR(item.ultimoPagamento.payment_date)}, ${formatPaymentMethod(item.ultimoPagamento?.payment_method)}` : '-'], ['Origem dos custos', resolveCostsSourceLabel(item.costsSource)], ['Atualizado em', item.updated_at ? new Date(item.updated_at).toLocaleDateString('pt-BR') : '-'], ...(item.pendenciaMaisAntiga?.payment_date ? [['Pendência mais antiga', formatDateBR(item.pendenciaMaisAntiga.payment_date)]] : [])].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
-                    </dl>
-
-                    <div className="mt-5 flex flex-wrap gap-3">
+                    {/* A ação que a situação pede vem primeiro; o resto fica resumido logo abaixo. */}
+                    {pedeValidacao ? (
                       <button
                         type="button"
+                        className="hx-laca hx-bt"
+                        onClick={() => {
+                          setHistoricoAbertoId(String(item.id));
+                          setHistoricoSelecionadoId(String(item.pendenciaMaisAntiga.id));
+                        }}
+                      >
+                        Validar comprovante
+                      </button>
+                    ) : item.aberto > 0 ? (
+                      <button type="button" className="hx-laca hx-bt" onClick={() => abrirModalPagamentoManual(item.primaryEventId)}>Inserir pagamento</button>
+                    ) : null}
+                    {pedeValidacao ? (
+                      <p className="hx-fita-pendencia">
+                        A validar: {formatMoney(item.pendenciaMaisAntiga.amount)}{item.pendenciaMaisAntiga.payment_date ? ` de ${formatDateBR(item.pendenciaMaisAntiga.payment_date)}` : ''}{item.pendenciasValidacaoCount > 1 ? ` e mais ${item.pendenciasValidacaoCount - 1}` : ''}.
+                      </p>
+                    ) : null}
+                    <dl className="hx-dados">
+                      {[['Contratado', item.bruto], ['Recebido', item.quitado], ['Em aberto', item.aberto], ['Custos', item.custos]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{formatMoney(valor)}</dd></div>)}
+                    </dl>
+
+                    <div className="hx-acoes">
+                      {pedeValidacao || !(item.aberto > 0) ? <button type="button" className="hx-liga" onClick={() => abrirModalPagamentoManual(item.primaryEventId)}>Inserir pagamento</button> : null}
+                      <button
+                        type="button"
+                        className="hx-liga"
+                        aria-expanded={historicoAberto}
                         onClick={() =>
                           setHistoricoAbertoId((prev) =>
                             String(prev) === String(item.id) ? null : String(item.id)
                           )
                         }
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
                       >
-                        {historicoAberto ? 'Ocultar histórico' : 'Ver histórico'}
+                        Histórico
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => abrirModalPagamentoManual(item.primaryEventId)}
-                        className="rounded-[16px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white"
-                      >
-                        Adicionar pagamento
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => abrirModalCustos(item)}
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Editar custos
-                      </button>
-
-                      {Array.isArray(item.cost_breakdown) && item.cost_breakdown.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCostBreakdownModal({
-                              open: true,
-                              eventId: String(item.primaryEventId || item.id || ''),
-                              clientName: item.client_name || 'Evento',
-                              breakdown: item.cost_breakdown,
-                            })
-                          }
-                          className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                        >
-                          Ver detalhamento de custos
-                        </button>
-                      ) : null}
-
-                      <Link
-                        href="/eventos"
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Ir para eventos
-                      </Link>
-
-                      <Link
-                        href={`/eventos/${item.primaryEventId}`}
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Ver detalhe
-                      </Link>
-
-                      {item.pendenciaMaisAntiga ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHistoricoAbertoId(String(item.id));
-                            setHistoricoSelecionadoId(String(item.pendenciaMaisAntiga.id));
-                          }}
-                          className="rounded-[16px] bg-amber-500 px-4 py-3 text-[14px] font-black text-white"
-                        >
-                          Validar pagamento
-                        </button>
-                      ) : null}
+                      <button type="button" className="hx-liga" onClick={() => abrirModalCustos(item)}>Editar custos</button>
                     </div>
+
+                    <details className="hx-busca hx-fita-mais">
+                      <summary>Mais dados</summary>
+                      <dl className="hx-dados">
+                        {[
+                          ['Líquido', formatMoney(item.liquido)],
+                          ['Situação', [visualState.label, item.paymentStatus].filter((v, k, l) => v && l.indexOf(v) === k).join(', ')],
+                          item.formation ? ['Formação', item.formation] : null,
+                          Math.abs(item.totalHistorico - item.quitado) > 0.004 ? ['Lançado no histórico', formatMoney(item.totalHistorico)] : null,
+                          item.ultimoPagamento?.payment_date ? ['Último pagamento', [formatDateBR(item.ultimoPagamento.payment_date), item.ultimoPagamento.payment_method ? formatPaymentMethod(item.ultimoPagamento.payment_method) : ''].filter(Boolean).join(', ')] : null,
+                          ['Origem dos custos', resolveCostsSourceLabel(item.costsSource)],
+                          item.updated_at ? ['Atualizado em', new Date(item.updated_at).toLocaleDateString('pt-BR')] : null,
+                        ].filter(Boolean).map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+                      </dl>
+                      <div className="hx-acoes">
+                        {Array.isArray(item.cost_breakdown) && item.cost_breakdown.length > 0 ? (
+                          <button
+                            type="button"
+                            className="hx-liga"
+                            onClick={() =>
+                              setCostBreakdownModal({
+                                open: true,
+                                eventId: String(item.primaryEventId || item.id || ''),
+                                clientName: item.client_name || 'Evento',
+                                breakdown: item.cost_breakdown,
+                              })
+                            }
+                          >
+                            Detalhar custos
+                          </button>
+                        ) : null}
+                        <Link href={`/eventos/${item.primaryEventId}`} className="hx-liga">Abrir o evento</Link>
+                        <Link href="/eventos" className="hx-liga">Abrir a Agenda</Link>
+                      </div>
+                    </details>
 
                     {historicoAberto ? (
                       <div className="mt-5 rounded-[20px] border border-[#e8edf5] bg-[#fcfdff] p-4">
@@ -1357,8 +1382,8 @@ function PagamentosPageContent() {
                                       <div className="mt-1 text-[13px] font-semibold text-[#64748b]">
                                         {entry.payment_date
                                           ? formatDateBR(entry.payment_date)
-                                          : 'Data não informada'}{' '}
-                                        • {formatPaymentMethod(entry.payment_method)}
+                                          : 'Data não informada'}
+                                        {entry.payment_method ? ` • ${formatPaymentMethod(entry.payment_method)}` : ''}
                                       </div>
 
                                       {entry.notes ? (
@@ -1426,6 +1451,8 @@ function PagamentosPageContent() {
                 );
               })}
               </ol>
+              {lista.length > limite ? <button type="button" className="hx-liga hx-fita-mais-linhas" onClick={() => setLimite(limite + 20)}>Carregar mais {Math.min(20, lista.length - limite)} de {lista.length - limite}</button> : null}
+              </>
               );
               const alvoQuitado = quitados.some((item) => String(item.id) === String(historicoAbertoId));
               return <>
@@ -1433,7 +1460,6 @@ function PagamentosPageContent() {
                 {quitados.length ? <details className="hx-indice" open={!abertos.length || alvoQuitado || undefined}><summary>Já recebidos ({quitados.length})</summary>{fita(quitados)}</details> : null}
               </>;
             })()}
-            {pagamentosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt mt-4 w-full" onClick={() => setLimite(limite + 20)}>Carregar mais {Math.min(20, pagamentosFiltrados.length - limite)} eventos</button> : null}
           </div>
         </section>
         </div>

@@ -492,7 +492,7 @@ function Finance() {
       <div className="space-y-5 text-[#0c0d12]">
         <header className="flex flex-col gap-4 pt-1 md:flex-row md:items-end md:justify-between md:pt-2">
           <div className="min-w-0">
-            <h1 className="hidden text-[30px] font-semibold leading-tight tracking-[-0.03em] md:block lg:text-[34px]">Financeiro</h1>
+            <h1 className="hidden text-[30px] font-semibold leading-tight tracking-[-0.03em] md:block lg:text-[34px]">Dinheiro</h1>
             <p className="mt-1 hidden text-[14px] text-[#586174] md:block md:text-[15px]">Caixa real, recebimentos e compromissos dos eventos em um só lugar.</p>
           </div>
           <div className="grid grid-cols-[1.2fr_1fr_48px] gap-2 md:flex">

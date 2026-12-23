@@ -505,12 +505,16 @@ export default function EventoDetalhePage() {
             <TabPanel active={activeTab === 'detalhes'} className="space-y-5">
               <dl className="hx-dados">
                 <Dado label="Tipo" value={evento.event_type} />
+                <Dado label="Contato" value={evento.whatsapp_name} />
                 <Dado label="WhatsApp" value={evento.whatsapp_phone} />
                 <Dado label="Formação" value={evento.formation} />
                 <Dado label="Horário" value={String(evento.event_time || '').slice(0, 5)} />
                 <Dado label="Data" value={formatDateBR(evento.event_date)} />
                 <Dado label="Cliente" value={evento.client_name} />
                 <Dado label="Local" value={evento.location_name} full />
+                <Dado label="Receptivo" value={evento.reception_hours ? `${evento.reception_hours}h` : 'Não'} />
+                <Dado label="Antessala" value={evento.has_antesala ? (evento.antesala_duration_minutes ? `${evento.antesala_duration_minutes} min` : 'Incluída') : evento.antesala_requested_by_client ? 'Solicitada' : 'Não'} />
+                <Dado label="Som" value={evento.has_sound ? 'Sim' : 'Não'} />
                 <Dado label="Instrumentos" value={evento.instruments} full />
                 <Dado label="Observações" value={evento.observations} full />
               </dl>

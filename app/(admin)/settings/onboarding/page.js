@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function OnboardingPage() {
   return (
-    <AdminShell>
+    <AdminShell pageTitle="Onboarding" activeItem="settings">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8">
         <OnboardingChecklistClient />
       </div>

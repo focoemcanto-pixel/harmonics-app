@@ -3,13 +3,15 @@
 import { familiaDe, nomeFuncao } from '@/lib/escalas/painel.mjs';
 
 const TEXTO = { confirmado: 'confirmado', aguardando: 'aguarda resposta', vaga: 'vaga' };
+// Em toda tela, o que falta vem antes do que já está resolvido.
+const ORDEM = { vaga: 0, aguardando: 1, confirmado: 2 };
 
 // Tomadas da equipe: uma por função esperada, com quem ocupa.
 export default function Vagas({ vagas, onEscolher, ativa }) {
   if (!vagas.length) return null;
   return (
     <ul className="hx-vagas">
-      {vagas.map(({ funcao, estado, item }, i) => {
+      {[...vagas].sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado]).map(({ funcao, estado, item }, i) => {
         const nome = item?.musician?.name || item?.musician_name || '';
         const miolo = (
           <>

@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import EquipeDoShow from '@/components/escalas/EquipeDoShow';
-import Mesa from '@/components/instrumento/Mesa';
+import Mesa, { LegendaMesa } from '@/components/instrumento/Mesa';
 import Vagas from '@/components/instrumento/Vagas';
 import useDialogo from '@/components/instrumento/useDialogo';
 import { dia, hora, longo, mes, semana } from '@/components/instrumento/datas';
@@ -19,9 +19,6 @@ import { useConfirm } from '@/components/ui/ConfirmDialogProvider';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { useBulkDelete } from '@/hooks/useBulkDelete';
 
-// Na tela, o que falta vem antes do que já está resolvido.
-const ORDEM = { vaga: 0, aguardando: 1, confirmado: 2 };
-const POR_MESA = 7;
 const VAZIO = {
   pendentes: 'Tudo em dia. Nenhum show precisa de ação na equipe.',
   confirmadas: 'Nenhuma equipe fechada ainda. Quando todos confirmarem, o show aparece aqui.',
@@ -50,26 +47,32 @@ class LimiteDeErro extends React.Component {
 
 function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
   const temEscala = card.totalMusicos > 0 || card.convites > 0;
+  const [mais, setMais] = useState(false);
   return (
     <article className="hx-foco" aria-label={`Show em foco: ${card.clientName || 'evento'}`} data-event-id={card.eventId}>
       <div className="hx-foco-topo">
         <div className="hx-show-data" aria-hidden="true"><b>{dia(card.eventDate)}</b><span>{semana(card.eventDate)}, {mes(card.eventDate)}</span></div>
-        <div className="min-w-0">
-          <h2>{card.clientName || 'Evento'}</h2>
+        <h2>{card.clientName || 'Evento'}</h2>
+        <button type="button" className="hx-tecla hx-bt" onClick={() => onAbrir(card)} aria-label={`${card.situacao.acao}: ${card.clientName || 'show'}`}>{card.situacao.acao}</button>
+        <div className="hx-foco-linha">
           <p><span className="sr-only">{longo(card.eventDate, card.daysToEvent)}, </span>{[hora(card.eventTime), card.locationName].filter(Boolean).join(', ') || 'Sem horário e local'}</p>
           <p className="hx-sit font-semibold" data-tom={card.situacao.tone}>{card.situacao.label}</p>
         </div>
+      </div>
+      <div className="hx-acoes hx-foco-barra">
+        <Link className="hx-liga" href={`/eventos/${card.eventId}?tab=escala`}>Ver evento</Link>
         <div className="hx-foco-passo">
           <button type="button" className="hx-redondo" onClick={() => onAndar(-1)} disabled={posicao <= 0} aria-label="Show anterior"><ChevronLeft size={20} aria-hidden="true" /></button>
           <button type="button" className="hx-redondo" onClick={() => onAndar(1)} disabled={posicao >= total - 1} aria-label="Próximo show"><ChevronRight size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <div className="hx-acoes mb-4">
-        <button type="button" className="hx-tecla" onClick={() => onAbrir(card)} aria-label={`${card.situacao.acao}: ${card.clientName || 'show'}`}>{card.situacao.acao}</button>
-        <Link className="hx-liga" href={`/eventos/${card.eventId}?tab=escala`}>Ver evento</Link>
-      </div>
-      {card.vagas.length ? <Vagas vagas={[...card.vagas].sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado])} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
-        {temEscala ? <button type="button" className="hx-liga perigo ml-auto block" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir escala</button> : null}
+      {card.vagas.length ? <Vagas vagas={card.vagas} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
+      {temEscala ? (
+        <div className="hx-acoes hx-foco-fim">
+          <button type="button" className="hx-liga" aria-expanded={mais} onClick={() => setMais(!mais)}>Mais ações</button>
+          {mais ? <button type="button" className="hx-liga perigo" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir escala</button> : null}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -133,8 +136,6 @@ export default function EscalasPage() {
   const visiveis = aba === 'confirmadas' ? fechadas : aba === 'lista' ? filtrados : pendentes;
   const posicao = Math.max(0, visiveis.findIndex((card) => String(card.eventId) === String(focoId)));
   const foco = visiveis[posicao] || null;
-  const pagina = Math.floor(posicao / POR_MESA);
-  const naMesa = visiveis.slice(pagina * POR_MESA, (pagina + 1) * POR_MESA);
 
   // Convites e notificações chegam com ?event=: o show já entra em foco.
   useEffect(() => {
@@ -239,24 +240,14 @@ export default function EscalasPage() {
         <div className="hx-sala">
           <div className="space-y-4">
             <AdminSegmentTabs discreto items={abas} active={aba} onChange={(chave) => { setAba(chave); setFocoId(null); }} resetScrollOnChange={false} />
-            {naMesa.length ? (
-              <section aria-label="Mesa dos shows">
-                <Mesa cards={naMesa} foco={foco?.eventId} onFoco={setFocoId} />
-                {visiveis.length > POR_MESA ? (
-                  <div className="mt-1 flex items-center justify-between gap-3 text-[15px] text-slate-500">
-                    <button type="button" className="hx-liga disabled:opacity-60" disabled={pagina === 0} onClick={() => setFocoId(visiveis[(pagina - 1) * POR_MESA].eventId)}>Antes</button>
-                    <span>{pagina * POR_MESA + 1} a {Math.min(visiveis.length, (pagina + 1) * POR_MESA)} de {visiveis.length}</span>
-                    <button type="button" className="hx-liga disabled:opacity-60" disabled={(pagina + 1) * POR_MESA >= visiveis.length} onClick={() => setFocoId(visiveis[(pagina + 1) * POR_MESA].eventId)}>Depois</button>
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
+            {visiveis.length ? <section aria-label="Mesa dos shows"><Mesa cards={visiveis} foco={foco?.eventId} onFoco={setFocoId} classeLegenda="hx-so-md" /></section> : null}
           </div>
 
           <div className="space-y-4">
             {foco
               ? <ShowEmFoco key={foco.eventId} card={foco} posicao={posicao} total={visiveis.length} onAndar={(n) => setFocoId(visiveis[posicao + n]?.eventId)} onExcluir={(eventId) => setExcluir({ open: true, eventId })} onAbrir={abrir} />
               : <div className="hx-foco"><p className="hx-vazio">{leitura ? 'A mesa volta assim que a leitura funcionar.' : termo ? 'Nada encontrado com essa busca.' : VAZIO[aba]}</p></div>}
+            {foco ? <LegendaMesa className="hx-so-sm" /> : null}
 
             <details className="hx-indice" open={selecionando || undefined}>
               <summary>Buscar ou ver em lista</summary>

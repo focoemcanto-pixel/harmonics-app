@@ -281,7 +281,7 @@ export default function AdminFrame({ children }) {
 
           <div className="flex min-w-0 flex-1 flex-col">
             <AdminTopbar
-              sectionLabel={activeSection?.label}
+              sectionLabel={activeSection?.label === activeItem?.label ? undefined : activeSection?.label}
               title={activeItem?.label || title}
               childLabel={breadcrumbChild}
               onOpenSearch={() => setSearchOpen(true)}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { cachedPromise, invalidateCache, readCachedValue } from '@/lib/client/light-cache';
 import { reportError } from '@/lib/observability/client-log';
 import { useAppToast } from '@/components/ui/ToastProvider';
+import { legivel, nomeDoEnvio, formatarTelefone, dataCurta, dataCompleta } from '@/components/automacoes/rotulos-envio';
 
 const DASHBOARD_CACHE_KEY = 'automation:dashboard';
 const DASHBOARD_TTL_MS = 45_000;
@@ -71,22 +72,36 @@ function buildFrontendAlerts(data) {
     normalized.push({
       ...alertMap.get('cron_status'),
       dismissKey: 'cron',
-      cta: { href: '/automacoes/logs', label: 'Abrir logs' },
+      cta: { href: '/automacoes/logs', label: 'Abrir envios' },
     });
   }
 
   return normalized;
 }
-function getHealthStatus(systemState, summary, alerts, hasRealErrors) {
+const LIMITE_FALHAS_RECENTES = 5;
+const minuscula = (texto) => texto.replace(/^./, (letra) => letra.toLowerCase());
+
+function getHealthStatus(systemState, summary, alerts, hasRealErrors, failures = [], cronStatus = null) {
   const failedToday = summary.failed_today ?? 0;
 
   if (systemState === 'operational_failure') {
+    // O veredito diz o fato e o nível acompanha o que aconteceu: falha antiga não é "Crítico".
+    const agendadorParado = Boolean(cronStatus?.level) && cronStatus.level !== 'ok';
+    const fatos = [];
+    if (failedToday > 0) {
+      fatos.push(`${failedToday} ${failedToday === 1 ? 'envio falhou' : 'envios falharam'} hoje`);
+    } else if (failures.length > 0) {
+      const ultima = dataCurta(failures[0]?.created_at);
+      fatos.push(failures.length >= LIMITE_FALHAS_RECENTES
+        ? `Há envios com falha, o último em ${ultima}`
+        : `${failures.length} ${failures.length === 1 ? 'envio falhou' : 'envios falharam'}, o último em ${ultima}`);
+    }
+    if (agendadorParado) fatos.push(legivel(cronStatus.message));
+    const critico = failedToday > 5 || cronStatus?.level === 'critical';
     return {
-      status: 'critical',
-      label: 'Crítico',
-      message: failedToday > 0
-        ? `${failedToday} falha(s) operacional(is) registrada(s) hoje`
-        : 'Existem falhas operacionais recentes',
+      status: critico ? 'critical' : 'warning',
+      label: critico ? 'Crítico' : 'Atenção',
+      message: fatos.length ? fatos.map((fato, indice) => (indice ? minuscula(fato) : fato)).join('; ') : 'Há envios com falha',
       cta: { href: '/automacoes/logs?status=failed', label: 'Ver falhas' },
     };
   }
@@ -141,37 +156,13 @@ function getHealthStatus(systemState, summary, alerts, hasRealErrors) {
   };
 }
 
-function formatarData(isoString) {
-  if (!isoString) return '-';
-  return new Date(isoString).toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  });
-}
-
-function formatarTelefone(numero) {
-  if (!numero) return '-';
-  const d = numero.replace(/\D/g, '');
-  if (d.length === 13) return `+${d.slice(0, 2)} (${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  return numero;
-}
-
-const NOME_ORIGEM = { automation_center: 'Central de automação', invite_member: 'Convite de músico', contract_signed_admin: 'Contrato assinado', repertoire_review_released_client: 'Repertório liberado', legacy_send_invite: 'Convite', legacy_contract_signed: 'Contrato assinado' };
-const legivel = (texto) => String(texto || '').replace(/\bcron\b/gi, 'agendador').replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (chave) => NOME_ORIGEM[chave] || chave).replace(/^./, (letra) => letra.toUpperCase());
-
-function Pedal({ nome, href, valor, detalhe, ligado, alerta, cor }) {
+function Pedal({ nome, plural, href, valor, detalhe, ligado, alerta }) {
   return (
     <li>
-      <Link href={href} className="hx-pedal" data-cor={cor}>
-        <i aria-hidden="true" data-ligado={ligado || undefined} data-alerta={alerta || undefined} />
+      <Link href={href} className="hx-pedal" data-cor="violeta">
         <strong>{valor ?? '–'}</strong>
-        <b>{nome}</b>
-        <small>{detalhe}</small>
+        <b>{Number(valor) === 1 ? nome : plural}</b>
+        <small><i aria-hidden="true" data-ligado={ligado || undefined} data-alerta={alerta || undefined} />{detalhe}</small>
       </Link>
     </li>
   );
@@ -237,7 +228,7 @@ export default function AutomacoesPageClient() {
         body: JSON.stringify({ logId }),
       });
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload?.error || 'Erro ao tentar novamente');
+      if (!res.ok) throw new Error(payload?.error || 'Não foi possível reenviar agora.');
       invalidateCache(DASHBOARD_CACHE_KEY);
       await fetchDashboard({ force: true, silent: true });
     } catch (err) {
@@ -256,7 +247,11 @@ export default function AutomacoesPageClient() {
 
   const summary = data?.summary ?? {};
   const rawAlerts = useMemo(() => (data ? buildFrontendAlerts(data) : []), [data]);
-  const alerts = useMemo(() => rawAlerts.filter((alert) => !dismissedAlerts?.[alert.dismissKey]), [rawAlerts, dismissedAlerts]);
+  // Ordem pela gravidade; no mesmo nível, o que está parado (agendador, envio) vem antes de configuração.
+  const alerts = useMemo(() => {
+    const peso = (alert) => (alert.level === 'critical' ? 0 : 2) + (alert.kind === 'configuration' ? 1 : 0);
+    return rawAlerts.filter((alert) => !dismissedAlerts?.[alert.dismissKey]).sort((a, b) => peso(a) - peso(b));
+  }, [rawAlerts, dismissedAlerts]);
   const hasHiddenAlerts = useMemo(
     () => rawAlerts.some((alert) => alert.dismissKey && dismissedAlerts?.[alert.dismissKey]),
     [rawAlerts, dismissedAlerts]
@@ -285,13 +280,20 @@ export default function AutomacoesPageClient() {
   }
 
   const failures = data?.recent_failures ?? [];
-  const falhou = Number(summary.failed_today) > 0 || data?.system_state === 'operational_failure';
-  const systemState = data?.system_state;
-  const hasRealErrors = rawAlerts.length > 0;
-  const health = data ? getHealthStatus(systemState, summary, alerts, hasRealErrors) : null;
-
   const pronto = Boolean(data) && !error;
   const etapas = data?.onboarding || {};
+  const falhasHoje = Number(summary.failed_today) || 0;
+  const systemState = data?.system_state;
+  const hasRealErrors = rawAlerts.length > 0;
+  const health = data ? getHealthStatus(systemState, summary, alerts, hasRealErrors, failures, data?.cron_status) : null;
+  // O LED da tecla Envios diz o que mede: falhas de hoje (vermelho), falhas recentes (âmbar) ou nenhuma (verde).
+  const ledEnvios = falhasHoje > 0
+    ? { alerta: true, rotulo: `${falhasHoje} ${falhasHoje === 1 ? 'falha' : 'falhas'} hoje` }
+    : failures.length > 0
+      ? { alerta: 'leve', rotulo: failures.length >= LIMITE_FALHAS_RECENTES ? 'falhas recentes' : `${failures.length} ${failures.length === 1 ? 'falha recente' : 'falhas recentes'}` }
+      : { ligado: summary.sent_today > 0, rotulo: 'sem falhas' };
+  const canalPronto = Boolean(etapas.has_default_channel && etapas.default_channel_ready);
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -309,14 +311,14 @@ export default function AutomacoesPageClient() {
       {error ? <div role="alert" className="hx-aviso erro">{error} <button type="button" className="hx-liga" onClick={() => fetchDashboard({ force: true, silent: Boolean(data) })}>Tentar novamente</button></div> : null}
 
       <ol className="hx-pedaleira" aria-label="Caminho de uma mensagem automática">
-        <Pedal nome="Regras" href="/automacoes/regras" valor={pronto ? summary.active_rules : null} detalhe={pronto && !etapas.has_active_rule ? 'Criar regra' : 'ativas'} ligado={etapas.has_active_rule} cor="violeta" />
-        <Pedal nome="Mensagens" href="/automacoes/templates" valor={pronto ? summary.active_templates : null} detalhe={pronto && !etapas.has_active_template ? 'Criar mensagem' : 'ativas'} ligado={etapas.has_active_template} cor="ambar" />
-        <Pedal nome="Canais" href="/automacoes/canais" valor={pronto ? summary.active_channels : null} detalhe={pronto && !(etapas.has_default_channel && etapas.default_channel_ready) ? 'Configurar padrão' : 'ativos'} ligado={etapas.has_default_channel && etapas.default_channel_ready} cor="verde" />
-        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? Number(summary.failed_today) > 0 || !failures.length ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje' : 'hoje'} ligado={summary.sent_today > 0 && !falhou} alerta={falhou} cor="azul" />
+        <Pedal nome="Regra" plural="Regras" href="/automacoes/regras" valor={pronto ? summary.active_rules : null} detalhe={pronto && !etapas.has_active_rule ? 'Criar regra' : Number(summary.active_rules) === 1 ? 'ativa' : 'ativas'} ligado={etapas.has_active_rule} />
+        <Pedal nome="Mensagem" plural="Mensagens" href="/automacoes/templates" valor={pronto ? summary.active_templates : null} detalhe={pronto && !etapas.has_active_template ? 'Criar mensagem' : Number(summary.active_templates) === 1 ? 'ativa' : 'ativas'} ligado={etapas.has_active_template} />
+        <Pedal nome="Canal" plural="Canais" href="/automacoes/canais" valor={pronto ? summary.active_channels : null} detalhe={pronto && !canalPronto ? 'Configurar padrão' : 'padrão pronto'} ligado={canalPronto} />
+        <Pedal nome="Envio hoje" plural="Envios hoje" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? ledEnvios.rotulo : 'lendo…'} ligado={pronto && ledEnvios.ligado} alerta={pronto && ledEnvios.alerta} />
       </ol>
 
       {pronto ? (
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
+        <div className="grid gap-6">
           <section aria-label="Alertas">
             <h2 className="text-[21px] font-semibold text-slate-900">{alerts.length ? 'Precisa de você' : 'Sem alertas agora'}</h2>
             <ul className="hx-alertas">
@@ -327,7 +329,7 @@ export default function AutomacoesPageClient() {
                   {alert.dismissKey ? <button type="button" className="hx-liga" onClick={() => handleDismissAlert(alert.dismissKey)} aria-label="Ocultar alerta" data-fechar>×</button> : null}
                 </li>
               ))}
-              {alerts.some((alert) => alert.type === 'cron_status') ? null : <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {legivel(data?.cron_status?.message || 'sem dados')}. Última execução: {formatarData(data?.cron_status?.last_run_at)}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>}
+              {alerts.some((alert) => alert.type === 'cron_status') ? null : <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {legivel(data?.cron_status?.message || 'sem dados')}. Última execução: {data?.cron_status?.last_run_at ? dataCompleta(data.cron_status.last_run_at) : 'nenhuma'}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>}
             </ul>
             <div className="hx-acoes">
               {alerts.length > 1 ? <button type="button" className="hx-liga" onClick={hideVisualAlerts}>Ocultar alertas</button> : null}
@@ -338,13 +340,17 @@ export default function AutomacoesPageClient() {
           <section aria-label="Falhas recentes">
             <h2 className="text-[21px] font-semibold text-slate-900">{failures.length ? 'Últimas falhas' : 'Nenhuma falha recente'}</h2>
             {failures.length ? (
-              <ul className="hx-alertas hx-alertas-linha">
-                {failures.map((log) => (
-                  <li key={log.id} data-tom="critical">
-                    <i aria-hidden="true" /><span>{log.recipient_name || formatarTelefone(log.recipient_number)}<small>{[log.error_message, legivel(log.rule_name || log.source), log.created_at && new Date(log.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })].filter(Boolean).join(', ')}</small></span>
-                    <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Processando...' : 'Tentar de novo'}</button>
-                  </li>
-                ))}
+              <ul className="hx-alertas hx-alertas-falhas">
+                {failures.map((log) => {
+                  const tipo = nomeDoEnvio(log);
+                  return (
+                    <li key={log.id} data-tom={dataCurta(log.created_at) === dataCurta(new Date().toISOString()) ? 'critical' : 'attention'}>
+                      <i aria-hidden="true" /><b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || formatarTelefone(log.recipient_number)}</b>
+                      <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Reenviando…' : 'Reenviar'}</button>
+                      <small>{tipo ? <>{tipo} · </> : null}<span>{dataCurta(log.created_at)}{log.error_message ? ` · ${log.error_message}` : ''}</span></small>
+                    </li>
+                  );
+                })}
               </ul>
             ) : <p className="mt-1 text-[16px] text-slate-500">{systemState === 'configuration_pending_critical' ? 'O bloqueio atual é de configuração, não de envio.' : 'Os envios recentes passaram sem erro.'}</p>}
             <Link href="/automacoes/logs" className="hx-liga">Ver todos os envios</Link>

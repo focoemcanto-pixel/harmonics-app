@@ -43,7 +43,7 @@ export default function AdminTopbar({ sectionLabel, title, childLabel, onOpenSea
   }
 
   return (
-    <header className="sticky top-0 z-[60] hidden bg-[linear-gradient(rgba(47,28,101,.96),rgba(38,23,84,.9))] shadow-[0_1px_0_rgba(190,170,255,.25)] md:block">
+    <header className="sticky top-0 z-[60] hidden bg-[linear-gradient(#2f1c65,#261754)] shadow-[0_1px_0_rgba(190,170,255,.25)] md:block">
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-4 px-6 lg:px-8">
         <nav aria-label="Você está em" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-[var(--hx-text-3)]">
           {sectionLabel ? <span className="hidden truncate lg:inline">{sectionLabel}</span> : null}

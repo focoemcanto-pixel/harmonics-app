@@ -148,7 +148,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
           </details>
         ) : null}
         <p className="flex flex-wrap gap-x-5 text-[15px] text-slate-500">
-          {abertoLabel ? <span className="inline-flex items-center gap-1">Falta receber {abertoLabel}.<Link className="hx-liga" href="/pagamentos">Pagamentos</Link></span> : null}
+          {abertoLabel ? <span className="inline-flex items-center gap-1">{Number(evento?.open_amount || 0) > 0 ? `Falta receber ${abertoLabel}.` : 'Tudo recebido.'}<Link className="hx-liga" href="/pagamentos">Pagamentos</Link></span> : null}
           <span className="inline-flex items-center gap-1">Repertório: {repertorioLabel}.<Link className="hx-liga" href="/repertorios">Repertórios</Link></span>
         </p>
         <details className="hx-indice"><summary>Serviços contratados</summary><EventServices eventId={eventId} onLoad={setServiceSpecs} /></details>
@@ -178,7 +178,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
           </div>
         </section>
         <section aria-labelledby="hx-escalados" className="mt-8 min-[900px]:mt-0">
-          <h3 id="hx-escalados" className="hx-titulo mb-3 text-[26px]">Equipe deste show</h3>
+          <h3 id="hx-escalados" className="hx-titulo hx-titulo-2 mb-3">Equipe deste show</h3>
           <ul className="hx-folha">
             {equipeLocal.length ? equipeLocal.map((item, index) => {
               const semFuncao = !String(item.role || '').trim();

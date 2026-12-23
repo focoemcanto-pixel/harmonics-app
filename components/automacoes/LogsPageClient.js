@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
 import { invalidateCache } from '@/lib/client/light-cache';
 import { useConfirm } from '@/hooks/useConfirm';
+import { NOME_ORIGEM, PARA_QUEM, nomeDoEnvio, formatarTelefone, dataCurta, dataCompleta } from '@/components/automacoes/rotulos-envio';
 
 const PAGE_SIZE = 50;
 const LOGS_REFRESH_INTERVAL_MS = 5_000;
@@ -17,30 +18,6 @@ function normalizeStatusParam(rawStatus) {
   if (value === 'error' || value === 'failure') return 'failed';
   if (value === 'ignored') return 'skipped';
   return VALID_STATUS_FILTERS.has(value) ? value : '';
-}
-
-function formatarData(isoString) {
-  if (!isoString) return '-';
-  const date = new Date(isoString);
-  return date.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function formatarTelefone(numero) {
-  if (!numero) return '-';
-  const digits = numero.replace(/\D/g, '');
-  if (digits.length === 13) {
-    return `${digits.startsWith("55") ? "" : `+${digits.slice(0, 2)} `}(${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`;
-  }
-  if (digits.length === 11) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  return numero;
 }
 
 function getRecipientNumber(log) {
@@ -166,8 +143,8 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
         body: JSON.stringify({ logId: log.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao fazer retry');
-      setToast({ message: 'Retry executado com sucesso!', type: 'success' });
+      if (!res.ok) throw new Error(data.error || 'Não foi possível reenviar');
+      setToast({ message: 'Reenvio feito.', type: 'success' });
       onRetrySuccess();
     } catch (err) {
       setToast({ message: err.message, type: 'error' });
@@ -177,7 +154,7 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative z-10 w-full max-w-2xl overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[24px] sm:m-4 max-h-[92vh]">
@@ -185,7 +162,7 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              Detalhes do log
+              Detalhes do envio
             </h2>
             <p className="mt-0.5 text-[12px] text-[#94a3b8] font-mono">{log.id}</p>
           </div>
@@ -212,7 +189,7 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
             </div>
             <div className="rounded-xl bg-[#f8fafc] p-3">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Origem</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{log.source || '-'}</div>
+              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{NOME_ORIGEM[log.source] || log.source || '-'}</div>
             </div>
             <div className="rounded-xl bg-[#f8fafc] p-3">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Provider</div>
@@ -224,7 +201,7 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
             </div>
             <div className="rounded-xl bg-[#f8fafc] p-3">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Criado em</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{formatarData(log.created_at)}</div>
+              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{dataCompleta(log.created_at)}</div>
             </div>
             {log.rule_id && (
               <div className="rounded-xl bg-[#f8fafc] p-3">
@@ -308,7 +285,7 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
               disabled={retrying}
               className="rounded-full bg-amber-500 px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {retrying ? 'Tentando...' : '🔄 Tentar novamente'}
+              {retrying ? 'Reenviando…' : 'Reenviar'}
             </button>
           )}
           <button
@@ -372,7 +349,6 @@ function SeverityDot({ severity }) {
 }
 
 // ---------- Card de log na lista ----------
-const ORIGEM = { automation_center: 'Regra automática', invite_member: 'Convite de músico', contract_signed_admin: 'Contrato assinado', repertoire_review_released_client: 'Repertório liberado', legacy_send_invite: 'Convite', legacy_contract_signed: 'Contrato assinado' };
 const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
 
 function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
@@ -389,8 +365,8 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
         body: JSON.stringify({ logId: log.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao fazer retry');
-      setToast({ message: 'Retry executado com sucesso!', type: 'success' });
+      if (!res.ok) throw new Error(data.error || 'Não foi possível reenviar');
+      setToast({ message: 'Reenvio feito.', type: 'success' });
       onRetrySuccess();
     } catch (err) {
       setToast({ message: err.message, type: 'error' });
@@ -399,23 +375,30 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
     }
   }
 
-  const severity = log.status === 'failed' ? getFailureSeverity(log) : null;
+  const falhou = log.status === 'failed';
+  const severity = falhou ? getFailureSeverity(log) : null;
+  const telefone = formatarTelefone(getRecipientNumber(log));
+  const tipo = nomeDoEnvio(log);
+  const quando = log.sent_at || log.created_at;
 
   return (
     <li className="hx-telex" data-status={log.status}>
-      <input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${formatarTelefone(getRecipientNumber(log))}`} />
+      <label className="hx-telex-marca"><input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${telefone}`} /></label>
       <details name="envios">
-        <summary><span className="min-w-0"><b>{log.recipient_name || log.metadata?.recipient_name || formatarTelefone(getRecipientNumber(log))}</b><small>{log.status === 'failed' && log.error_message ? log.error_message : [ORIGEM[log.source] || '', formatarData(log.sent_at || log.created_at)].filter(Boolean).join(', ')}</small></span>{log.status === 'failed' ? null : <em>{SITUACAO[log.status] || log.status}</em>}</summary>
+        <summary>
+          <b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || telefone}</b>
+          {falhou ? null : <em>{SITUACAO[log.status] || 'Pendente'}</em>}
+          <small>{tipo ? <>{tipo} · </> : null}<span>{dataCurta(quando, !falhou)}{falhou && log.error_message ? <> · <span data-erro>{log.error_message}</span></> : null}</span></small>
+        </summary>
         <div className="hx-telex-corpo">
-          {log.error_message ? <p data-erro>{severity ? <SeverityDot severity={severity} /> : null} {log.error_message}</p> : null}
           {log.rendered_message ? <p>{log.rendered_message}</p> : null}
-          <small>{[log.source, log.recipient_type, getLogProvider(log), getLogEndpoint(log)].filter(Boolean).join(', ')}</small>
+          <small>{severity ? <SeverityDot severity={severity} /> : null}{[tipo, PARA_QUEM[log.recipient_type], dataCompleta(quando)].filter(Boolean).join(' · ')}</small>
           <div className="hx-acoes">
             <button type="button" className="hx-liga" onClick={() => onVerDetalhes(log)}>Ver detalhes</button>
           </div>
         </div>
       </details>
-      {log.status === 'failed' ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying} aria-label={`Tentar novamente o envio para ${formatarTelefone(getRecipientNumber(log))}`}>{retrying ? 'Tentando' : 'Reenviar'}</button> : null}
+      {falhou ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying} aria-label={`Reenviar para ${telefone}`}>{retrying ? 'Enviando…' : 'Reenviar'}</button> : null}
       {toast ? <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} /> : null}
     </li>
   );
@@ -477,7 +460,7 @@ export default function LogsPageClient() {
       });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || 'Erro ao carregar logs');
+        throw new Error(payload.error || 'Erro ao carregar os envios');
       }
 
       const nextLogs = payload.logs || payload.data?.logs || [];
@@ -575,9 +558,9 @@ export default function LogsPageClient() {
   async function handleDeleteSelected() {
     if (selectedIds.length === 0 || isProcessing) return;
     const shouldDelete = await confirm({
-      title: 'Excluir logs selecionados?',
-      description: `Excluir ${selectedIds.length} log(s) selecionado(s)? Essa ação é definitiva.`,
-      confirmText: 'Excluir logs',
+      title: 'Excluir envios selecionados?',
+      description: `Excluir ${selectedIds.length} envio(s) selecionado(s) do histórico? Essa ação é definitiva.`,
+      confirmText: 'Excluir envios',
       variant: 'danger',
     });
     if (!shouldDelete) return;
@@ -590,14 +573,14 @@ export default function LogsPageClient() {
         body: JSON.stringify({ ids: selectedIds }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao excluir logs.');
+      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao excluir envios.');
 
-      setBulkToast({ type: 'success', message: `${payload.affected || 0} log(s) excluído(s) com sucesso.` });
+      setBulkToast({ type: 'success', message: `${payload.affected || 0} envio(s) excluído(s) do histórico.` });
       setSelectedIds([]);
       invalidateCache('automation:logs');
       carregarLogs();
     } catch (error) {
-      setBulkToast({ type: 'error', message: error?.message || 'Falha ao excluir logs selecionados.' });
+      setBulkToast({ type: 'error', message: error?.message || 'Falha ao excluir os envios selecionados.' });
     } finally {
       setIsProcessing(false);
     }
@@ -605,11 +588,11 @@ export default function LogsPageClient() {
 
   async function handleCleanupLogs(status = '') {
     if (isProcessing) return;
-    const statusLabel = status === 'failed' ? 'falhas' : status === 'sent' ? 'enviados' : 'logs';
+    const statusLabel = status === 'failed' ? 'falhas' : status === 'sent' ? 'enviados' : 'envios';
     const shouldCleanup = await confirm({
-      title: 'Limpar logs antigos?',
+      title: 'Limpar envios antigos?',
       description: `Limpar ${statusLabel} com mais de 30 dias?`,
-      confirmText: 'Limpar logs',
+      confirmText: 'Limpar envios',
       variant: 'danger',
     });
     if (!shouldCleanup) return;
@@ -622,14 +605,14 @@ export default function LogsPageClient() {
         body: JSON.stringify({ mode: 'cleanup', olderThanDays: 30, status }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao limpar logs antigos.');
+      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao limpar envios antigos.');
 
-      setBulkToast({ type: 'success', message: `${payload.affected || 0} log(s) antigo(s) removido(s).` });
+      setBulkToast({ type: 'success', message: `${payload.affected || 0} envio(s) antigo(s) removido(s).` });
       setSelectedIds([]);
       invalidateCache('automation:logs');
       carregarLogs();
     } catch (error) {
-      setBulkToast({ type: 'error', message: error?.message || 'Falha ao limpar logs antigos.' });
+      setBulkToast({ type: 'error', message: error?.message || 'Falha ao limpar envios antigos.' });
     } finally {
       setIsProcessing(false);
     }
@@ -691,31 +674,37 @@ export default function LogsPageClient() {
       acc.total += 1;
       if (l.status === 'sent') acc.enviados += 1;
       if (l.status === 'failed') acc.falhas += 1;
+      if (l.status === 'skipped') acc.pulados += 1;
       return acc;
     },
-    { total: 0, enviados: 0, falhas: 0 }
+    { total: 0, enviados: 0, falhas: 0, pulados: 0 }
   );
-  const { total, enviados, falhas } = stats;
+  const { total, enviados, falhas, pulados } = stats;
+  const pendentes = total - enviados - falhas - pulados;
   const summaryLabelSuffix = temFiltros ? ' (filtro atual)' : '';
+  // A frase soma todas as situações da lista: enviados + pulados + pendentes + com falha = total.
+  const resumo = [
+    `${enviados} ${enviados === 1 ? 'enviado' : 'enviados'}`,
+    `${pulados} ${pulados === 1 ? 'pulado' : 'pulados'}`,
+    pendentes > 0 ? `${pendentes} ${pendentes === 1 ? 'pendente' : 'pendentes'}` : null,
+    `${falhas} com falha`,
+  ].filter(Boolean).join(', ');
 
   return (
     <div className="space-y-6">
-      {/* Back Link */}
-      <div>
+      <header className="hx-envios-topo">
         <AutomationBackLink />
-      </div>
-
-      <header>
-        <h1 className="hx-titulo hidden md:block">Envios</h1>
-        <p className="mt-1 text-[17px] leading-snug text-slate-500">{carregando ? 'Lendo os envios…' : erro ? 'Não foi possível ler os envios.' : `${enviados} enviados e ${falhas} com falha, de ${total}${summaryLabelSuffix}.`}</p>
+        <details className="hx-busca" open={temFiltros || undefined}><summary>Buscar e filtrar</summary><div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <label className="hx-campo">Situação<select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option value="">Todas</option><option value="sent">Enviado</option><option value="failed">Falhou</option><option value="skipped">Pulado</option></select></label>
+          <label className="hx-campo">Telefone<input type="search" inputMode="tel" value={filtroRecipient} onChange={(e) => setFiltroRecipient(e.target.value)} placeholder="Ex: 5511…" /></label>
+          <label className="hx-campo col-span-2 md:col-span-1">Origem<select value={filtroSource} onChange={(e) => setFiltroSource(e.target.value)}><option value="">Todas</option><option value="automation_center">Central de automação</option><option value="invite_member">Convite de músico</option><option value="contract_signed_admin">Contrato assinado</option><option value="repertoire_review_released_client">Repertório liberado</option><option value="legacy_send_invite">Convite (antigo)</option><option value="legacy_contract_signed">Contrato assinado (antigo)</option></select></label>
+        </div>
+        {temFiltros ? <button type="button" className="hx-liga" onClick={limparFiltros}>Limpar filtros</button> : null}</details>
+        <div>
+          <h1 className="hx-titulo hidden md:block">Envios</h1>
+          <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{carregando ? 'Lendo os envios…' : erro ? 'Não foi possível ler os envios.' : `${resumo}${summaryLabelSuffix}.`}</p>
+        </div>
       </header>
-
-      <details className="hx-busca" open={temFiltros || undefined}><summary>Buscar e filtrar</summary><div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <label className="hx-campo">Situação<select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option value="">Todas</option><option value="sent">Enviado</option><option value="failed">Falhou</option><option value="skipped">Pulado</option></select></label>
-        <label className="hx-campo">Telefone<input type="search" inputMode="tel" value={filtroRecipient} onChange={(e) => setFiltroRecipient(e.target.value)} placeholder="Ex: 5511…" /></label>
-        <label className="hx-campo col-span-2 md:col-span-1">Origem<select value={filtroSource} onChange={(e) => setFiltroSource(e.target.value)}><option value="">Todas</option><option value="automation_center">Central de automação</option><option value="invite_member">Convite de músico</option><option value="contract_signed_admin">Contrato assinado</option><option value="repertoire_review_released_client">Repertório liberado</option><option value="legacy_send_invite">Convite (antigo)</option><option value="legacy_contract_signed">Contrato assinado (antigo)</option></select></label>
-      </div></details>
-      {temFiltros ? <button type="button" className="hx-liga" onClick={limparFiltros}>Limpar filtros</button> : null}
 
       {!carregando && erro ? <div role="alert" className="hx-aviso erro">{erro} <button type="button" className="hx-liga" onClick={() => carregarLogs()}>Tentar novamente</button></div> : null}
       {!carregando && !erro && logs.length === 0 ? <p className="hx-vazio">{temFiltros ? 'Nenhum envio com esses filtros.' : 'Nenhum envio ainda. O histórico aparece aqui quando a automação começar.'}</p> : null}
@@ -725,7 +714,7 @@ export default function LogsPageClient() {
           <label className="hx-telex-todos"><input type="checkbox" checked={selectedIds.length === logs.length && logs.length > 0} onChange={handleSelectAll} />Selecionar todos ({logs.length})</label>
           {selectedIds.length > 0 ? (
             <div className="hx-telex-lote"><b>{selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}</b>
-              <button type="button" className="hx-liga" onClick={handleBulkRetry} disabled={isProcessing}>{isProcessing ? 'Processando...' : 'Tentar novamente'}</button>
+              <button type="button" className="hx-liga" onClick={handleBulkRetry} disabled={isProcessing}>{isProcessing ? 'Reenviando…' : 'Reenviar'}</button>
               <button type="button" className="hx-liga perigo" onClick={handleDeleteSelected} disabled={isProcessing}>Excluir</button>
               <button type="button" className="hx-liga" onClick={() => setSelectedIds([])}>Limpar seleção</button>
             </div>
@@ -746,13 +735,13 @@ export default function LogsPageClient() {
 
       <details className="hx-indice">
         <summary>Teste e limpeza</summary>
-        <div className="hx-acoes pb-3">
+        <div className="hx-envios-limpeza">
           <button type="button" className="hx-liga" onClick={handleTestContractAutomation} disabled={testingAutomation}>{testingAutomation ? 'Testando...' : 'Testar contrato assinado'}</button>
-          {!carregando && !erro && logs.length > 0 ? <>
-            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('failed')}>Excluir falhas &gt; 30 dias</button>
-            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('sent')}>Excluir enviados &gt; 30 dias</button>
-            <button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('')}>Excluir todos filtrados &gt; 30 dias</button>
-          </> : null}
+          {!carregando && !erro && logs.length > 0 ? <ul aria-label="Limpeza de envios antigos">
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('failed')}>Excluir falhas &gt; 30 dias</button></li>
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('sent')}>Excluir enviados &gt; 30 dias</button></li>
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('')}>Excluir todos filtrados &gt; 30 dias</button></li>
+          </ul> : null}
         </div>
       </details>
 

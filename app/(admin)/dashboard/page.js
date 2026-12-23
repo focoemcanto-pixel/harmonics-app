@@ -18,12 +18,14 @@ import {
 import { calculateFinancialSummary } from '@/lib/finance/calculateFinancialSummary';
 import { logWarn, reportError } from '@/lib/observability/client-log';
 import { useAuth } from '@/contexts/AuthContext';
-import { DashboardHeader, DashboardOverview, DashboardQuickActions } from '@/components/dashboard/DashboardOverview';
+import Hoje from '@/components/hoje/Hoje';
 
-const DashboardRevenueChart = dynamic(() => import('@/components/dashboard/DashboardRevenueChart'));
-const DashboardFinanceBreakdown = dynamic(() => import('@/components/dashboard/DashboardFinanceBreakdown'));
-const DashboardOperationsRadar = dynamic(() => import('@/components/dashboard/DashboardOperationsRadar'));
-const DashboardUpcomingEvents = dynamic(() => import('@/components/dashboard/DashboardUpcomingEvents'));
+// A área de espera própria impede que abrir um indicador reinicie a tela inteira.
+const Espera = () => <div className="hx-skeleton h-40 rounded-[12px]" />;
+const DashboardRevenueChart = dynamic(() => import('@/components/dashboard/DashboardRevenueChart'), { loading: Espera });
+const DashboardFinanceBreakdown = dynamic(() => import('@/components/dashboard/DashboardFinanceBreakdown'), { loading: Espera });
+const DashboardOperationsRadar = dynamic(() => import('@/components/dashboard/DashboardOperationsRadar'), { loading: Espera });
+const DashboardUpcomingEvents = dynamic(() => import('@/components/dashboard/DashboardUpcomingEvents'), { loading: Espera });
 
 const DASHBOARD_PRECONTRACTS_SELECT =
   'id, created_at, event_id, event_date, status, client_name, notes, public_token';
@@ -35,7 +37,6 @@ const DASHBOARD_ADJUSTMENT_REQUESTS_SELECT = 'id, created_at, precontract_id, st
 const DASHBOARD_PAYMENTS_SELECT = 'id, event_id, status, payment_date, created_at, amount';
 const DASHBOARD_HEAVY_FETCH_LIMIT = 30;
 
-const MAX_DISPLAYED_ACTIVITIES = 2;
 const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
 let dashboardMemoryCache = null;
 
@@ -56,68 +57,9 @@ function filterRowsByMonth(rows = [], dateField, referenceDate = new Date()) {
 
 function DashboardLoading() {
   return (
-    <div className="space-y-5">
-      <div className="h-[220px] hx-skeleton rounded-[24px]" />
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-[148px] hx-skeleton rounded-[24px]"
-          />
-        ))}
-      </div>
-
-      <div className="space-y-3 animate-pulse">
-        <div className="h-6 w-32 bg-slate-200 rounded" />
-        <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-16 bg-slate-200 rounded-xl" />
-          ))}
-        </div>
-        <div className="md:hidden flex gap-3 overflow-x-auto pl-4 pr-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex-shrink-0 w-[180px] h-16 bg-slate-200 rounded-xl" />
-          ))}
-        </div>
-      </div>
-
-      {/* Insights Inteligentes Skeleton */}
-      <div className="space-y-3 animate-pulse">
-        {[1, 2].map((i) => (
-          <div key={i} className="h-20 bg-slate-200 rounded-xl" />
-        ))}
-      </div>
-
-      {/* Atividade Recente Skeleton */}
-      <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-4 md:p-6">
-        <div className="flex items-center justify-between mb-3 md:mb-4 animate-pulse">
-          <div className="h-6 w-40 bg-slate-200 rounded" />
-          <div className="h-8 w-20 bg-slate-200 rounded" />
-        </div>
-        <div className="space-y-3">
-          {Array.from({ length: MAX_DISPLAYED_ACTIVITIES }).map((_, i) => (
-            <div key={i} className="flex items-start gap-3 animate-pulse">
-              <div className="w-10 h-10 bg-slate-200 rounded-lg flex-shrink-0" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-32 bg-slate-200 rounded" />
-                <div className="h-3 w-48 bg-slate-200 rounded" />
-              </div>
-              <div className="h-3 w-16 bg-slate-200 rounded" />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <div className="h-[420px] hx-skeleton rounded-[24px]" />
-        <div className="h-[420px] hx-skeleton rounded-[24px]" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.2fr]">
-        <div className="h-[360px] hx-skeleton rounded-[24px]" />
-        <div className="h-[420px] hx-skeleton rounded-[24px]" />
-      </div>
+    <div className="hx-hoje" role="status" aria-label="Carregando o dia">
+      <div className="space-y-5"><div className="hx-skeleton h-36 rounded-[13px]" /><div className="hx-skeleton mx-auto h-52 w-52 rounded-full" /><div className="hx-skeleton h-16 rounded-[8px]" /></div>
+      <div className="hx-skeleton h-64 rounded-[12px]" />
     </div>
   );
 }
@@ -136,15 +78,6 @@ function timeAgo(date) {
     day: 'numeric',
     month: 'short',
   });
-}
-
-function formatEventDate(value) {
-  if (!value) return '--';
-
-  const parsed = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return '--';
-
-  return parsed.toLocaleDateString('pt-BR');
 }
 
 function isPendingPaymentValidationStatus(status) {
@@ -184,262 +117,6 @@ function ActivityItem({ activity }) {
   );
 }
 
-function AlertCircleIcon({ className, ...props }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-  );
-}
-
-function AlertTriangleIcon({ className, ...props }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-      <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  );
-}
-
-function InfoIcon({ className, ...props }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="16" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12.01" y2="8" />
-    </svg>
-  );
-}
-
-// Gerar insights a partir dos dados
-function generateInsights(data) {
-  if (!data) return [];
-
-  const insights = [];
-  const { contratosPendentes, escalasAbertas, falhasHoje } = data;
-
-  // 1. PRIORIDADE ALTA: Falhas
-  if (falhasHoje > 0) {
-    insights.push({
-      id: 'falhas',
-      type: 'error',
-      icon: AlertCircleIcon,
-      iconColor: 'text-red-600',
-      bgColor: 'bg-red-50',
-      borderColor: 'border-red-200',
-      title: `${falhasHoje} ${falhasHoje === 1 ? 'falha' : 'falhas'} hoje`,
-      description: 'Verifique os logs de automação',
-      action: {
-        label: 'Ver logs',
-        href: '/automacoes/logs',
-      },
-    });
-  }
-
-  // 2. PRIORIDADE MÉDIA: Contratos
-  if (contratosPendentes > 0) {
-    insights.push({
-      id: 'contratos',
-      type: 'warning',
-      icon: AlertTriangleIcon,
-      iconColor: 'text-amber-600',
-      bgColor: 'bg-amber-50',
-      borderColor: 'border-amber-200',
-      title: `${contratosPendentes} ${contratosPendentes === 1 ? 'contrato' : 'contratos'} ${contratosPendentes === 1 ? 'pendente' : 'pendentes'}`,
-      description: 'Resolva antes dos eventos',
-      action: {
-        label: 'Ver contratos',
-        href: '/contratos',
-      },
-    });
-  }
-
-  // 3. PRIORIDADE BAIXA: Escalas
-  if (escalasAbertas > 0) {
-    insights.push({
-      id: 'escalas',
-      type: 'info',
-      icon: InfoIcon,
-      iconColor: 'text-blue-600',
-      bgColor: 'bg-blue-50',
-      borderColor: 'border-blue-200',
-      title: `${escalasAbertas} ${escalasAbertas === 1 ? 'escala' : 'escalas'} não ${escalasAbertas === 1 ? 'confirmada' : 'confirmadas'}`,
-      description: 'Confirme para enviar lembretes',
-      action: {
-        label: 'Ver escalas',
-        href: '/escalas',
-      },
-    });
-  }
-
-  // Retornar apenas os 2 primeiros (prioridade)
-  return insights.slice(0, 2);
-}
-
-// Componente de Insight Card
-function InsightCard({ insight }) {
-  const Icon = insight.icon;
-
-  return (
-    <div className={`
-      rounded-[16px] border p-4
-      ${insight.bgColor} ${insight.borderColor}
-      transition-colors duration-200
-    `}>
-      <div className="flex items-start gap-3">
-        <div className="flex-shrink-0">
-          <Icon className={`w-5 h-5 ${insight.iconColor}`} aria-hidden="true" />
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">
-            {insight.title}
-          </h3>
-          <p className="text-xs text-slate-600 mt-1">
-            {insight.description}
-          </p>
-        </div>
-
-        <Link
-          href={insight.action.href}
-          className="flex-shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-white/60 transition-colors"
-        >
-          {insight.action.label}
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-function ReviewRequestsAlertCard({ total, urgentClientName, urgentEventDate }) {
-  const linkHref = '/repertorios?status=AGUARDANDO_REVISAO';
-  const title = total === 1 ? '1 revisão solicitada' : `${total} revisões solicitadas`;
-  const urgentClientLabel = urgentClientName || 'Cliente não identificado';
-  const urgentEventLabel = formatEventDate(urgentEventDate);
-
-  return (
-    <Link
-      href={linkHref}
-      className="group block rounded-[20px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-[#d0d5dd] hover:shadow-[0_8px_24px_rgba(16,24,40,0.06)] md:p-5"
-    >
-      <div className="flex items-start gap-4">
-        <div className="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-          <AlertTriangleIcon className="h-6 w-6" aria-hidden="true" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-700">
-            Atenção imediata
-          </p>
-          <h2 className="mt-1 text-[16px] font-semibold text-slate-900">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Mais urgente: {urgentClientLabel}
-          </p>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Evento: {urgentEventLabel}
-          </p>
-        </div>
-
-        <div className="hidden shrink-0 rounded-full border border-[#e4e7ec] px-3 py-1.5 text-[12px] font-semibold text-slate-800 transition-colors group-hover:bg-[#f6f7f9] sm:block">
-          Liberar revisão
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-function ContractAdjustmentAlertCard({
-  total,
-  urgentClientName,
-  urgentEventDate,
-  urgentPrecontractId,
-}) {
-  const linkHref = urgentPrecontractId
-    ? `/pre-contratos?edit=${urgentPrecontractId}&highlightAdjustment=1`
-    : '/pre-contratos';
-  const title = total === 1 ? '1 ajuste solicitado' : `${total} ajustes solicitados`;
-  const urgentClientLabel = urgentClientName || 'Cliente não identificado';
-  const urgentEventLabel = formatEventDate(urgentEventDate);
-
-  return (
-    <Link
-      href={linkHref}
-      className="group block rounded-[20px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-[#d0d5dd] hover:shadow-[0_8px_24px_rgba(16,24,40,0.06)] md:p-5"
-    >
-      <div className="flex items-start gap-4">
-        <div className="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-700">
-          <AlertCircleIcon className="h-6 w-6" aria-hidden="true" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-orange-700">
-            Operação pendente
-          </p>
-          <h2 className="mt-1 text-[16px] font-semibold text-slate-900">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Mais urgente: {urgentClientLabel}
-          </p>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Evento: {urgentEventLabel}
-          </p>
-        </div>
-
-        <div className="hidden shrink-0 rounded-full border border-[#e4e7ec] px-3 py-1.5 text-[12px] font-semibold text-slate-800 transition-colors group-hover:bg-[#f6f7f9] sm:block">
-          Abrir pré-contrato
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-function PendingPaymentValidationAlertCard({
-  total,
-  urgentClientName,
-  urgentEventDate,
-  urgentEventId,
-}) {
-  const linkHref = urgentEventId
-    ? `/pagamentos?filtro=validacao&eventId=${encodeURIComponent(urgentEventId)}`
-    : '/pagamentos?filtro=validacao';
-  const title =
-    total === 1 ? '1 pagamento aguardando validação' : `${total} pagamentos aguardando validação`;
-  const urgentClientLabel = urgentClientName || 'Cliente não identificado';
-  const urgentEventLabel = formatEventDate(urgentEventDate);
-
-  return (
-    <Link
-      href={linkHref}
-      className="group block rounded-[20px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-[#d0d5dd] hover:shadow-[0_8px_24px_rgba(16,24,40,0.06)] md:p-5"
-    >
-      <div className="flex items-start gap-4">
-        <div className="mt-0.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-violet-50 text-violet-700">
-          <AlertCircleIcon className="h-6 w-6" aria-hidden="true" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-violet-700">
-            Pagamentos aguardando validação
-          </p>
-          <h2 className="mt-1 text-[16px] font-semibold text-slate-900">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Mais urgente: {urgentClientLabel}
-          </p>
-          <p className="mt-0.5 text-[13px] text-slate-600">
-            Evento: {urgentEventLabel}
-          </p>
-        </div>
-
-        <div className="hidden shrink-0 rounded-full border border-[#e4e7ec] px-3 py-1.5 text-[12px] font-semibold text-slate-800 transition-colors group-hover:bg-[#f6f7f9] sm:block">
-          Validar agora
-        </div>
-      </div>
-    </Link>
-  );
-}
-
 function CheckCircleIcon({ className, ...props }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
@@ -465,62 +142,6 @@ function ClockIcon({ className, ...props }) {
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
     </svg>
-  );
-}
-
-function MobileSectionTabs({ active, onChange }) {
-  const items = [
-    { key: 'overview', label: 'Visão geral' },
-    { key: 'finance', label: 'Financeiro' },
-    { key: 'ops', label: 'Operação' },
-    { key: 'agenda', label: 'Agenda' },
-  ];
-
-  return (
-    <div className="overflow-x-auto pb-1 xl:hidden">
-      <div className="flex min-w-max gap-1 rounded-full border border-[#e4e7ec] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        {items.map((item) => {
-          const isActive = active === item.key;
-
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => onChange(item.key)}
-              className={`min-h-10 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition ${
-                isActive
-                  ? 'bg-[#0c0d12] text-white'
-                  : 'text-[#586174]'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function MobileCarousel({ children }) {
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 xl:hidden">
-      <div className="flex snap-x snap-mandatory gap-4 pb-2">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function MobileSlide({ children, wide = false }) {
-  return (
-    <div
-      className={`snap-start shrink-0 ${
-        wide ? 'w-[92%]' : 'w-[88%]'
-      }`}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -621,7 +242,7 @@ export default function DashboardPage() {
   const [antesalaRequests, setAntesalaRequests] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [precontracts, setPrecontracts] = useState([]);
-  const [repertoireConfigs, setRepertoireConfigs] = useState([]);
+  const [, setRepertoireConfigs] = useState([]);
   const [summary, setSummary] = useState(null);
   const [pendingPaymentValidation, setPendingPaymentValidation] = useState({
     total: 0,
@@ -631,23 +252,12 @@ export default function DashboardPage() {
   });
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const [mobileSection, setMobileSection] = useState('overview');
   const [activities, setActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
   const [partialDataWarning, setPartialDataWarning] = useState('');
   const [secondaryReady, setSecondaryReady] = useState(false);
   const [heavyReady, setHeavyReady] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-
-  // Gerar insights com useMemo (performance)
-  const insights = useMemo(() => {
-    const falhasHoje = activities.filter((a) => a.iconColor === 'text-red-600').length;
-    return generateInsights({
-      contratosPendentes: summary?.contratosPendentes ?? 0,
-      escalasAbertas: summary?.escalasPendentes ?? 0,
-      falhasHoje,
-    });
-  }, [summary, activities]);
 
   const todayISO = useMemo(() => getSaoPauloTodayISO(), []);
 
@@ -999,282 +609,48 @@ export default function DashboardPage() {
   }
 }
 
-  const mobileOverview = useMemo(() => {
-    return (
-      <div className="space-y-4 xl:hidden">
-        <MobileCarousel>
-          <MobileSlide wide>
-            <DashboardPrimaryKpis summary={summary} />
-          </MobileSlide>
-          <MobileSlide wide>
-            {secondaryReady ? (
-              <DashboardSecondaryKpis summary={summary} />
-            ) : (
-              <div className="h-[148px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-        </MobileCarousel>
-
-        <MobileCarousel>
-          <MobileSlide wide>
-            {heavyReady ? (
-              <DashboardUpcomingEvents
-                events={events}
-                contracts={contracts}
-                precontracts={precontracts}
-              />
-            ) : (
-              <div className="h-[360px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-        </MobileCarousel>
-      </div>
-    );
-  }, [summary, events, contracts, precontracts, secondaryReady, heavyReady]);
-
-  const mobileFinance = useMemo(() => {
-    return (
-      <div className="space-y-4 xl:hidden">
-        <MobileCarousel>
-          <MobileSlide wide>
-            {heavyReady ? (
-              <DashboardRevenueChart events={events} />
-            ) : (
-              <div className="h-[420px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-          <MobileSlide wide>
-            {heavyReady ? (
-              <DashboardFinanceBreakdown summary={summary} />
-            ) : (
-              <div className="h-[420px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-        </MobileCarousel>
-      </div>
-    );
-  }, [events, summary, heavyReady]);
-
-  const mobileOps = useMemo(() => {
-    return (
-      <div className="space-y-4 xl:hidden">
-        <MobileCarousel>
-          <MobileSlide wide>
-            {heavyReady ? (
-              <DashboardOperationsRadar summary={summary} />
-            ) : (
-              <div className="h-[360px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-        </MobileCarousel>
-      </div>
-    );
-  }, [summary, heavyReady]);
-
-  const mobileAgenda = useMemo(() => {
-    return (
-      <div className="space-y-4 xl:hidden">
-        <MobileCarousel>
-          <MobileSlide wide>
-            {heavyReady ? (
-              <DashboardUpcomingEvents
-                events={events}
-                contracts={contracts}
-                precontracts={precontracts}
-              />
-            ) : (
-              <div className="h-[360px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-          <MobileSlide wide>
-            {secondaryReady ? (
-              <DashboardSecondaryKpis summary={summary} />
-            ) : (
-              <div className="h-[148px] hx-skeleton rounded-[24px]" />
-            )}
-          </MobileSlide>
-        </MobileCarousel>
-      </div>
-    );
-  }, [events, contracts, precontracts, summary, heavyReady, secondaryReady]);
-
   return (
-    <AdminShell
-      pageTitle="Hoje"
-      activeItem="dashboard"
-      mobileSubtitle="Visão executiva compacta"
-    >
+    <AdminShell pageTitle="Hoje" activeItem="dashboard">
       {carregando ? (
         <DashboardLoading />
       ) : (
-        <div className="space-y-4 md:space-y-6">
-          <DashboardHeader firstName={firstName} />
-
-          {erro ? (
-            <div className="rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-[14px] font-semibold text-red-700">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <span>{erro}</span>
-                <button
-                  type="button"
-                  onClick={() => setReloadKey((current) => current + 1)}
-                  className="rounded-xl border border-red-300 bg-white px-3 py-1.5 text-[12px] font-black text-red-700 hover:bg-red-50"
-                >
-                  Recarregar dashboard
-                </button>
-              </div>
-            </div>
-          ) : null}
-          {partialDataWarning ? (
-            <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-amber-800">
-              {partialDataWarning}
-            </div>
-          ) : null}
-
-          <DashboardOverview
-            summary={summary}
-            healthScore={healthScore}
-            completionRate={completionRate}
-            eventosHoje={eventosHoje}
-            repertoireCount={heavyReady && !partialDataWarning.includes('repertórios') ? repertoireConfigs.length : null}
-          />
-
-          <div className="space-y-3">
-            {antesalaRequests.map((event) => (
-              <Link key={`antesala-${event.id}`} href={`/eventos/${event.id}`} className="block rounded-[20px] border border-amber-200 bg-amber-50/60 p-4">
-                <div className="text-sm font-black text-amber-900">Liberar antessala</div>
-                <div className="mt-1 text-sm text-amber-800">{event.client_name} • {formatEventDate(event.event_date)}</div>
-                <div className="mt-2 text-xs font-bold text-amber-900">Revisar solicitação e liberar ou recusar</div>
-              </Link>
-            ))}
-            {summary?.revisoesSolicitadas > 0 ? (
-              <ReviewRequestsAlertCard
-                total={summary.revisoesSolicitadas}
-                urgentClientName={summary?.revisaoSolicitadaMaisUrgente?.clientName}
-                urgentEventDate={summary?.revisaoSolicitadaMaisUrgente?.eventDate}
-              />
-            ) : null}
-
-            {summary?.ajustesSolicitadosPendentes > 0 ? (
-              <ContractAdjustmentAlertCard
-                total={summary.ajustesSolicitadosPendentes}
-                urgentClientName={summary?.ajusteSolicitadoMaisUrgente?.clientName}
-                urgentEventDate={summary?.ajusteSolicitadoMaisUrgente?.eventDate}
-                urgentPrecontractId={summary?.ajusteSolicitadoMaisUrgente?.precontractId}
-              />
-            ) : null}
-
-            {pendingPaymentValidation.total > 0 ? (
-              <PendingPaymentValidationAlertCard
-                total={pendingPaymentValidation.total}
-                urgentClientName={pendingPaymentValidation.urgentClientName}
-                urgentEventDate={pendingPaymentValidation.urgentEventDate}
-                urgentEventId={pendingPaymentValidation.urgentEventId}
-              />
-            ) : null}
-          </div>
-
-          <DashboardQuickActions actions={quickActions} />
-
-          {/* Insights Inteligentes */}
-          {insights.length > 0 && (
-            <div className="space-y-3">
-              {insights.slice(0, 2).map((insight) => (
-                <InsightCard key={insight.id} insight={insight} />
-              ))}
+        <Hoje
+          firstName={firstName}
+          events={events}
+          summary={summary}
+          erro={erro}
+          parcial={partialDataWarning}
+          pronto={heavyReady}
+          antesalas={antesalaRequests}
+          validacao={pendingPaymentValidation}
+          activities={activities}
+          activitiesLoading={activitiesLoading}
+          recarga={reloadKey}
+          onRecarregar={() => { dashboardMemoryCache = null; setReloadKey((current) => current + 1); }}
+          atalhos={quickActions}
+          indicadores={erro ? <p className="hx-vazio">Sem leitura dos indicadores agora.</p> : (
+            <div className="space-y-5">
+              <p className="text-[17px] text-slate-500">
+                Saúde da operação {healthScore === null ? '–' : `${healthScore}%`}. {eventosHoje === 1 ? '1 show hoje' : `${eventosHoje} shows hoje`}. {completionRate === null ? 'Sem eventos concluídos no mês.' : `${completionRate}% dos eventos do mês concluídos.`}
+              </p>
+              <DashboardPrimaryKpis summary={summary} />
+              {secondaryReady ? <DashboardSecondaryKpis summary={summary} /> : <div className="h-[148px] hx-skeleton rounded-[12px]" />}
+              {heavyReady ? (
+                <>
+                  <details className="hx-indice"><summary>Receita e lucro por mês</summary><DashboardRevenueChart events={events} /></details>
+                  <details className="hx-indice"><summary>Composição do mês</summary><DashboardFinanceBreakdown summary={summary} /></details>
+                  <details className="hx-indice"><summary>Radar da operação</summary><DashboardOperationsRadar summary={summary} /></details>
+                  <details className="hx-indice"><summary>Contratos dos próximos shows</summary><DashboardUpcomingEvents events={events} contracts={contracts} precontracts={precontracts} /></details>
+                </>
+              ) : <div className="h-[220px] hx-skeleton rounded-[12px]" />}
+              <details className="hx-indice">
+                <summary>Atividade recente</summary>
+                {activitiesLoading ? <div className="h-24 hx-skeleton rounded-[12px]" /> : activities.length ? <div className="space-y-3">{activities.map((activity) => <ActivityItem key={activity.id} activity={activity} />)}</div> : <p className="hx-vazio">Nenhum envio recente.</p>}
+                <Link href="/automacoes/logs" className="hx-liga">Ver tudo</Link>
+              </details>
             </div>
           )}
-
-          {/* Atividade Recente */}
-          <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-            <div className="flex items-center justify-between mb-3 md:mb-4">
-              <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-slate-950">
-                Atividade recente
-              </h2>
-              <Link
-                href="/automacoes/logs"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
-              >
-                Ver tudo
-              </Link>
-            </div>
-
-            <div className="space-y-3">
-              {activitiesLoading ? (
-                Array.from({ length: MAX_DISPLAYED_ACTIVITIES }).map((_, index) => (
-                  <div key={`activity-loading-${index}`} className="flex items-start gap-3 animate-pulse">
-                    <div className="h-10 w-10 rounded-lg bg-slate-200" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 w-40 rounded bg-slate-200" />
-                      <div className="h-3 w-full max-w-[260px] rounded bg-slate-100" />
-                    </div>
-                  </div>
-                ))
-              ) : activities.length === 0 ? (
-                <p className="text-sm text-slate-500 text-center py-6">
-                  Sem atividade recente no momento. Novos envios e alertas aparecerão aqui.
-                </p>
-              ) : (
-                activities.slice(0, MAX_DISPLAYED_ACTIVITIES).map(activity => (
-                  <ActivityItem key={activity.id} activity={activity} />
-                ))
-              )}
-            </div>
-          </div>
-
-          <MobileSectionTabs
-            active={mobileSection}
-            onChange={setMobileSection}
-          />
-
-          {mobileSection === 'overview' ? mobileOverview : null}
-          {mobileSection === 'finance' ? mobileFinance : null}
-          {mobileSection === 'ops' ? mobileOps : null}
-          {mobileSection === 'agenda' ? mobileAgenda : null}
-
-          <div className="hidden xl:block">
-            <div className="space-y-5">
-              <DashboardPrimaryKpis summary={summary} />
-
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
-                {heavyReady ? (
-                  <>
-                    <DashboardRevenueChart events={events} />
-                    <DashboardFinanceBreakdown summary={summary} />
-                  </>
-                ) : (
-                  <>
-                    <div className="h-[420px] hx-skeleton rounded-[24px]" />
-                    <div className="h-[420px] hx-skeleton rounded-[24px]" />
-                  </>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.2fr]">
-                {heavyReady ? (
-                  <>
-                    <DashboardOperationsRadar summary={summary} />
-                    <DashboardUpcomingEvents
-                      events={events}
-                      contracts={contracts}
-                      precontracts={precontracts}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <div className="h-[360px] hx-skeleton rounded-[24px]" />
-                    <div className="h-[420px] hx-skeleton rounded-[24px]" />
-                  </>
-                )}
-              </div>
-
-              {secondaryReady ? (
-                <DashboardSecondaryKpis summary={summary} />
-              ) : (
-                <div className="h-[148px] hx-skeleton rounded-[24px]" />
-              )}
-            </div>
-          </div>
-        </div>
+        />
       )}
     </AdminShell>
   );

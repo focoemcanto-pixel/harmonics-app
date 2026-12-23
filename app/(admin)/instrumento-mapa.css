@@ -64,10 +64,8 @@
 .hx-admin .bg-amber-50\/25,
 .hx-admin .bg-amber-50\/45,
 .hx-admin .bg-amber-50\/50,
-.hx-admin .bg-amber-50\/60,
 .hx-admin .bg-amber-50\/70,
-.hx-admin .bg-orange-100,
-.hx-admin .bg-orange-50{background-color:var(--amb-l);color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
+.hx-admin .bg-orange-100{background-color:var(--amb-l);color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
 .hx-admin .bg-blue-100,
 .hx-admin .bg-blue-50,
 .hx-admin .bg-sky-100,
@@ -300,11 +298,9 @@
 .hx-admin .hover\:bg-violet-700:hover{background-color:var(--vio-s)}
 .hx-admin .hover\:bg-\[\#111827\]:hover{background-color:#241946;--t1:#f6efe1;--t2:#d3c9ea;--t3:#b9addb;--fio:rgba(190,170,255,.3);--hx-text:#f6efe1;--hx-text-2:#d3c9ea}
 .hx-admin .focus\:bg-white:focus,
-.hx-admin .hover\:bg-white:hover,
-.hx-admin .hover\:bg-white\/60:hover{background-color:var(--folha);color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
+.hx-admin .hover\:bg-white:hover{background-color:var(--folha);color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
 .hx-admin .disabled\:bg-\[\#f4efea\]:disabled,
 .hx-admin .disabled\:bg-slate-50:disabled,
-.hx-admin .group:hover .group-hover\:bg-\[\#f6f7f9\],
 .hx-admin .hover\:bg-\[\#eef2ff\]:hover,
 .hx-admin .hover\:bg-\[\#f1f5f9\]:hover,
 .hx-admin .hover\:bg-\[\#f2f4f7\]:hover,

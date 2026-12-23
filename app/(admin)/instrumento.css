@@ -143,3 +143,4 @@ html[data-hx-tema=noite] .hx-admin{
 .hx-solto{display:contents}.hx-solto::before{display:none!important}
 @media(max-width:480px){.hx-abas button{padding-inline:8px;font-size:14.5px}}
 .hx-admin :is(div,section):has(>nav>.hx-abas):not(main,.space-y-4,.space-y-5,.space-y-6){background:none!important;border:0;box-shadow:none;padding:0}
+.hx-medidor{container-type:inline-size}.hx-medidor strong{white-space:nowrap;font-size:clamp(17px,15.5cqw,27px)}.hx-medidor-destaque strong{font-size:clamp(18px,16cqw,34px)}

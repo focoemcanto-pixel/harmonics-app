@@ -65,7 +65,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
   useEffect(() => {
     if (carregando || erro || pediu.current || !funcaoInicial) return;
     pediu.current = true;
-    buscarFuncao(funcaoInicial);
+    window.setTimeout(() => buscarFuncao(funcaoInicial), 0);
   });
 
   function pedirTroca(index) {

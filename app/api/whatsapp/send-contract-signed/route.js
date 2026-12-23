@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase-admin';
+import { guardWorkspaceAdmin } from '../../../../lib/api/route-guards';
+import { timingSafeEqualString } from '../../../../lib/api/server-secrets';
 import { executeAutomationEvent } from '../../../../lib/automation/execute-automation-event';
 
 function cleanPhone(value) {
@@ -35,6 +37,7 @@ export async function POST(request) {
       .from('precontracts')
       .select(`
         id,
+        workspace_id,
         public_token,
         client_name,
         client_phone,
@@ -48,6 +51,16 @@ export async function POST(request) {
         { error: 'Pré-contrato não encontrado' },
         { status: 404 }
       );
+    }
+
+    // Quem dispara é o cliente que acabou de assinar (prova: o token do próprio contrato) ou um
+    // administrador do mesmo workspace. O ID sozinho não autoriza envio.
+    if (!timingSafeEqualString(String(body?.token || ''), String(precontract.public_token || ''))) {
+      const guard = await guardWorkspaceAdmin(request, { logPrefix: '[SEND_CONTRACT_SIGNED]', supabase: supabaseAdmin });
+      if (!guard.ok) return guard.response;
+      if (String(precontract.workspace_id || '') !== String(guard.auth.workspaceId)) {
+        return NextResponse.json({ error: 'Pré-contrato não encontrado' }, { status: 404 });
+      }
     }
 
     const { data: contract, error: contractError } = await supabaseAdmin
@@ -146,8 +159,7 @@ export async function POST(request) {
       ok: true,
       contractId: contract.id,
       precontractId: precontract.id,
-      phone,
-      executions: result.executions,
+      executionsCount: result.executions?.length || 0,
       sent: result.sent,
       skipped: result.skipped,
     });

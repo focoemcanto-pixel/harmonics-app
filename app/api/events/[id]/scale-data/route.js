@@ -66,8 +66,24 @@ export async function GET(request, context) {
     const firstError = [contactsRes, scaleRes, templatesRes, templateItemsRes, repertoireRes].find((r) => r?.error)?.error;
     if (firstError) throw firstError;
 
+    // Quem já está na escala continua visível mesmo com o contato inativo. Sem isso a tela omitia a
+    // pessoa e o próximo "Salvar" a removia da escala sem ninguém pedir.
+    const activeIds = new Set((contactsRes.data || []).map((contact) => String(contact.id)));
+    const hiddenIds = [...new Set((scaleRes.data || []).map((row) => String(row.musician_id || '')))].filter((id) => id && !activeIds.has(id));
+    let scaleContacts = [];
+    if (hiddenIds.length > 0) {
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('id, workspace_id, name, email, phone, tag, notes, contact_type, is_active')
+        .eq('workspace_id', auth.workspaceId)
+        .in('id', hiddenIds);
+      if (error) throw error;
+      scaleContacts = data || [];
+    }
+
     return NextResponse.json({
       ok: true,
+      scaleContacts,
       event,
       contacts: await attachAvailability(supabase,event,contactsRes.data || []),
       scale: scaleRes.data || [],

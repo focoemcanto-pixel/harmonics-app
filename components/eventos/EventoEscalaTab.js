@@ -587,7 +587,16 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false, render
         (template) => !template?.workspace_id || !eventWorkspaceId || String(template.workspace_id) === eventWorkspaceId
       );
       const templateItemsRespData = Array.isArray(templateItemsResp?.data) ? templateItemsResp.data : [];
-      const contatosMap = new Map(contatosData.map((contact) => [String(contact.id), contact]));
+      // Inclui quem está na escala com contato inativo: precisa aparecer para não ser removido ao salvar.
+      const contatosMap = new Map(
+        [
+          ...(Array.isArray(bootstrap?.scaleContacts) ? bootstrap.scaleContacts : []).map((contact) => ({
+            ...contact,
+            name: contact?.is_active === false ? `${contact.name} (inativo)` : contact?.name,
+          })),
+          ...contatosData,
+        ].map((contact) => [String(contact.id), contact])
+      );
       const templateItemsByTemplateId = new Map();
       templateItemsRespData.forEach((item) => {
         const key = String(item?.template_id || '');

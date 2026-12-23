@@ -1,5 +1,6 @@
 'use client';
 
+import { costFormFromEvent, resolveEventCosts } from '@/lib/payments/event-costs';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -600,12 +601,8 @@ function PagamentosPageContent() {
 
   function abrirModalCustos(item) {
     const eventId = String(item?.primaryEventId || item?.id || '');
-    setCostForm({
-      musician_cost: String(item?.musician_cost ?? ''),
-      sound_cost: String(item?.sound_cost ?? ''),
-      extra_transport_cost: String(item?.extra_transport_cost ?? ''),
-      other_cost: String(item?.other_cost ?? ''),
-    });
+    // A linha é um agrupamento e não traz os custos: os valores atuais vêm do próprio evento.
+    setCostForm(costFormFromEvent(events.find((ev) => String(ev.id) === eventId)));
     setCostModal({ open: true, eventId });
   }
 
@@ -613,10 +610,13 @@ function PagamentosPageContent() {
     const eventId = String(costModal.eventId || '').trim();
     if (!eventId) return;
 
-    const musicianCost = toNumber(costForm.musician_cost);
-    const soundCost = toNumber(costForm.sound_cost);
-    const extraTransportCost = toNumber(costForm.extra_transport_cost);
-    const otherCost = toNumber(costForm.other_cost);
+    const event = events.find((ev) => String(ev.id) === eventId);
+    if (!event) {
+      toast.error('Não foi possível ler os custos atuais. Atualize a tela e tente de novo.');
+      return;
+    }
+    // Campo vazio mantém o valor já salvo; zero só é gravado quando digitado.
+    const { musicianCost, soundCost, extraTransportCost, otherCost } = resolveEventCosts(costForm, event, toNumber);
     const costBreakdown = buildCostBreakdown({
       musicianCost,
       soundCost,
@@ -624,7 +624,6 @@ function PagamentosPageContent() {
       customCosts: otherCost > 0 ? [{ label: 'Outros custos', amount: otherCost }] : [],
     });
 
-    const event = events.find((ev) => String(ev.id) === eventId);
     const agreedAmount = toNumber(event?.agreed_amount);
     const profitAmount = agreedAmount - (musicianCost + soundCost + extraTransportCost + otherCost);
 
@@ -1626,18 +1625,24 @@ function PagamentosPageContent() {
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <input
+                aria-label="Custo músicos"
+                inputMode="decimal"
                 value={costForm.musician_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, musician_cost: e.target.value }))}
                 placeholder="Custo músicos"
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Custo som"
+                inputMode="decimal"
                 value={costForm.sound_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, sound_cost: e.target.value }))}
                 placeholder="Custo som"
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Custo transporte"
+                inputMode="decimal"
                 value={costForm.extra_transport_cost}
                 onChange={(e) =>
                   setCostForm((prev) => ({ ...prev, extra_transport_cost: e.target.value }))
@@ -1646,6 +1651,8 @@ function PagamentosPageContent() {
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Outros custos"
+                inputMode="decimal"
                 value={costForm.other_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, other_cost: e.target.value }))}
                 placeholder="Outros custos"

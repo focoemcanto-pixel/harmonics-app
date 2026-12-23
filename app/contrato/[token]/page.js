@@ -3044,6 +3044,7 @@ if (contractSignedError) throw contractSignedError;
     },
     body: JSON.stringify({
       precontractId: precontract.id,
+      token: precontract.public_token || token,
     }),
   });
 } catch (whatsError) {

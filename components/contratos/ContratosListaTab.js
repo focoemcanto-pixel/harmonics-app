@@ -1,8 +1,7 @@
 'use client';
 
+import { useState } from 'react';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
-import AdminSectionTitle from '../admin/AdminSectionTitle';
-import { Input, Select } from '../admin/AdminFormPrimitives';
 import ContractCard from './ContractCard';
 
 export default function ContratosListaTab({
@@ -19,35 +18,21 @@ export default function ContratosListaTab({
   onToggleSelect,
   onToggleAll,
 }) {
+  const [limite, setLimite] = useState(20);
+  const [selecionando, setSelecionando] = useState(false);
+
   return (
-    <section className="rounded-[28px] border border-[#dbe3ef] bg-white p-5 shadow-[0_10px_26px_rgba(17,24,39,0.04)] md:p-6">
-      <AdminSectionTitle
-        title="Contratos"
-        subtitle="Acompanhe visualização, assinatura e andamento."
-      />
-
-      <div className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <label className="text-[12px] font-bold text-[#64748b]">Buscar</label>
-          <Input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Cliente, evento, token, local..."
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-[12px] font-bold text-[#64748b]">Status</label>
-          <Select
-            value={statusFiltro}
-            onChange={(e) => setStatusFiltro(e.target.value)}
-          >
+    <section aria-label="Contratos" className="space-y-4">
+      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+        <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente ou local" autoComplete="off" /></label>
+        <label className="hx-campo">Mostrar
+          <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value)}>
             <option value="todos">Todos</option>
             <option value="LINK_GERADO">Link gerado</option>
             <option value="PREENCHENDO">Preenchendo</option>
             <option value="ASSINADO">Assinado</option>
-          </Select>
-        </div>
+          </select>
+        </label>
       </div>
 
       {erro ? (
@@ -57,12 +42,6 @@ export default function ContratosListaTab({
       ) : null}
 
       <div className="space-y-4">
-        {contratosFiltrados.length > 0 ? (
-          <label className="inline-flex items-center gap-2 text-[12px] font-black text-[#0f172a]">
-            <input type="checkbox" onChange={onToggleAll} />
-            Selecionar contratos filtrados
-          </label>
-        ) : null}
         {!carregando && contratosFiltrados.length === 0 && !String(busca || '').trim() && (!statusFiltro || statusFiltro === 'todos') ? (
           <SmartEmptyState
             icon="📄"
@@ -80,8 +59,9 @@ export default function ContratosListaTab({
           </div>
         ) : null}
 
-        {!carregando
-          ? contratosFiltrados.map((item) => {
+        {!carregando && contratosFiltrados.length ? (
+          <ul className="hx-arquivo">
+            {contratosFiltrados.slice(0, limite).map((item) => {
               const stableId = item.precontractId || item.contractId || item.id;
               return (
                 <ContractCard
@@ -90,11 +70,19 @@ export default function ContratosListaTab({
                   onCopyLink={onCopyLink}
                   onDeleteContract={onDeleteContract}
                   selected={selectedSet?.has(String(stableId))}
-                  onToggleSelect={onToggleSelect}
+                  onToggleSelect={selecionando ? onToggleSelect : null}
                 />
               );
-            })
-          : null}
+            })}
+          </ul>
+        ) : null}
+        {contratosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setLimite(limite + 20)}>Mostrar mais {Math.min(20, contratosFiltrados.length - limite)}</button> : null}
+        {contratosFiltrados.length > 0 ? (
+          <div className="hx-acoes">
+            <button type="button" className="hx-liga" aria-pressed={selecionando} onClick={() => setSelecionando(!selecionando)}>{selecionando ? 'Concluir seleção' : 'Selecionar para excluir'}</button>
+            {selecionando ? <button type="button" className="hx-liga" onClick={onToggleAll}>Todos os contratos filtrados</button> : null}
+          </div>
+        ) : null}
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import Card from '@/components/ui/Card';
+import { dia, hora, mes } from '@/components/instrumento/datas';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -624,6 +625,8 @@ function PreviewContractModal({ open, item, onClose }) {
   );
 }
 
+const ETAPAS = [['cliente', 'Cliente'], ['evento', 'Evento'], ['servicos', 'Serviços'], ['valores', 'Valores'], ['contrato', 'Contrato']];
+
 export default function PreContratosClient() {
   const searchParams = useSearchParams();
   const { showToast } = useToast() || {};
@@ -647,6 +650,8 @@ export default function PreContratosClient() {
   const [copiadoId, setCopiadoId] = useState(null);
   const [gerandoLinkId, setGerandoLinkId] = useState(null);
   const [ultimoAutoEditId, setUltimoAutoEditId] = useState(null);
+  const [vista, setVista] = useState('comanda');
+  const [etapa, setEtapa] = useState('cliente');
   const [adjustmentHighlight, setAdjustmentHighlight] = useState({
     active: false,
     message: '',
@@ -1011,7 +1016,15 @@ async function carregarModelosContrato({ force = false } = {}) {
     }));
   }
 
+  // O guia de primeiros passos aponta para campos que podem estar em outra etapa.
+  useEffect(() => {
+    const abrir = (evento) => { setVista('comanda'); setEtapa(evento.detail); };
+    window.addEventListener('hx-etapa', abrir);
+    return () => window.removeEventListener('hx-etapa', abrir);
+  }, []);
+
   function resetForm() {
+    setEtapa('cliente');
     setEditandoId(null);
     setAdjustmentHighlight({ active: false, message: '' });
     setAppliedTemplateName('');
@@ -1019,6 +1032,8 @@ async function carregarModelosContrato({ force = false } = {}) {
   }
 
   function iniciarEdicao(item, options = {}) {
+    setVista('comanda');
+    setEtapa(searchParams.get('focus') === 'contract' ? 'contrato' : 'cliente');
     setEditandoId(item.id);
     const adjustmentMessage = extractLatestAdjustmentRequest(item.notes);
     setAdjustmentHighlight({
@@ -1339,16 +1354,19 @@ async function carregarModelosContrato({ force = false } = {}) {
 
     if (!form.event_date) {
       showToast?.('Informe a data do evento.', 'warning');
+      setEtapa('evento');
       return;
     }
 
     if (form.event_time && !isValidTime(form.event_time)) {
       showToast?.('Informe um horário válido no formato HH:mm.', 'warning');
+      setEtapa('evento');
       return;
     }
 
     if (eventDateError) {
       showToast?.('Não é possível criar eventos em datas passadas.', 'error');
+      setEtapa('evento');
       return;
     }
 
@@ -1708,11 +1726,18 @@ async function carregarModelosContrato({ force = false } = {}) {
 
   return (
     <AdminShell pageTitle="Pré-contratos" activeItem="contratos">
-      <div className="space-y-6">
-        <Card
-          title={editandoId ? 'Editar pré-contrato' : 'Novo pré-contrato'}
-          subtitle="Etapa comercial inicial antes do contrato e da criação operacional do evento."
-        >
+      <div className="space-y-5">
+        <h1 className="hx-titulo hidden md:block">Pré-contratos</h1>
+        <div className="hx-chave" role="group" aria-label="Pré-contratos">
+          <button type="button" aria-pressed={vista === 'comanda'} onClick={() => setVista('comanda')}>{editandoId ? 'Editando' : 'Novo'}</button>
+          <button type="button" aria-pressed={vista === 'enviados'} onClick={() => setVista('enviados')}>Já criados <span>{items.length}</span></button>
+        </div>
+
+        <div className="hx-balcao" hidden={vista !== 'comanda'}>
+          <section className="hx-comanda" aria-label={editandoId ? 'Editar pré-contrato' : 'Novo pré-contrato'}>
+          <nav aria-label="Etapas">
+            {ETAPAS.map(([id, nome], i) => <button key={id} type="button" aria-current={etapa === id ? 'step' : undefined} onClick={() => setEtapa(id)}><b>{i + 1}</b>{nome}</button>)}
+          </nav>
           {editandoId && adjustmentHighlight.message ? (
             <div className="mb-5">
               <AlertCard tone={adjustmentHighlight.active ? 'amber' : 'default'} title="Solicitação de ajuste do cliente">
@@ -1731,9 +1756,7 @@ async function carregarModelosContrato({ force = false } = {}) {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <div className="space-y-6 xl:col-span-2">
-              <Card title="Cliente">
+              <div className="hx-etapa" data-etapa="cliente" hidden={etapa !== 'cliente'}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <Input
                     label="Nome de referência (opcional)"
@@ -1758,9 +1781,9 @@ async function carregarModelosContrato({ force = false } = {}) {
                     className="md:col-span-2"
                   />
                 </div>
-              </Card>
+              </div>
 
-              <Card title="Evento">
+              <div className="hx-etapa" data-etapa="evento" hidden={etapa !== 'evento'}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <Select
                     label="Tipo de evento"
@@ -1871,13 +1894,18 @@ async function carregarModelosContrato({ force = false } = {}) {
                     data-guide="location_address"
                   />
                 </div>
-              </Card>
+                {form.event_date && conflitos.length ? (
+                  <div className="mt-4 border-t border-amber-200 pt-3 text-amber-900">
+                    <b>Confira a agenda: há show no mesmo dia ou perto do horário.</b>
+                    <ul className="mt-1">{conflitos.map((ev) => <li key={ev.id}>{[ev.client_name || 'Evento sem cliente', formatDateBR(ev.event_date), ev.event_time ? String(ev.event_time).slice(0, 5) : '', ev.location_name || 'local não informado'].filter(Boolean).join(', ')}</li>)}</ul>
+                  </div>
+                ) : null}
+              </div>
 
-              <Card title="Serviços do evento">
+              <div className="hx-etapa" data-etapa="servicos" hidden={etapa !== 'servicos'}>
                 {Array.isArray(form.service_specs) ? <ServiceSpecsEditor value={form.service_specs} onChange={(specs) => setForm(prev => ({ ...prev, service_specs: specs, ...legacyServiceProjection(specs) }))} />
                   : <div className="space-y-3"><p>Defina formação, instrumentos e duração por serviço. Os dados antigos serão aproveitados.</p><button type="button" onClick={() => setForm(prev => ({ ...prev, service_specs: getServiceSpecs(prev) }))} className="rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-800">Detalhar serviços contratados</button><button type="button" onClick={()=>setForm(prev=>({...prev,service_specs:[...getServiceSpecs(prev),{id:crypto.randomUUID(),kind:'antesala',label:'Antessala — recepção musical dos convidados',formation:prev.formation||'',roles:String(prev.instruments||'').split(',').map(s=>s.trim()).filter(Boolean),duration_minutes:30,price_amount:null,notes:''}]}))} className="ml-2 rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-800">Incluir antessala</button></div>}
-              </Card>
-              <Card title="Operação">
+              <div className="mt-5">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <label className="flex items-center justify-between rounded-2xl border border-slate-200 p-4">
                     <span className="font-medium text-slate-700">Tem som</span>
@@ -1963,9 +1991,10 @@ async function carregarModelosContrato({ force = false } = {}) {
                     </div>
                   </div>
                 ) : null}
-              </Card>
+              </div>
+              </div>
 
-              <Card title="Financeiro">
+              <div className="hx-etapa" data-etapa="valores" hidden={etapa !== 'valores'}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                   <Input
                     label="Valor base"
@@ -2025,13 +2054,10 @@ async function carregarModelosContrato({ force = false } = {}) {
                     className="min-h-[100px] w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100"
                   />
                 </label>
-              </Card>
+              </div>
 
-              <Card
-                title="Modelo deste contrato"
-                subtitle="Use o template padrão sem atrito e personalize apenas quando necessário."
-              >
-                <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4 md:p-5">
+              <div className="hx-etapa" data-etapa="contrato" hidden={etapa !== 'contrato'}>
+                <div>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-black uppercase tracking-[0.1em] text-slate-500">Template aplicado</p>
@@ -2095,197 +2121,62 @@ async function carregarModelosContrato({ force = false } = {}) {
                     </Select>
                   ) : null}
                 </div>
-              </Card>
+              </div>
+          <footer>
+            {etapa !== 'cliente' ? <button type="button" className="hx-liga" onClick={() => setEtapa(ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) - 1][0])}>Voltar</button> : <span />}
+            {etapa !== 'contrato' ? <button type="button" className="hx-liga" onClick={() => setEtapa(ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][0])}>Seguinte: {ETAPAS[ETAPAS.findIndex(([id]) => id === etapa) + 1][1]}</button> : null}
+          </footer>
+          </section>
+
+          <aside className="hx-caixa" aria-label="Resumo e envio">
+            <div className="hx-caixa-visor">
+              <span>Valor acertado</span>
+              <strong>{formatMoney(financeiro.agreed)}</strong>
+              <small>{formatMoney(financeiro.base)} de base, {formatMoney(financeiro.addReception + financeiro.addAntesala + financeiro.addSound + financeiro.addTransport)} de adicionais. Calculado: {formatMoney(financeiro.calculado)}</small>
+              <p role="status" data-tom={!form.event_date ? '' : conflitos.length ? 'atencao' : 'livre'}>{!form.event_date ? 'Falta a data' : conflitos.length ? `${conflitos.length} show${conflitos.length > 1 ? 's' : ''} perto desta data` : 'Agenda livre'}</p>
             </div>
+            <button type="button" className="hx-tecla hx-caixa-salvar" onClick={salvarPreContrato} disabled={salvando}>{salvando ? 'Salvando...' : editandoId ? 'Atualizar e enviar' : 'Salvar e enviar'}</button>
+            {editandoId ? (
+              <div className="hx-acoes">
+                {pendingAdjustment && String(pendingAdjustment.status || '').toLowerCase() === 'pending' ? <button type="button" className="hx-liga" onClick={confirmarAjusteRealizado} disabled={salvando}>Confirmar ajuste realizado</button> : null}
+                <button type="button" className="hx-liga" onClick={resetForm}>Cancelar edição</button>
+              </div>
+            ) : null}
+          </aside>
+        </div>
 
-            <div className="space-y-6">
-              <Card title="Resumo financeiro">
-                <div className="space-y-3">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Base
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-900">
-                      {formatMoney(financeiro.base)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Adicionais
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-slate-900">
-                      {formatMoney(
-                        financeiro.addReception + financeiro.addAntesala +
-                          financeiro.addSound +
-                          financeiro.addTransport
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">
-                      Total calculado
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-violet-700">
-                      {formatMoney(financeiro.calculado)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-                      Valor acertado
-                    </p>
-                    <p className="mt-1 text-2xl font-bold text-emerald-700">
-                      {formatMoney(financeiro.agreed)}
-                    </p>
-                  </div>
-                </div>
-              </Card>
-
-              <Card title="Validação de agenda">
-                {!form.event_date ? (
-                  <AlertCard title="Aguardando data">
-                    Informe a data do evento para verificar conflitos.
-                  </AlertCard>
-                ) : conflitos.length === 0 ? (
-                  <AlertCard tone="emerald" title="Agenda livre">
-                    Nenhum evento próximo encontrado para a data selecionada.
-                  </AlertCard>
-                ) : (
-                  <div className="space-y-3">
-                    <AlertCard tone="amber" title="Atenção">
-                      Foram encontrados eventos no mesmo dia ou próximos do horário informado.
-                    </AlertCard>
-
-                    {conflitos.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
-                      >
-                        <p className="text-sm font-semibold text-amber-900">
-                          {ev.client_name || 'Evento sem cliente'}
-                        </p>
-                        <p className="mt-1 text-sm text-amber-800">
-                          {formatDateBR(ev.event_date)} • {ev.event_time ? String(ev.event_time).slice(0, 5) : '--:--'}
-                        </p>
-                        <p className="mt-1 text-sm text-amber-700">
-                          {ev.location_name || 'Local não informado'}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-
-              <Card title="Ações">
-                <div className="flex flex-col gap-3">
-                  <Button onClick={salvarPreContrato} disabled={salvando}>
-                    {salvando
-                      ? 'Salvando...'
-                      : editandoId
-                      ? 'Atualizar e abrir envio'
-                      : 'Salvar e abrir envio'}
-                  </Button>
-
-                  {editandoId && (
-                    <Button variant="soft" onClick={resetForm}>
-                      Cancelar edição
-                    </Button>
-                  )}
-
-                  {editandoId && pendingAdjustment && String(pendingAdjustment.status || '').toLowerCase() === 'pending' ? (
-                    <Button variant="secondary" onClick={confirmarAjusteRealizado} disabled={salvando}>
-                      Confirmar ajuste realizado
-                    </Button>
-                  ) : null}
-
-                  <Button variant="secondary" disabled>
-                    O link será aberto automaticamente após salvar
-                  </Button>
-                </div>
-              </Card>
-            </div>
-          </div>
-        </Card>
-
-        <Card title="Pré-contratos cadastrados">
-          <Input
-            placeholder="Buscar por cliente, email, telefone, local..."
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            className="mb-4"
-          />
+        <section hidden={vista !== 'enviados'} aria-label="Pré-contratos já criados">
+          <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente, contato ou local" autoComplete="off" /></label>
 
           {listaFiltrada.length === 0 ? (
-            <p className="text-slate-500">Nenhum pré-contrato encontrado.</p>
+            <p className="hx-vazio">Nenhum pré-contrato encontrado.</p>
           ) : (
-            <div className="space-y-4">
+            <ul className="hx-compromissos mt-3">
               {listaFiltrada.map((item) => {
                 const adjustment = adjustmentRequestsByPrecontract.get(String(item.id)) || null;
                 const pending = String(adjustment?.status || '').toLowerCase() === 'pending';
                 const usesInternalModel = isInternalContractModel(item);
                 const isCancelled = item.status === 'cancelled' || item.signed_contract_status === 'cancelled';
                 return (
-                <Card
-                  key={item.id}
-                  title={item.client_name || 'Cliente a confirmar'}
-                  subtitle={`${formatDateBR(item.event_date)} • ${item.location_name || 'Local não informado'}`}
-                  actions={
-                    <div className="flex max-w-full flex-wrap items-center gap-2 overflow-hidden">
-                      <div className="min-w-0 max-w-full">
-                        <Badge
-                          tone={usesInternalModel ? 'violet' : 'default'}
-                          className="max-w-full whitespace-normal break-words text-center"
-                        >
-                          {usesInternalModel ? 'Modelo personalizado' : 'Modelo padrão'}
-                        </Badge>
-                      </div>
-                      <div className="min-w-0 max-w-full">
-                        <Badge
-                          tone={getStatusTone(item.status)}
-                          className="max-w-full whitespace-normal break-words text-center"
-                        >
-                          {getStatusLabel(item.status)}
-                        </Badge>
-                      </div>
-                    </div>
-                  }
-                >
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-                    <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Data</p>
-                      <p className="mt-1 text-sm font-bold text-slate-800">{formatDateBR(item.event_date)}</p>
-                    </div>
-                    <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Local</p>
-                      <p className="mt-1 text-sm font-bold text-slate-800">{item.location_name || '-'}</p>
-                    </div>
-                    <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Formação</p>
-                      <p className="mt-1 text-sm font-bold text-slate-800">{item.formation || '-'}</p>
-                    </div>
-                    <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-4 xl:col-span-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Valor acertado</p>
-                      <p className="mt-1 text-lg font-black text-emerald-700">{formatMoney(item.agreed_amount)}</p>
-                    </div>
-                    <div className="rounded-3xl border border-violet-200 bg-violet-50 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Extras</p>
-                      <p className="mt-1 text-sm font-semibold text-violet-800">
-                        Receptivo: {item.reception_hours ? `${item.reception_hours}h` : 'Não'} • Antesala: {item.has_ante_room ? 'Sim' : 'Não'}
-                      </p>
-                    </div>
-
+                <li key={item.id} className="hx-compromisso" data-tom={isCancelled ? 'cancelado' : item.status === 'signed' ? 'confirmado' : 'rascunho'}>
+                  <details name="precontratos">
+                  <summary>
+                    <time>{item.event_date ? <><b>{dia(String(item.event_date).slice(0, 10))}</b>{mes(String(item.event_date).slice(0, 10))}</> : 'sem data'}</time>
+                    <span className="min-w-0"><b>{item.client_name || 'Cliente a confirmar'}</b><small>{[hora(item.event_time), item.location_name || 'Local não informado'].filter(Boolean).join(', ')}</small></span>
+                    <em>{pending ? 'Pede ajuste' : getStatusLabel(item.status)}</em>
+                  </summary>
+                  <div className="hx-compromisso-corpo">
+                  <dl className="hx-dados">
+                    {[['Valor acertado', formatMoney(item.agreed_amount)], ['Formação', item.formation || '-'], ['Extras', `Receptivo: ${item.reception_hours ? `${item.reception_hours}h` : 'não'}. Antessala: ${item.has_ante_room ? 'sim' : 'não'}`], ['Modelo', usesInternalModel ? 'Personalizado' : 'Padrão']].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+                  </dl>
                     {pending ? (
-                      <div className="xl:col-span-3">
+                      <div className="mt-1">
                         <AlertCard tone="amber" title="Ajuste pendente">
                           {adjustment.request_message}
                         </AlertCard>
                       </div>
                     ) : null}
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"
                       onClick={() => {
@@ -2336,12 +2227,14 @@ async function carregarModelosContrato({ force = false } = {}) {
                       Excluir
                     </Button>
                   </div>
-                </Card>
+                  </div>
+                  </details>
+                </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </Card>
+        </section>
       </div>
 
       <ShareLinkModal

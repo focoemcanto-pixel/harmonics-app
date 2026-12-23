@@ -4,9 +4,6 @@ import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSectionTitle from '@/components/admin/AdminSectionTitle';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { supabase } from '@/lib/supabase';
 import { formatDateBR } from '@/lib/eventos/eventos-format';
 import DeleteConfirmModal from '@/components/ui/DeleteConfirmModal';
@@ -40,6 +37,7 @@ function formatRepertoireStatus(status, isLocked) {
   if (s === 'FINALIZADO') return 'Finalizado';
   if (isLocked) return 'Travado';
 
+  if (s === 'RASCUNHO') return 'Rascunho';
   return status || 'Em edição';
 }
 
@@ -84,17 +82,6 @@ function formatContractLabel(rawStatus) {
   if (s === 'cancelled') return 'Cancelado';
 
   return 'Pendente';
-}
-
-function getContractTone(rawStatus) {
-  const s = String(rawStatus || '').trim().toLowerCase();
-
-  if (s === 'signed') return 'emerald';
-  if (s === 'client_filling') return 'violet';
-  if (s === 'link_generated') return 'blue';
-  if (s === 'cancelled') return 'red';
-
-  return 'slate';
 }
 
 function isUpcomingEvent(dateStr, days = 15) {
@@ -167,6 +154,7 @@ export default function RepertoriosPage() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [statusFiltro, setStatusFiltro] = useState('todos');
+  const [selecionando, setSelecionando] = useState(false);
   const [somenteProximos, setSomenteProximos] = useState(false);
 
   const [feedback, setFeedback] = useState(null);
@@ -633,11 +621,10 @@ export default function RepertoriosPage() {
   return (
     <AdminShell pageTitle="Repertórios" activeItem="repertorios">
       <div className="space-y-5">
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Repertórios"
-          subtitle="Acompanhe repertórios enviados pelos clientes, organize correções e reabra edições quando necessário."
-        />
+        <header>
+          <h1 className="hx-titulo hidden md:block">Repertórios</h1>
+          <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{resumo.revisoesSolicitadas ? `${resumo.revisoesSolicitadas} ${resumo.revisoesSolicitadas === 1 ? 'cliente pede' : 'clientes pedem'} revisão. ` : ''}{resumo.aguardando} abertos, {resumo.finalizados} finalizados e {resumo.reabertos} reabertos, de {resumo.total}.</p>
+        </header>
 
         {feedback ? (
           <FeedbackBanner
@@ -646,91 +633,22 @@ export default function RepertoriosPage() {
           />
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminSummaryCard
-            label="Repertórios"
-            value={String(resumo.total)}
-            helper="Total com configuração criada"
-          />
-          <AdminSummaryCard
-            label="Aguardando ação"
-            value={String(resumo.aguardando)}
-            helper="Ainda abertos ou reabertos"
-            tone="warning"
-          />
-          <AdminSummaryCard
-            label="Finalizados"
-            value={String(resumo.finalizados)}
-            helper="Travados e concluídos"
-            tone="success"
-          />
-          <AdminSummaryCard
-            label="Reabertos"
-            value={String(resumo.reabertos)}
-            helper="Liberados novamente pelo admin"
-            tone="accent"
-          />
-          <AdminSummaryCard
-            label="Revisão solicitada"
-            value={String(resumo.revisoesSolicitadas)}
-            helper="Clientes aguardando liberação"
-            tone="warning"
-          />
-        </div>
-
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <AdminSectionTitle
-            title="Fluxo de repertório"
-            subtitle="Filtre por status, acompanhe o envio do cliente e aja rapidamente nos repertórios que exigem revisão."
-          />
-
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por cliente, local, tipo..."
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            />
-
-            <select
-              value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value)}
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            >
-              <option value="todos">Todos os status</option>
-              <option value="nao_iniciado">Não iniciado</option>
-              <option value="aberto">Abertos</option>
-              <option value="reaberto">Reabertos</option>
-              <option value="revisao_solicitada">Revisão solicitada</option>
-              <option value="finalizado">Finalizados</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setSomenteProximos((prev) => !prev)}
-              className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                somenteProximos
-                  ? 'bg-[#0c0d12] text-white'
-                  : 'border border-[#e4e7ec] bg-white text-[#0f172a]'
-              }`}
-            >
-              {somenteProximos ? 'Mostrando próximos 15 dias' : 'Filtrar próximos 15 dias'}
-            </button>
+        <section className="space-y-4" aria-label="Repertórios">
+          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+            <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente, local ou tipo" autoComplete="off" /></label>
+            <label className="hx-campo">Mostrar
+              <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value)}>
+                <option value="todos">Todos</option>
+                <option value="nao_iniciado">Não iniciado</option>
+                <option value="aberto">Abertos</option>
+                <option value="reaberto">Reabertos</option>
+                <option value="revisao_solicitada">Revisão solicitada</option>
+                <option value="finalizado">Finalizados</option>
+              </select>
+            </label>
           </div>
 
-          <div className="mt-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#e4e7ec] bg-[#f8fafc] px-4 py-3">
-              <label className="inline-flex items-center gap-3 text-[13px] font-black text-[#334155]">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={() => toggleAll(visibleEventIds)}
-                  className="h-4 w-4 rounded border-[#cbd5e1] text-violet-600 focus:ring-violet-500"
-                />
-                Selecionar todos os visíveis ({repertoriosFiltrados.length})
-              </label>
-            </div>
-
+          <div className="space-y-4">
             {!carregando && repertoriosFiltrados.length === 0 && configs.length === 0 && items.length === 0 ? (
               <SmartEmptyState
                 icon="🎼"
@@ -747,7 +665,8 @@ export default function RepertoriosPage() {
                 Nenhum repertório encontrado com esse filtro.
               </div>
             ) : (
-              repertoriosFiltrados.map((entry) => {
+              <ul className="hx-partitura">
+              {repertoriosFiltrados.map((entry) => {
                 const statusLabel = formatRepertoireStatus(
                   entry.config.status,
                   entry.config.is_locked
@@ -757,7 +676,6 @@ export default function RepertoriosPage() {
                   entry.config.is_locked
                 );
                 const contractLabel = formatContractLabel(entry.contractInfo?.status);
-                const contractTone = getContractTone(entry.contractInfo?.status);
                 const resumoAberto = resumoAbertoId === entry.config.id;
                 const hasReviewRequested = isReviewRequestedStatus(entry.config.status);
                 const painelToken = entry.client_public_token || '';
@@ -767,75 +685,19 @@ export default function RepertoriosPage() {
                 const secoesSugestoes = sugestoesPorEvento[entry.event_id] || null;
 
                 return (
-                  <div
-                    key={`${entry.event_id}-${entry.config.id}`}
-                    className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-                  >
-                    <div className="mb-4">
-                      <label className="inline-flex items-center gap-2 text-[12px] font-black uppercase tracking-[0.08em] text-[#475569]">
-                        <input
-                          type="checkbox"
-                          checked={selectedSet.has(String(entry.event_id))}
-                          onChange={() => toggle(entry.event_id)}
-                          className="h-4 w-4 rounded border-[#cbd5e1] text-violet-600 focus:ring-violet-500"
-                        />
-                        Selecionar
-                      </label>
-                    </div>
-
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                      <div className="min-w-0">
-                        {hasReviewRequested ? (
-                          <div className="mb-3 rounded-[16px] border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-black uppercase tracking-[0.08em] text-amber-800">
-                            ⚠️ Revisão solicitada • aguardando liberação do admin
-                          </div>
-                        ) : null}
-
-                        <div className="text-[20px] font-black tracking-[-0.03em] text-[#0f172a]">
-                          {entry.event.client_name || 'Evento sem cliente'}
-                        </div>
-
-                        <div className="mt-1 text-[14px] font-semibold text-[#64748b]">
-                          {entry.event.event_type || 'Evento'} • {formatDateBR(entry.event.event_date)} • {entry.event.location_name || 'Local não informado'}
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <RepertoirePill tone={statusTone}>
-                            {statusLabel}
-                          </RepertoirePill>
-
-                          <RepertoirePill tone={entry.config.is_locked ? 'emerald' : 'amber'}>
-                            {entry.config.is_locked ? 'Travado' : 'Editável'}
-                          </RepertoirePill>
-
-                          <RepertoirePill tone={contractTone}>
-                            {contractLabel}
-                          </RepertoirePill>
-
-                          <RepertoirePill tone={painelUrl ? 'blue' : 'slate'}>
-                            {painelUrl ? 'Painel ativo' : 'Sem painel'}
-                          </RepertoirePill>
-                        </div>
-                      </div>
-
-                      <div className="rounded-[20px] border border-[#e8edf5] bg-[#f8fafc] px-4 py-4 text-[13px] text-[#475569] xl:min-w-[220px]">
-                        <div>
-                          <strong>Itens enviados:</strong> {entry.items.length}
-                        </div>
-                        <div className="mt-1">
-                          <strong>Enviado em:</strong>{' '}
-                          {entry.config.submitted_at
-                            ? new Date(entry.config.submitted_at).toLocaleDateString('pt-BR')
-                            : '-'}
-                        </div>
-                        <div className="mt-1">
-                          <strong>Último salvamento:</strong>{' '}
-                          {entry.config.last_saved_at
-                            ? new Date(entry.config.last_saved_at).toLocaleDateString('pt-BR')
-                            : '-'}
-                        </div>
-                      </div>
-                    </div>
+                  <li key={`${entry.event_id}-${entry.config.id}`} className="hx-compasso" data-tom={hasReviewRequested ? 'red' : statusTone}>
+                    {selecionando ? <input type="checkbox" aria-label={`Selecionar repertório de ${entry.event.client_name || 'evento'}`} checked={selectedSet.has(String(entry.event_id))} onChange={() => toggle(entry.event_id)} /> : null}
+                    <details name="repertorios">
+                    <summary>
+                      <i aria-hidden="true" />
+                      <span className="min-w-0"><b>{entry.event.client_name || 'Evento sem cliente'}</b><small>{[formatDateBR(entry.event.event_date), entry.event.location_name].filter(Boolean).join(', ')}</small></span>
+                      <em>{hasReviewRequested ? 'Pede revisão' : statusLabel}</em>
+                    </summary>
+                    <div className="hx-compasso-corpo">
+                    {hasReviewRequested ? <p className="mb-3 font-semibold text-amber-800">O cliente pediu revisão. A edição só volta quando você liberar.</p> : null}
+                    <dl className="hx-dados">
+                      {[['Itens enviados', entry.items.length], ['Edição', entry.config.is_locked ? 'Travada' : 'Liberada'], ['Contrato', contractLabel], ['Painel do cliente', painelUrl ? 'Ativo' : 'Sem painel'], ['Enviado em', entry.config.submitted_at ? new Date(entry.config.submitted_at).toLocaleDateString('pt-BR') : '-'], ['Último salvamento', entry.config.last_saved_at ? new Date(entry.config.last_saved_at).toLocaleDateString('pt-BR') : '-']].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+                    </dl>
 
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button
@@ -1004,10 +866,18 @@ export default function RepertoriosPage() {
                         )}
                       </div>
                     ) : null}
-                  </div>
+                    </div>
+                    </details>
+                  </li>
                 );
-              })
+              })}
+              </ul>
             )}
+            <div className="hx-acoes">
+              <button type="button" className="hx-liga" aria-pressed={somenteProximos} onClick={() => setSomenteProximos((prev) => !prev)}>{somenteProximos ? 'Ver todas as datas' : 'Só os próximos 15 dias'}</button>
+              {repertoriosFiltrados.length ? <button type="button" className="hx-liga" aria-pressed={selecionando} onClick={() => { if (selecionando) clear(); setSelecionando(!selecionando); }}>{selecionando ? 'Concluir seleção' : 'Selecionar para excluir'}</button> : null}
+              {selecionando ? <button type="button" className="hx-liga" onClick={() => toggleAll(visibleEventIds)}>{allVisibleSelected ? 'Desmarcar todos' : `Todos os ${repertoriosFiltrados.length} visíveis`}</button> : null}
+            </div>
           </div>
         </section>
 

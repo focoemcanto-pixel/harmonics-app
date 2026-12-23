@@ -54,7 +54,7 @@ function getOperationalTone(status) {
   return 'default';
 }
 
-function formatOperationalStatus(status) {
+export function formatOperationalStatus(status) {
   const value = String(status || '').trim().toLowerCase();
 
   if (!value) return 'Rascunho';
@@ -70,7 +70,7 @@ function formatOperationalStatus(status) {
   return status;
 }
 
-function formatPaymentStatus(paymentStatus) {
+export function formatPaymentStatus(paymentStatus) {
   const value = String(paymentStatus || '').trim().toLowerCase();
 
   if (!value) return 'Pendente';
@@ -84,7 +84,7 @@ function formatPaymentStatus(paymentStatus) {
   return paymentStatus;
 }
 
-function formatContractLabel(contractLabel) {
+export function formatContractLabel(contractLabel) {
   const value = String(contractLabel || '').trim().toLowerCase();
 
   if (!value) return '';

@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 
 import { cleanPhone } from '@/lib/contatos/contatos-format';
@@ -82,6 +80,7 @@ export default function ContatosPage() {
   const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
     };
@@ -427,12 +426,12 @@ export default function ContatosPage() {
           </div>
         )}
 
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Contatos"
-          subtitle="Separe claramente equipe operacional e clientes comerciais em uma única visão premium."
-          actions={
-            <button
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="hx-titulo hidden md:block">Contatos</h1>
+            <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{errorMessage ? 'Confira o aviso acima.' : `${resumo.membrosAtivos} membros ativos e ${resumo.clientes} clientes, de ${resumo.total} contatos. ${resumo.novosContatos} novos em 30 dias.`}</p>
+          </div>
+          <div className="hidden md:block"><button
               type="button"
               onClick={() => {
                 setErrorMessage('');
@@ -444,41 +443,10 @@ export default function ContatosPage() {
               className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
             >
               Novo contato
-            </button>
-          }
-        />
+            </button></div>
+        </header>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminSummaryCard label="Total de contatos" value={resumo.total} helper="Base geral" />
-          <AdminSummaryCard label="Membros ativos" value={resumo.membrosAtivos} helper="Escalas e convites" tone="success" />
-          <AdminSummaryCard label="Clientes" value={resumo.clientes} helper="Eventos e contratos" tone="warning" />
-          <AdminSummaryCard label="Novos contatos" value={resumo.novosContatos} helper="Últimos 30 dias" tone="accent" />
-        </div>
-
-        <div className="hidden md:block">
-          <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="flex flex-wrap gap-2">
-              {DESKTOP_TABS.map((tab) => {
-                const active = desktopTab === tab.key;
-
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setDesktopTab(tab.key)}
-                    className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                      active
-                        ? 'bg-[#0c0d12] text-white'
-                        : 'bg-transparent text-[#586174] hover:bg-[#f6f7f9]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'lista' && (

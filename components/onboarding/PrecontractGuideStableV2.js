@@ -131,6 +131,8 @@ function findByNames(names = []) {
     for (const attr of exactAttributes) {
       const found = document.querySelector(`[${attr}="${escaped}"]`);
       if (isVisible(found)) return focusable(found) || found;
+      const etapa = found?.closest('[data-etapa][hidden]');
+      if (etapa) window.dispatchEvent(new CustomEvent('hx-etapa', { detail: etapa.dataset.etapa }));
     }
 
     for (const attr of fallbackAttributes) {

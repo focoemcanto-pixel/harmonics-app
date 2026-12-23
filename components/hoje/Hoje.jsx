@@ -387,8 +387,8 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
                 ) : null}
                 {equipes.fase === 'pronto' ? (
                   <p className="rs">
-                    <strong>{nAbertas ? contar(nAbertas, 'show com equipe aberta', 'shows com equipe aberta') : 'Todas as equipes fechadas'}</strong>
-                    <span>{primeiraAberta ? `${longo(primeiraAberta.data, primeiraAberta.dias)}: ${primeiraAberta.situacao.toLowerCase()}.` : mesa.colunas.length ? 'Nada para resolver agora.' : 'Nenhum show com escala por perto.'}</span>
+                    <strong>{nAbertas ? contar(nAbertas, 'show com equipe aberta', 'shows com equipe aberta') : 'Sem escalas a fechar'}</strong>
+                    <span className={primeiraAberta ? undefined : 'ok'}>{primeiraAberta ? `${longo(primeiraAberta.data, primeiraAberta.dias)}: ${primeiraAberta.situacao.toLowerCase()}.` : mesa.colunas.length ? 'Todas as equipes fechadas.' : 'Nenhum show com escala por perto.'}</span>
                   </p>
                 ) : null}
                 <Link className="ac" href={primeiraAberta ? `/escalas?event=${primeiraAberta.id}` : '/escalas'}>Abrir Escalas</Link>

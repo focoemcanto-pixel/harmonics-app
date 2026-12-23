@@ -21,7 +21,9 @@
 /* tambor: o link fica reto (alvo de toque sem invadir a ficha vizinha); a ficha dentro dele gira em perspectiva */
 .hxi .tambor>.face-l{display:flex;flex:none;scroll-snap-align:center;color:inherit;text-decoration:none}
 .hxi .tambor>.face-l>.face{scroll-snap-align:none}
-.hxi .tambor>.face-l:focus-visible{outline:3px solid #fff;outline-offset:-4px}
+.hxi .tambor>.face-l:focus-visible{outline:3px solid #6d3fe0;outline-offset:-5px}
+.hxi .tambor>.face-l:focus-visible>.face{box-shadow:inset 0 0 0 5px #fff}
+.hxi .rs span.ok{color:var(--s)}
 .hxi .rolo i{text-align:center}
 /* registro zerado: a tecla fica no chão do trilho, sem descer sobre o nome do mês */
 .hxi .regs i{min-height:16px}

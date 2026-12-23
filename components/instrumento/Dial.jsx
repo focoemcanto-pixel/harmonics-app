@@ -2,12 +2,32 @@
 
 import { useEffect, useRef } from 'react';
 import { dia, longo, mes } from './datas';
+import { toca } from './som';
 
 const PASSO = 34;
 const INICIO = -119;
 
 // Botão giratório dos próximos shows: arrastar, tocar na data ou usar as setas.
+// Sem shows futuros, a peça continua no painel (desativada): agenda vazia não remove o instrumento.
 export default function Dial({ shows, sel, onSel }) {
+  if (!shows.length) return <DialParado />;
+  return <DialAtivo shows={shows} sel={sel} onSel={onSel} />;
+}
+
+function Peca() {
+  return <><i className="hx-dial-base" /><i className="hx-dial-anel" /><span className="hx-dial-botao"><i className="topo" /><i className="ind" /></span></>;
+}
+
+function DialParado() {
+  return (
+    <div className="hx-dial hx-dial-parado" style={{ '--a': `${INICIO}deg` }} role="img" aria-label="Botão dos próximos shows, sem shows futuros">
+      <i className="hx-dial-brilho" /><Peca />
+      <span className="hx-dial-legd">sem shows futuros</span>
+    </div>
+  );
+}
+
+function DialAtivo({ shows, sel, onSel }) {
   const ref = useRef(null);
   const giro = useRef({ ang: sel * PASSO, alvo: sel * PASSO, vel: 0, raf: 0, arrasto: null });
   const atual = useRef({ sel, onSel });
@@ -41,7 +61,7 @@ export default function Dial({ shows, sel, onSel }) {
   function vai(i) {
     const novo = limita(i);
     giro.current.alvo = novo * PASSO;
-    if (novo !== atual.current.sel) { navigator.vibrate?.(8); atual.current.onSel(novo); }
+    if (novo !== atual.current.sel) { navigator.vibrate?.(8); toca(160 + novo * 22, 'square', 0.05, 0.05); atual.current.onSel(novo); }
     anima();
   }
   const angulo = (e) => { const r = ref.current.getBoundingClientRect(); return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI; };
@@ -54,7 +74,7 @@ export default function Dial({ shows, sel, onSel }) {
     if (d > 180) d -= 360; if (d < -180) d += 360;
     t.m += Math.abs(d); t.a = Math.max(-12, Math.min(ultimo * PASSO + 12, t.a + d)); g.alvo = t.a;
     const i = limita(Math.round(t.a / PASSO));
-    if (i !== atual.current.sel) { navigator.vibrate?.(8); atual.current.onSel(i); }
+    if (i !== atual.current.sel) { navigator.vibrate?.(8); toca(160 + i * 22, 'square', 0.05, 0.05); atual.current.onSel(i); }
     anima();
   }
   function solta(e) {
@@ -71,14 +91,16 @@ export default function Dial({ shows, sel, onSel }) {
   }
 
   return (
-    <div className="hx-dial" ref={ref} style={{ '--a': `${INICIO}deg` }} role="slider" tabIndex={0} aria-label="Girar entre os próximos shows" aria-valuemin={1} aria-valuemax={shows.length} aria-valuenow={sel + 1} aria-valuetext={`${longo(shows[sel].data, shows[sel].dias)}, ${shows[sel].nome}`}
+    <div className="hx-dial" ref={ref} style={{ '--a': `${INICIO}deg` }} role="slider" tabIndex={0} aria-label="Girar entre os próximos shows" aria-valuemin={1} aria-valuemax={shows.length} aria-valuenow={sel + 1} aria-valuetext={[shows[sel].nome, longo(shows[sel].data, shows[sel].dias), shows[sel].equipe].filter(Boolean).join(', ')}
       onPointerDown={pega} onPointerMove={move} onPointerUp={solta} onPointerCancel={solta} onKeyDown={tecla}>
+      <i className="hx-dial-brilho" />
       {shows.map((show, i) => (
         <span key={show.id} className={`hx-marca ${show.aberta ? 'ab' : ''} ${i === sel ? 'on' : ''}`} style={{ '--g': `${i * PASSO + INICIO}deg` }} aria-hidden="true">
           <b>{dia(show.data)}{i === 0 || mes(show.data) !== mes(shows[i - 1].data) ? <small>{mes(show.data)}</small> : null}</b>
         </span>
       ))}
-      <i className="hx-dial-base" /><i className="hx-dial-anel" /><span className="hx-dial-botao"><i className="topo" /><i className="ind" /></span>
+      <span className="hx-dial-legd" aria-hidden="true"><i />equipe aberta</span>
+      <Peca />
     </div>
   );
 }

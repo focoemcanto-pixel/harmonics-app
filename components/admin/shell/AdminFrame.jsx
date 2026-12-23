@@ -248,7 +248,8 @@ export default function AdminFrame({ children }) {
     });
   }, []);
 
-  const contextValue = useMemo(() => ({ setMeta }), [setMeta]);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const contextValue = useMemo(() => ({ setMeta, openSearch }), [setMeta, openSearch]);
 
   const activeItem = useMemo(() => findActiveNavItem(pathname), [pathname]);
   const activeChild = useMemo(() => findActiveChild(pathname, activeItem), [activeItem, pathname]);
@@ -288,14 +289,15 @@ export default function AdminFrame({ children }) {
               role={role || workspaceMe?.role}
               workspaceName={workspace?.displayName}
             />
-            <AdminMobileTopbar
+            {/* Na Hoje, o topo do celular é o cabeçalho do próprio instrumento (Harmonics, data, busca, som e avisos). */}
+            {pathname === '/dashboard' ? null : <AdminMobileTopbar
               title={title}
               subtitle={meta.mobileSubtitle}
               actions={meta.mobileActions}
               workspaceName={workspace?.displayName}
               workspaceLoading={currentWorkspaceLoading}
               onOpenSearch={() => setSearchOpen(true)}
-            />
+            />}
 
             <main
               id="admin-content"

@@ -49,3 +49,31 @@
 /* No iPhone a primeira decisão precisa caber acima do menu. */
 @media(max-width:767px){.hx-dial{width:min(188px,50vw,calc(100svh - 540px));min-width:160px;margin:8px 0 0}.hx-hoje-palco{gap:10px}}
 @media(max-width:767px){.hx-marca b{top:-10%}}
+
+/* Fidelidade ao artefato aprovado "Harmonics Hoje: Instrumento" (26bbe4a0, v1797990258-8186). */
+/* Cabeçalho do instrumento no celular: marca, data e três controles redondos (busca, som, avisos). */
+.hx-cabe{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:calc(env(safe-area-inset-top,0px) - 4px)}
+.hx-cabe h1{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.2;color:#f3ebdc;text-shadow:0 -1px 0 rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-cabe h1 span{display:block;font-weight:400;font-size:14px;color:#c6bddf;overflow:hidden;text-overflow:ellipsis}
+.hx-ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;position:relative;flex:none;color:#f3ebdc;background:linear-gradient(#3f2b80,#1c1440);box-shadow:0 1px 0 rgba(190,170,255,.35) inset,0 -2px 3px rgba(0,0,0,.4) inset,calc(var(--lx,-.4)*-9px) 5px 8px rgba(0,0,0,.4)}
+.hx-ib:active{translate:0 1px}.hx-ib[aria-pressed=true]{color:#ffbe55}
+.hx-ib b{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;font-size:12px;line-height:18px;text-align:center;font-weight:700;background:#ff7a5c;color:#171019}
+/* Luz do palco: feixe e brilho que acompanham o dedo e a rolagem (parados com movimento reduzido). */
+.hx-fundo-vivo{position:fixed;inset:0;height:100lvh;z-index:-1;overflow:hidden;pointer-events:none}
+.hx-fundo-vivo::before{content:"";position:absolute;inset:-30% -60%;background:linear-gradient(104deg,transparent 30%,rgba(255,214,178,.17) 41%,rgba(255,214,178,.03) 46%,transparent 47%,transparent 52%,rgba(190,170,255,.12) 53%,transparent 60%);transform:translate3d(calc(var(--lx,-.4)*60px + var(--ly,0px)*-1.6),0,0)}
+.hx-fundo-vivo i{position:absolute;inset:0;background:radial-gradient(60% 34% at calc(50% + var(--lx,-.4)*40%) 0,rgba(255,190,150,.32),transparent)}
+/* Dial: tamanho, brilho, reflexo e legenda do original. */
+.hx-dial{width:min(252px,66vw,calc(100svh - 478px));min-width:176px;margin:14px 0 22px}
+.hx-dial-brilho{position:absolute;inset:-26%;border-radius:50%;background:radial-gradient(34% 34% at 64% 60%,rgba(110,76,230,.6),transparent),radial-gradient(30% 30% at 32% 32%,rgba(255,178,110,.26),transparent);pointer-events:none}
+.hx-dial-base{background:conic-gradient(from calc(var(--luz,0deg) - 40deg),#6e4d1f,#f6dfa6 10%,#b58a45 20%,#6a4a1e 34%,#d9b56c 47%,#8a6530 58%,#f3d999 70%,#7a5726 82%,#c49a52 92%,#6e4d1f)}
+.hx-dial-botao .topo{transform:rotate(calc(var(--a)*-1 + var(--luz,0deg)))}
+.hx-dial-legd{position:absolute;left:0;right:0;bottom:-12%;display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#ddd4f2;pointer-events:none}
+.hx-dial-legd i{width:8px;height:8px;border-radius:50%;background:#ff7a5c;box-shadow:0 0 8px 2px rgba(255,100,70,.6)}
+.hx-dial-parado{cursor:default}.hx-dial-parado .hx-dial-anel{display:none}
+.hx-letreiro a span{margin-left:6px}
+@media(max-width:767px){.hx-dial{width:min(252px,66vw,calc(100svh - 478px));min-width:168px;margin:14px 0 24px}}
+@media(min-width:768px){.hx-fundo-vivo{display:none}}
+@media(min-width:768px){.hx-cabe{display:none}}
+/* Visor no tamanho e no acabamento do original. */
+.hx-letreiro h2{font-size:clamp(40px,13.5vw,60px);line-height:.98;margin:6px 0 8px}
+.hx-letreiro a{text-decoration:none;gap:0}

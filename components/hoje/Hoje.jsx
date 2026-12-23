@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Bell, Plus, Search, Volume2, VolumeX } from 'lucide-react';
+import { useAdminShell } from '@/components/admin/shell/AdminShellContext';
+import { alternarSom, ouvirSom, restaurarSom } from '@/components/instrumento/som';
 import Dial from '@/components/instrumento/Dial';
 import { dia, hora, longo, mes, reais, semana } from '@/components/instrumento/datas';
 import { diasAte, montarPainel } from '@/lib/escalas/painel.mjs';
@@ -30,6 +32,45 @@ function useEquipes(recarga) {
     return () => { vivo = false; };
   }, [recarga]);
   return estado;
+}
+
+// Data do cabeçalho e "começa em": só no navegador (evita divergência entre servidor e aparelho).
+function useAgora() {
+  const [agora, setAgora] = useState(null);
+  useEffect(() => { setAgora(new Date()); const t = setInterval(() => setAgora(new Date()), 60e3); return () => clearInterval(t); }, []);
+  return agora;
+}
+function comecaEm(horaShow, agora) {
+  const [h, m] = String(horaShow || '').split(':').map(Number);
+  if (!agora || !Number.isFinite(h)) return '';
+  const falta = Math.round((h * 60 + (m || 0)) - (agora.getHours() * 60 + agora.getMinutes()));
+  if (falta <= 0) return 'Já começou.';
+  if (falta < 60) return `Começa em ${falta} ${falta === 1 ? 'minuto' : 'minutos'}.`;
+  const horas = Math.round(falta / 60);
+  return `Começa em ${horas} ${horas === 1 ? 'hora' : 'horas'}.`;
+}
+
+// Luz do palco (artefato Instrumento): acompanha o dedo/mouse e a rolagem; parada com movimento reduzido.
+function useLuz() {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const r = document.documentElement.style; let lx = 0.3; let la = lx; let raf = 0;
+    const mexe = (e) => { lx = e.clientX / window.innerWidth; if (!raf) raf = requestAnimationFrame(pinta); };
+    const pinta = () => {
+      raf = 0; la += (lx - la) * 0.2; const rol = Math.min(1, window.scrollY / Math.max(1, window.innerHeight));
+      r.setProperty('--lx', ((la - 0.5) * 2).toFixed(3)); r.setProperty('--ly', `${(rol * 60).toFixed(1)}px`); r.setProperty('--luz', `${(rol * 22 + la * 20).toFixed(1)}deg`);
+      if (Math.abs(lx - la) > 0.002) raf = requestAnimationFrame(pinta);
+    };
+    const rola = () => { if (!raf) raf = requestAnimationFrame(pinta); };
+    window.addEventListener('pointermove', mexe, { passive: true }); window.addEventListener('scroll', rola, { passive: true }); pinta();
+    return () => { window.removeEventListener('pointermove', mexe); window.removeEventListener('scroll', rola); cancelAnimationFrame(raf); ['--lx', '--ly', '--luz'].forEach((k) => r.removeProperty(k)); };
+  }, []);
+}
+
+function useSom() {
+  const [som, setSom] = useState(false);
+  useEffect(() => { const sai = ouvirSom(setSom); restaurarSom(); return sai; }, []);
+  return som;
 }
 
 function Item({ href, titulo, detalhe, acao, tom }) {
@@ -90,6 +131,10 @@ function Agenda({ shows, foco, onFoco }) {
 
 export default function Hoje({ firstName, events, summary, erro, parcial, pronto, antesalas, validacao, activities, activitiesLoading, recarga, onRecarregar, atalhos, indicadores }) {
   const equipes = useEquipes(recarga);
+  const shell = useAdminShell();
+  const agora = useAgora();
+  const som = useSom();
+  useLuz();
   const [sel, setSel] = useState(0);
   const [painel, setPainel] = useState('decidir');
   const [fila, setFila] = useState('');
@@ -130,25 +175,37 @@ export default function Hoje({ firstName, events, summary, erro, parcial, pronto
   // Zero só aparece quando tudo foi lido. Leitura falha ou incompleta mostra traço.
   const duvida = { solicitacoes: semLeitura || incompleto, pendencias: semLeitura || incompleto || equipes.fase === 'falha' || equipes.fase === 'lendo', avisos: activitiesLoading };
   const mostra = (chave) => (total(chave) === 0 && duvida[chave] ? '–' : total(chave));
-  const FILAS = [['solicitacoes', 'Pedidos'], ['pendencias', 'Pendências'], ['avisos', 'Avisos']];
+  const FILAS = [['solicitacoes', 'Solicitações'], ['pendencias', 'Pendências'], ['avisos', 'Avisos']];
+  const abrirFila = (chave) => { setPainel('decidir'); setFila(chave); requestAnimationFrame(() => document.getElementById('hx-painel')?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); };
+  const nAvisos = total('avisos');
+  const dataHoje = agora ? (() => { const t = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t[0].toUpperCase() + t.slice(1); })() : '';
   const lista = fila ? itens[fila] : [...itens.solicitacoes, ...itens.pendencias, ...itens.avisos];
   const incerto = fila ? duvida[fila] : FILAS.some(([chave]) => duvida[chave]);
 
   return (
     <div className="hx-hoje">
+      <div className="hx-fundo-vivo" aria-hidden="true"><i /></div>
       <div className="hx-hoje-palco">
+        <header className="hx-cabe md:hidden">
+          <h1>Harmonics<span>{dataHoje || '\u00a0'}</span></h1>
+          <button type="button" className="hx-ib" aria-label="Buscar tela" onClick={() => shell?.openSearch?.()}><Search size={22} aria-hidden="true" /></button>
+          <button type="button" className="hx-ib" aria-pressed={som} aria-label={som ? 'Desligar som' : 'Ligar som'} onClick={() => alternarSom()}>{som ? <Volume2 size={22} aria-hidden="true" /> : <VolumeX size={22} aria-hidden="true" />}</button>
+          <button type="button" className="hx-ib" aria-label={nAvisos ? `Avisos: ${nAvisos}` : 'Avisos'} onClick={() => abrirFila('avisos')}><Bell size={22} aria-hidden="true" />{nAvisos ? <b aria-hidden="true">{nAvisos}</b> : null}</button>
+        </header>
         <h1 className="sr-only hidden md:block" style={{ left: 0 }}>Hoje{firstName ? `, ${firstName}` : ''}</h1>
         <section className="hx-letreiro" aria-live="polite" aria-label="Show em destaque">
           {show ? (
             <div key={show.id}>
               <p>{longo(show.data, show.dias)}{show.hora ? `, às ${hora(show.hora)}` : ''}</p>
               <h2>{show.nome}</h2>
-              <p>{[show.local, show.equipe].filter(Boolean).join('. ') || 'Local a definir'}</p>
-              <Link href={`/eventos/${show.id}`} aria-label={`Ver show de ${show.nome}`}>Ver show</Link>
+              {show.dias === 0
+                ? <p>{`${show.local || 'Local a definir'}.`}{comecaEm(show.hora, agora) ? <><br />{comecaEm(show.hora, agora)}</> : null}</p>
+                : <p>{`${[show.local || 'Local a definir', show.equipe].filter(Boolean).join('. ')}.`}</p>}
+              <Link href={`/eventos/${show.id}`} aria-label={`Ver show de ${show.nome}`}>Ver show <span aria-hidden="true">›</span></Link>
             </div>
           ) : <div><p>Próximos shows</p><h2>{semLeitura ? 'Sem leitura' : 'Agenda livre'}</h2><p>{semLeitura ? 'Tente carregar de novo.' : 'Nenhum show futuro marcado.'}</p></div>}
         </section>
-        {shows.length > 1 ? <Dial shows={shows} sel={indice} onSel={setSel} /> : null}
+        <Dial shows={shows} sel={indice} onSel={setSel} />
         <Link href="/pre-contratos" className="hx-tecla hx-novo"><Plus size={24} aria-hidden="true" />Novo pré-contrato</Link>
         <div className="hx-tira" role="group" aria-label="Fila do dia">
           {FILAS.map(([chave, nome]) => (

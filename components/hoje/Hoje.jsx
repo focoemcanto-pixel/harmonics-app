@@ -192,7 +192,6 @@ export default function Hoje({ firstName, events, summary, erro, parcial, pronto
           <button type="button" className="hx-ib" aria-pressed={som} aria-label={som ? 'Desligar som' : 'Ligar som'} onClick={() => alternarSom()}>{som ? <Volume2 size={22} aria-hidden="true" /> : <VolumeX size={22} aria-hidden="true" />}</button>
           <button type="button" className="hx-ib" aria-label={nAvisos ? `Avisos: ${nAvisos}` : 'Avisos'} onClick={() => abrirFila('avisos')}><Bell size={22} aria-hidden="true" />{nAvisos ? <b aria-hidden="true">{nAvisos}</b> : null}</button>
         </header>
-        <h1 className="sr-only hidden md:block" style={{ left: 0 }}>Hoje{firstName ? `, ${firstName}` : ''}</h1>
         <section className="hx-letreiro" aria-live="polite" aria-label="Show em destaque">
           {show ? (
             <div key={show.id}>

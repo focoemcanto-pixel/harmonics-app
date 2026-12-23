@@ -1,16 +1,11 @@
 'use client';
 
+import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { useEffect, useMemo, useState } from 'react';
 import AvaliacaoCard from '@/components/avaliacoes/AvaliacaoCard';
 
 function SummaryCard({ label, value, helper }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
-      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">{value}</p>
-      {helper ? <p className="mt-1 text-sm font-medium text-slate-500">{helper}</p> : null}
-    </div>
-  );
+  return <AdminSummaryCard label={label} value={value} helper={helper} />;
 }
 
 export default function AvaliacoesPageClient() {

@@ -10,7 +10,7 @@ export default function BulkActionBar({
   if (!selectedCount) return null;
 
   return (
-    <div className="sticky bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] z-30 rounded-[20px] border border-[#e2e8f0] bg-white/95 px-4 py-3 shadow-[0_18px_35px_rgba(15,23,42,0.12)] backdrop-blur">
+    <div className="sticky bottom-[calc(env(safe-area-inset-bottom,0px)+var(--hx-mobile-nav-h,0px)+1rem)] z-30 rounded-[20px] border border-[#e2e8f0] bg-white/95 px-4 py-3 shadow-[0_18px_35px_rgba(15,23,42,0.12)] backdrop-blur">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 break-words text-[13px] font-black text-[#0f172a]">
           {selectedCount} selecionado(s) • {label}

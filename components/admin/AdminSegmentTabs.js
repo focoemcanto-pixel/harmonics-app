@@ -147,7 +147,7 @@ export default function AdminSegmentTabs({
       aria-label="Abas da seção"
       className="relative z-0 -mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="inline-flex gap-1 rounded-full border border-[var(--hx-border,#e4e7ec)] bg-white p-1 shadow-[var(--hx-shadow-sm)]">
+      <div className="hx-abas min-w-full md:inline-grid md:min-w-0">
         {items.map((item) => {
           const selected = active === item.key;
           return (
@@ -156,11 +156,6 @@ export default function AdminSegmentTabs({
               type="button"
               aria-pressed={selected}
               onClick={() => handleTabChange(item.key)}
-              className={`min-h-9 shrink-0 touch-manipulation whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-colors active:scale-[0.98] ${
-                selected
-                  ? 'bg-[var(--hx-ink,#0c0d12)] text-white'
-                  : 'text-[var(--hx-text-2,#586174)] hover:bg-[var(--hx-surface-2,#f6f7f9)] hover:text-[var(--hx-text,#0c0d12)]'
-              }`}
             >
               {item.label}
             </button>

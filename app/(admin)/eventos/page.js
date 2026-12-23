@@ -2253,7 +2253,7 @@ export default function EventosPage() {
   if (carregando) {
     return (
       <AdminShell
-        pageTitle="Eventos"
+        pageTitle="Agenda"
         mobileActions={mobileActions}
         activeItem="eventos"
       >
@@ -2266,7 +2266,7 @@ export default function EventosPage() {
 
   return (
     <AdminShell
-      pageTitle="Eventos"
+      pageTitle="Agenda"
       mobileActions={mobileActions}
       activeItem="eventos"
     >

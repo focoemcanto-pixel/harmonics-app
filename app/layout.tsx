@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { TEMA_BOOT_SCRIPT } from "@/lib/admin/tema";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import ConfirmDialogProvider from "@/components/ui/ConfirmDialogProvider";
 import GoogleMapsScriptClient from "@/components/GoogleMapsScriptClient";
@@ -47,7 +48,11 @@ export default function RootLayout({
     <html
       lang="pt-BR"
       className="h-full antialiased"
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: TEMA_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ToastProvider>
           <GlobalPlayerRoot>

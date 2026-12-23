@@ -1,4 +1,5 @@
 "use client";
+import { RefreshCw } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -139,6 +140,8 @@ const TABS = [
   ["musicians", "Músicos a pagar"],
   ["settings", "Configurações"],
 ];
+// Rótulo curto das teclas; o nome completo segue para leitores de tela.
+const TECLA = { overview: "Caixa", events: "Eventos", history: "Histórico", musicians: "Músicos", settings: "Ajustes" };
 const KIND_LABEL = {
   receipt: "Recebimento",
   payment: "Pagamento de custo",
@@ -431,7 +434,7 @@ function Finance() {
 
   if (!data || !stats)
     return (
-      <AdminShell pageTitle="Financeiro" activeItem="pagamentos" mobileSubtitle="Caixa, recebimentos e compromissos">
+      <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
         <div className="space-y-4">
           <p role="alert" className="text-[14px] text-[#586174]">{error || "Carregando financeiro operacional..."}</p>
           {error ? <button className={button} onClick={() => load().catch((e) => setError(e.message))}>Tentar novamente</button> : <div className="hx-skeleton h-56 rounded-[24px]" />}
@@ -485,28 +488,23 @@ function Finance() {
   }
 
   return (
-    <AdminShell pageTitle="Financeiro" activeItem="pagamentos" mobileSubtitle="Caixa, recebimentos e compromissos">
+    <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
       <div className="space-y-5 text-[#0c0d12]">
         <header className="flex flex-col gap-4 pt-1 md:flex-row md:items-end md:justify-between md:pt-2">
           <div className="min-w-0">
             <h1 className="hidden text-[30px] font-semibold leading-tight tracking-[-0.03em] md:block lg:text-[34px]">Financeiro</h1>
             <p className="mt-1 hidden text-[14px] text-[#586174] md:block md:text-[15px]">Caixa real, recebimentos e compromissos dos eventos em um só lugar.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button disabled={!data.settings || busy} className={button} onClick={() => newMovement("receipt", draft?.event.id || "")}>+ Registrar recebimento</button>
-            <button disabled={!data.settings || busy} className={ghost} onClick={() => newMovement("withdrawal")}>Registrar retirada</button>
-            <button className={ghost} onClick={() => load().catch((e) => setError(e.message))} aria-label="Atualizar dados">Atualizar</button>
+          <div className="grid grid-cols-[1.2fr_1fr_48px] gap-2 md:flex">
+            <button disabled={!data.settings || busy} className="hx-tecla hx-bt px-2 disabled:opacity-60" onClick={() => newMovement("receipt", draft?.event.id || "")} aria-label="Registrar recebimento">+ Recebimento</button>
+            <button disabled={!data.settings || busy} className="hx-laca hx-bt px-2 disabled:opacity-60" onClick={() => newMovement("withdrawal")} aria-label="Registrar retirada">Retirada</button>
+            <button type="button" className="hx-redondo grid h-12 w-12 place-items-center" onClick={() => load().catch((e) => setError(e.message))} aria-label="Atualizar dados"><RefreshCw size={18} aria-hidden="true" /></button>
           </div>
         </header>
 
         <nav aria-label="Seções do financeiro" className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-          <div className="inline-flex gap-1 rounded-full border border-[#e4e7ec] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            {TABS.map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${tab === key ? "bg-[#0c0d12] text-white" : "text-[#586174] hover:bg-[#f6f7f9] hover:text-[#0c0d12]"}`}>
-                {label}
-              </button>
-            ))}
-            <Link href="/pagamentos" className="min-h-9 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium text-[#8b93a3] hover:bg-[#f6f7f9]">Pagamentos / Legado</Link>
+          <div className="hx-abas min-w-full">
+            {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} aria-label={`${TECLA[key]}: ${label}`} onClick={() => setTab(key)}>{TECLA[key]}</button>)}
           </div>
         </nav>
 
@@ -543,8 +541,8 @@ function Finance() {
 
         {tab === "overview" && (
           <>
-            <FinancialReading decision={decision} planning={planning} events={data.events} sheets={data.sheets} month={month} setMonth={setMonth} onEvent={openEvent} onUnchecked={() => { setSearch(""); setFilter("unchecked"); setTab("events"); }} />
-
+            <FinancialReading decision={decision} planning={planning} events={data.events} sheets={data.sheets} month={month} setMonth={setMonth} onEvent={openEvent} onUnchecked={() => { setSearch(""); setFilter("unchecked"); setTab("events"); }}
+              contas={<><Link href="/pagamentos" className="hx-liga self-start">Pagamentos / Legado</Link>
             <details className={`${box} group`}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                 <div>
@@ -695,6 +693,8 @@ function Finance() {
             </details>
 
 
+              </>}
+            />
           </>
         )}
 

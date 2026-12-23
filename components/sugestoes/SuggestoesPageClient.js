@@ -1,5 +1,6 @@
 'use client';
 
+import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -93,26 +94,7 @@ function EmptyState({ title, text, actionLabel, onAction }) {
 }
 
 function SummaryCard({ label, value, helper, tone = 'default' }) {
-  const tones = {
-    default: 'border-[#e4e7ec] bg-white text-[#0f172a]',
-    violet: 'border-violet-200 bg-violet-50 text-violet-800',
-    amber: 'border-amber-200 bg-amber-50 text-amber-800',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    red: 'border-red-200 bg-red-50 text-red-800',
-    sky: 'border-sky-200 bg-sky-50 text-sky-800',
-  };
-
-  return (
-    <div className={`rounded-[24px] border p-4 ${tones[tone] || tones.default}`}>
-      <div className="text-[11px] font-black uppercase tracking-[0.1em] opacity-75">
-        {label}
-      </div>
-      <div className="mt-2 text-[30px] font-black tracking-[-0.04em]">{value}</div>
-      {helper ? (
-        <div className="mt-1 text-[13px] font-semibold opacity-80">{helper}</div>
-      ) : null}
-    </div>
-  );
+  return <AdminSummaryCard label={label} value={value} helper={helper} tone={tone} />;
 }
 
 function SectionCard({ eyebrow, title, subtitle, right, children }) {

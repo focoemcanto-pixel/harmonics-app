@@ -9,6 +9,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
+import { dia, hora, longo, mes } from '@/components/instrumento/datas';
 import ContractSignedPdfButton from '@/components/contracts/ContractSignedPdfButton';
 import { useAppToast } from '@/components/ui/ToastProvider';
 import { useConfirm } from '@/components/ui/ConfirmDialogProvider';
@@ -33,7 +34,7 @@ function EscalaTabSkeleton() {
   );
 }
 
-const EventoEscalaTab = dynamic(() => import('@/components/eventos/EventoEscalaTab'), {
+const EquipeDoShow = dynamic(() => import('@/components/escalas/EquipeDoShow'), {
   ssr: false,
   loading: () => <EscalaTabSkeleton />,
 });
@@ -100,32 +101,20 @@ function formatTeamSummary(team) {
   return { total, confirmed, pending };
 }
 
-function InfoItem({ label, value, full = false }) {
+function Registro({ estado, titulo, valor, detalhe, children, aberto, onAlternar }) {
+  const miolo = <><i data-estado={estado} aria-hidden="true" /><span><b>{titulo}</b><small>{detalhe}</small></span><strong>{valor}</strong></>;
+  if (!children) return <li>{typeof onAlternar === 'function' ? <button type="button" onClick={onAlternar}>{miolo}</button> : <div>{miolo}</div>}</li>;
   return (
-    <div className={full ? 'min-w-0 md:col-span-2' : 'min-w-0'}>
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <div className="break-words rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800">
-        {value || '-'}
-      </div>
-    </div>
+    <li>
+      <button type="button" aria-expanded={Boolean(aberto)} onClick={onAlternar}>{miolo}</button>
+      <div hidden={!aberto} className="hx-registro-corpo">{children}</div>
+    </li>
   );
 }
 
-function MetricCard({ label, value, tone = 'default' }) {
-  const toneClasses = {
-    default: 'border-slate-200 bg-white text-slate-900',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    amber: 'border-amber-200 bg-amber-50 text-amber-700',
-    red: 'border-red-200 bg-red-50 text-red-700',
-    blue: 'border-blue-200 bg-blue-50 text-blue-700',
-  };
-
-  return (
-    <div className={`rounded-3xl border p-4 md:p-5 ${toneClasses[tone] || toneClasses.default}`}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-2 break-words text-2xl font-bold">{value}</p>
-    </div>
-  );
+function Dado({ label, value, full = false }) {
+  if (!value) return null;
+  return <div className={full ? 'col-span-full' : ''}><dt>{label}</dt><dd>{value}</dd></div>;
 }
 
 function EventoDetalheSkeleton({ message = 'Carregando evento...' }) {
@@ -166,10 +155,12 @@ export default function EventoDetalhePage() {
   const [externalContract, setExternalContract] = useState(null);
   const [uploadingExternalContract, setUploadingExternalContract] = useState(false);
   const [activeTab, setActiveTab] = useState(() => normalizeTabParam(searchParams?.get('tab')));
+  const [registro, setRegistro] = useState('');
+  const alternar = (chave) => setRegistro((atual) => (atual === chave ? '' : chave));
   const [isPendingTab, startTabTransition] = useTransition();
 
   const toast = useAppToast();
-  const confirm = useConfirm();
+  const { confirm } = useConfirm() || {};
 
   const tabParam = searchParams?.get('tab') || '';
 
@@ -400,36 +391,22 @@ export default function EventoDetalhePage() {
 
   return (
     <AdminShell pageTitle="Detalhe do evento" activeItem="eventos">
-      {evento?.id ? <EventServices eventId={evento.id} /> : null}
-      {externalContract?.precontract_id && externalContract?.id && externalContract?.status === 'signed' ? <div id="contract-revision-area"><ContractRevisionPanel contractId={externalContract.id} /></div> : null}
-      <div className="space-y-5">
-        <header className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Link href={backHref} className="rounded-xl border border-[#e4e7ec] bg-white px-3 py-2 text-xs font-bold text-[#0f172a] active:scale-[0.98]">Voltar</Link>
-            {evento?.id ? (
-              <Link href={`/eventos?edit=${evento.id}`} className="rounded-xl border border-[#e4e7ec] bg-white px-3 py-2 text-xs font-bold text-[#0f172a]">Editar</Link>
-            ) : null}
-            {evento?.id ? (
-              <button type="button" onClick={excluirEvento} disabled={excluindo} className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60">
-                {excluindo ? 'Excluindo...' : 'Excluir'}
-              </button>
-            ) : null}
+      <div className="mx-auto max-w-[1080px] space-y-5">
+        <header className="hx-cartaz">
+          <div className="hx-cartaz-data" aria-hidden="true"><b>{dia(evento?.event_date)}</b><span>{mes(evento?.event_date)}</span></div>
+          <div className="min-w-0">
+            <h1>{evento?.client_name || (carregando ? 'Carregando…' : 'Evento não encontrado')}</h1>
+            <p>{evento ? [longo(evento.event_date), hora(evento.event_time)].filter(Boolean).join(', ') : ''}</p>
+            <p>{evento?.location_name || ''}</p>
           </div>
-
-          <div className="space-y-1">
-            <h1 className="text-2xl font-black text-slate-900">
-              {evento?.client_name || (carregando ? 'Carregando...' : 'Evento não encontrado')}
-            </h1>
-            <p className="text-sm text-slate-600">
-              {evento ? `${formatDateBR(evento.event_date)} • ${String(evento.event_time || '--:--').slice(0, 5)}` : '-'}
-            </p>
-            <p className="text-sm text-slate-600">{evento?.location_name || '-'}</p>
+          <div className="hx-cartaz-acoes">
+            <Link href={backHref} className="hx-liga">Voltar</Link>
+            {evento?.id ? <Link href={`/eventos?edit=${evento.id}`} className="hx-liga">Editar</Link> : null}
+            {evento?.id ? <button type="button" onClick={excluirEvento} disabled={excluindo} className="hx-liga perigo disabled:opacity-60">{excluindo ? 'Excluindo…' : 'Excluir'}</button> : null}
           </div>
         </header>
 
-        <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <AdminSegmentTabs items={tabs} active={activeTab} onChange={handleTabChange} />
-        </div>
+        <AdminSegmentTabs items={tabs} active={activeTab} onChange={handleTabChange} />
 
         {isPendingTab ? <p className="-mt-2 text-xs font-bold text-violet-600">Abrindo aba...</p> : null}
 
@@ -448,49 +425,33 @@ export default function EventoDetalhePage() {
         ) : (
           <>
             <TabPanel active={activeTab === 'resumo'} className="space-y-4">
-              <section className="rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <h3 className="text-sm font-black text-slate-900">Atenção necessária</h3>
-                {attentionItems.length ? (
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                    {attentionItems.map((item) => <li key={item}>{item}</li>)}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-emerald-700">Tudo certo para este evento.</p>
-                )}
-              </section>
-
-              <section className="rounded-2xl border border-[#dbeafe] bg-[#f8fbff] px-4 py-4">
-                <h3 className="text-base font-black text-slate-900">Sugestão de formação</h3>
-                <p className="mt-1 text-sm font-semibold text-slate-800">{suggestionTitle}</p>
-                <p className="mt-1 text-xs text-slate-500">Recomendado para este evento</p>
-                <button type="button" onClick={() => handleTabChange('escala')} className="mt-3 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">
-                  Ajustar escala
-                </button>
-              </section>
-
-              <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <div className="flex items-center justify-between text-sm">
-                  <p className="font-black text-slate-900">Equipe</p>
-                  <p className="text-slate-700">{teamSummary.total} músicos</p>
-                </div>
-                <p className="text-sm text-slate-600">{teamSummary.confirmed} confirmados / {teamSummary.pending} pendentes</p>
-              </section>
-
-              <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <div className="flex items-center justify-between text-sm">
-                  <p className="font-black text-slate-900">Financeiro</p>
-                  <p className="font-semibold text-amber-700">{formatMoney(evento?.open_amount || 0)} pendente</p>
-                </div>
-                <button type="button" onClick={() => handleTabChange('financeiro')} className="rounded-xl border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-bold text-slate-900">
-                  Ver pagamentos
-                </button>
-              </section>
-
-              <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <div className="flex items-center justify-between text-sm">
-                  <p className="font-black text-slate-900">Contrato externo/manual</p>
-                  <p className="text-slate-700">{externalContract?.id ? 'Contrato externo anexado' : 'Não anexado'}</p>
-                </div>
+              {evento?.antesala_requested_by_client ? (
+                <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4">
+                  <p className="text-sm font-semibold text-amber-700">
+                    Solicitação do cliente: {getAntesalaStatusLabel(evento?.antesala_request_status)}
+                  </p>
+                  {normalizeAntesalaStatus(evento?.antesala_request_status) === 'pending' ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={() => { if(externalContract?.precontract_id && externalContract?.status==='signed'){setRegistro('contrato');window.setTimeout(()=>document.getElementById('contract-revision-area')?.scrollIntoView({behavior:'smooth'}),60);toast.info?.('Adicione a antessala em Revisar contrato.');}else router.push('/pre-contratos'); }} disabled={processandoAntesala !== ''} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-60">
+                        Formalizar antessala
+                      </button>
+                      <button type="button" onClick={() => responderSolicitacaoAntesala('rejected')} disabled={processandoAntesala !== ''} className="rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-black text-red-700 disabled:opacity-60">
+                        {processandoAntesala === 'rejected' ? 'Recusando...' : 'Recusar e seguir sem antessala'}
+                      </button>
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+              <div className="hx-ficha">
+                <p className="hx-ficha-frase">{attentionItems.length || teamSummary.pending ? 'O que falta para este show ficar pronto:' : 'Tudo certo para este show.'}</p>
+                <ul className="hx-registros">
+                  <Registro estado={teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok'} titulo="Equipe" detalhe={teamSummary.total === 0 ? 'Definir escala' : teamSummary.pending ? `${teamSummary.pending} sem confirmar` : 'Todos confirmaram'} valor={teamSummary.total ? `${teamSummary.confirmed}/${teamSummary.total}` : 'Montar'} onAlternar={() => handleTabChange('escala')} />
+                  <Registro estado={resumoFinanceiro?.open > 0 ? 'espera' : 'ok'} titulo="Pagamento" detalhe={resumoFinanceiro?.open > 0 ? 'Falta receber' : 'Quitado'} valor={formatMoney(resumoFinanceiro?.open > 0 ? resumoFinanceiro.open : resumoFinanceiro?.paid)} onAlternar={() => handleTabChange('financeiro')} />
+                  <Registro estado={String(repertoireStatus).toLowerCase() === 'approved' ? 'ok' : 'espera'} titulo="Repertório" detalhe={getRepertoireStatusLabel(repertoireStatus)} valor="Ver" aberto={registro === 'repertorio'} onAlternar={() => alternar('repertorio')}>
+                    <Link href="/repertorios" className="hx-liga">Abrir repertórios</Link>
+                  </Registro>
+                  <Registro estado={externalContract?.id ? 'ok' : 'neutro'} titulo="Contrato" detalhe={externalContract?.id ? 'Anexado' : 'Sem contrato externo'} valor={externalContract?.id ? 'Abrir' : 'Anexar'} aberto={registro === 'contrato'} onAlternar={() => alternar('contrato')}>
+                    <div className="space-y-3">
                 {externalContract?.pdf_url ? (
                   <ContractSignedPdfButton
                     contractId={externalContract.id}
@@ -520,70 +481,45 @@ export default function EventoDetalhePage() {
                     e.target.value = '';
                   }} />
                 </label>
-              </section>
-
-              <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <div className="flex items-center justify-between text-sm">
-                  <p className="font-black text-slate-900">Repertório</p>
-                  <p className="text-slate-700">{getRepertoireStatusLabel(repertoireStatus)}</p>
-                </div>
-                <Link href="/repertorios" className="inline-flex rounded-xl border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-bold text-slate-900">
-                  Ver repertório
-                </Link>
-              </section>
-
-              <section className="rounded-2xl border border-[#e2e8f0] bg-white px-4 py-4">
-                <h3 className="text-sm font-black text-slate-900">Outras opções</h3>
-                <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                  {otherOptions.map((option) => <li key={option}>• {option}</li>)}
-                </ul>
-              </section>
-
-              {evento?.antesala_requested_by_client ? (
-                <section className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4">
-                  <p className="text-sm font-semibold text-amber-700">
-                    Solicitação do cliente: {getAntesalaStatusLabel(evento?.antesala_request_status)}
-                  </p>
-                  {normalizeAntesalaStatus(evento?.antesala_request_status) === 'pending' ? (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={() => { if(externalContract?.precontract_id && externalContract?.status==='signed'){document.getElementById('contract-revision-area')?.scrollIntoView({behavior:'smooth'});toast.info?.('Adicione a antessala em Revisar contrato.');}else router.push('/pre-contratos'); }} disabled={processandoAntesala !== ''} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white disabled:opacity-60">
-                        Formalizar antessala
-                      </button>
-                      <button type="button" onClick={() => responderSolicitacaoAntesala('rejected')} disabled={processandoAntesala !== ''} className="rounded-xl border border-red-300 bg-white px-3 py-2 text-xs font-black text-red-700 disabled:opacity-60">
-                        {processandoAntesala === 'rejected' ? 'Recusando...' : 'Recusar e seguir sem antessala'}
-                      </button>
+                      {externalContract?.precontract_id && externalContract?.id && externalContract?.status === 'signed' ? <div id="contract-revision-area"><ContractRevisionPanel contractId={externalContract.id} /></div> : null}
                     </div>
-                  ) : null}
-                </section>
-              ) : null}
+                  </Registro>
+                  <Registro estado="neutro" titulo="Formação" detalhe={suggestionTitle} valor="Opções" aberto={registro === 'formacao'} onAlternar={() => alternar('formacao')}>
+                    <p>Outras opções: {otherOptions.join('; ')}.</p>
+                    <button type="button" onClick={() => handleTabChange('escala')} className="hx-liga">Ajustar escala</button>
+                  </Registro>
+                </ul>
+              </div>
             </TabPanel>
 
-            <TabPanel active={activeTab === 'detalhes'} className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <InfoItem label="Contratante / Cliente" value={evento.client_name} />
-                <InfoItem label="Tipo do evento" value={evento.event_type} />
-                <InfoItem label="Data" value={formatDateBR(evento.event_date)} />
-                <InfoItem label="Hora" value={String(evento.event_time || '').slice(0, 5)} />
-                <InfoItem label="Local" value={evento.location_name} />
-                <InfoItem label="Formação" value={evento.formation} />
-                <InfoItem label="Instrumentos" value={evento.instruments} />
-                <InfoItem label="WhatsApp" value={evento.whatsapp_phone} />
-                <InfoItem label="Observações" value={evento.observations} full />
-              </div>
+            <TabPanel active={activeTab === 'detalhes'} className="space-y-5">
+              <dl className="hx-dados">
+                <Dado label="Tipo" value={evento.event_type} />
+                <Dado label="WhatsApp" value={evento.whatsapp_phone} />
+                <Dado label="Formação" value={evento.formation} />
+                <Dado label="Horário" value={String(evento.event_time || '').slice(0, 5)} />
+                <Dado label="Data" value={formatDateBR(evento.event_date)} />
+                <Dado label="Cliente" value={evento.client_name} />
+                <Dado label="Local" value={evento.location_name} full />
+                <Dado label="Instrumentos" value={evento.instruments} full />
+                <Dado label="Observações" value={evento.observations} full />
+              </dl>
+              <EventServices eventId={evento.id} />
             </TabPanel>
 
             <TabPanel active={activeTab === 'financeiro'} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <MetricCard label="Valor acertado" value={formatMoney(resumoFinanceiro?.agreed)} tone="blue" />
-                <MetricCard label="Valor quitado" value={formatMoney(resumoFinanceiro?.paid)} tone="emerald" />
-                <MetricCard label="Saldo em aberto" value={formatMoney(resumoFinanceiro?.open)} tone={resumoFinanceiro?.open > 0 ? 'amber' : 'default'} />
-                <MetricCard label="Lucro estimado" value={formatMoney(resumoFinanceiro?.profit)} tone={resumoFinanceiro?.profit > 0 ? 'default' : 'red'} />
+              <div className="hx-visor" role="group" aria-label="Dinheiro deste show">
+                <span>{resumoFinanceiro?.open > 0 ? 'Falta receber' : 'Quitado'}</span>
+                <strong>{formatMoney(resumoFinanceiro?.open > 0 ? resumoFinanceiro.open : resumoFinanceiro?.paid)}</strong>
+                <div className="hx-barra" aria-hidden="true"><i style={{ width: `${resumoFinanceiro?.agreed > 0 ? Math.min(100, (resumoFinanceiro.paid / resumoFinanceiro.agreed) * 100) : 0}%` }} /></div>
+                <dl><div><dt>Acertado</dt><dd>{formatMoney(resumoFinanceiro?.agreed)}</dd></div><div><dt>Recebido</dt><dd>{formatMoney(resumoFinanceiro?.paid)}</dd></div><div><dt>Lucro estimado</dt><dd>{formatMoney(resumoFinanceiro?.profit)}</dd></div></dl>
               </div>
+              <Link href="/pagamentos" className="hx-liga">Abrir pagamentos</Link>
             </TabPanel>
 
-            <TabPanel active={activeTab === 'escala'} className="space-y-4 rounded-[24px] border border-[#e4e7ec] bg-white p-4 md:p-5">
+            <TabPanel active={activeTab === 'escala'} className="space-y-4">
               <div id="escala-section" />
-              <EventoEscalaTab eventId={evento.id} />
+              <EquipeDoShow eventId={evento.id} cabecalho={false} />
             </TabPanel>
           </>
         )}

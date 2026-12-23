@@ -12,17 +12,17 @@ export default function AdminBottomNav({ items = [], onOpenMore, moreActive = fa
   const anyPrimaryActive = items.some((item) => isPathInItem(pathname, item));
 
   const itemClass = (active) =>
-    `flex min-h-[52px] flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[16px] text-[11px] font-medium transition active:scale-[0.97] ${
-      active ? 'text-[var(--hx-text)]' : 'text-[var(--hx-text-3)]'
+    `flex min-h-[60px] flex-1 touch-manipulation flex-col items-center justify-center gap-1 relative rounded-[10px] text-[14px] font-medium transition active:scale-[0.97] ${
+      active ? 'text-white' : 'text-[var(--hx-text-2)]'
     }`;
 
   const iconWrap = (active) =>
-    `flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? 'bg-[var(--hx-ink)] text-[var(--hx-ink-contrast)]' : ''}`;
+    `flex h-6 w-12 items-center justify-center ${active ? 'text-white' : ''}`;
 
   return (
     <nav
       aria-label="Navegação principal"
-      className="fixed inset-x-0 bottom-0 z-[85] border-t border-[var(--hx-border)] bg-[color-mix(in_srgb,var(--hx-surface)_94%,transparent)] px-2 pb-[env(safe-area-inset-bottom,0px)] pt-1.5 backdrop-blur-xl md:hidden"
+      className="hx-casco hx-dock fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom,0px)*0.6+8px)] z-[85] px-1 md:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch gap-1">
         {items.map((item) => {
@@ -37,7 +37,7 @@ export default function AdminBottomNav({ items = [], onOpenMore, moreActive = fa
               className={itemClass(active)}
             >
               <span className={iconWrap(active)}>
-                <NavIcon name={item.icon} size={18} />
+                <NavIcon name={item.icon} size={21} />
               </span>
               <span className="max-w-full truncate px-1">{item.label}</span>
             </Link>
@@ -46,12 +46,13 @@ export default function AdminBottomNav({ items = [], onOpenMore, moreActive = fa
         <button
           type="button"
           data-onboarding-tour="mobile-more"
-          aria-label="Abrir todos os módulos"
+          aria-label="Mais: abrir todos os módulos"
+          data-ativo={moreActive || !anyPrimaryActive}
           onClick={onOpenMore}
           className={itemClass(moreActive || !anyPrimaryActive)}
         >
           <span className={iconWrap(moreActive || !anyPrimaryActive)}>
-            <Ellipsis size={18} aria-hidden="true" />
+            <Ellipsis size={21} aria-hidden="true" />
           </span>
           <span>Mais</span>
         </button>

@@ -294,14 +294,13 @@ export default function AdminFrame({ children }) {
               actions={meta.mobileActions}
               workspaceName={workspace?.displayName}
               workspaceLoading={currentWorkspaceLoading}
-              primaryColor={workspace?.primaryColor}
               onOpenSearch={() => setSearchOpen(true)}
             />
 
             <main
               id="admin-content"
               ref={contentRef}
-              className="mx-auto w-full min-w-0 max-w-[1440px] overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom,0px)+var(--hx-mobile-nav-h)+24px)] pt-4 md:px-6 md:pb-12 md:pt-2 lg:px-8"
+              className="mx-auto w-full min-w-0 max-w-[1440px] overflow-x-clip px-4 pb-[calc(env(safe-area-inset-bottom,0px)+var(--hx-mobile-nav-h)+24px)] pt-4 md:px-6 md:pb-12 md:pt-6 lg:px-8"
             >
               {showDashboardOnboarding ? (
                 <DeferredOnboardingMount variant="dashboard" showTour={showTour} dashboardTimelineLimit={6} />

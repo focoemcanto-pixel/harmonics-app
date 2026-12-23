@@ -1,5 +1,6 @@
 'use client';
 
+import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { cachedPromise, invalidateCache, readCachedValue } from '@/lib/client/light-cache';
@@ -162,20 +163,7 @@ function formatarTelefone(numero) {
 }
 
 function SummaryCard({ label, value, color }) {
-  const colorMap = {
-    green: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    red: 'bg-red-50 border-red-200 text-red-700',
-    amber: 'bg-amber-50 border-amber-200 text-amber-700',
-    violet: 'bg-violet-50 border-violet-200 text-violet-700',
-    slate: 'bg-slate-50 border-slate-200 text-slate-600',
-  };
-
-  return (
-    <div className={`rounded-[20px] border p-5 ${colorMap[color] ?? colorMap.slate}`}>
-      <div className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-70">{label}</div>
-      <div className="mt-2 text-[32px] font-black tracking-[-0.04em] text-slate-800">{value ?? '–'}</div>
-    </div>
-  );
+  return <AdminSummaryCard label={label} value={value ?? '–'} tone={color === 'green' ? 'emerald' : color} />;
 }
 
 function AlertItem({ alert, onDismiss }) {

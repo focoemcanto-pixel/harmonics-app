@@ -1,0 +1,30 @@
+'use client';
+
+import { familiaDe, nomeFuncao } from '@/lib/escalas/painel.mjs';
+
+const TEXTO = { confirmado: 'confirmado', aguardando: 'aguarda resposta', vaga: 'vaga' };
+
+// Tomadas da equipe: uma por função esperada, com quem ocupa.
+export default function Vagas({ vagas, onEscolher, ativa }) {
+  if (!vagas.length) return null;
+  return (
+    <ul className="hx-vagas">
+      {vagas.map(({ funcao, estado, item }, i) => {
+        const nome = item?.musician?.name || item?.musician_name || '';
+        const miolo = (
+          <>
+            <i style={{ '--cabo': familiaDe(funcao)[2] }} aria-hidden="true" />
+            <span><b>{nomeFuncao(funcao)}</b><small>{estado === 'vaga' ? 'Vaga' : `${nome.split(' ').slice(0, 2).join(' ') || 'Músico'}`}</small></span>
+          </>
+        );
+        return (
+          <li key={`${funcao}-${i}`} data-estado={estado}>
+            {onEscolher
+              ? <button type="button" aria-pressed={ativa === funcao} aria-label={`${nomeFuncao(funcao)}: ${nome} ${TEXTO[estado]}. Buscar músicos para esta função`} onClick={() => onEscolher(funcao)}>{miolo}</button>
+              : <div>{miolo}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

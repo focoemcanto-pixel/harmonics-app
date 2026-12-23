@@ -4,10 +4,13 @@ import { OnboardingSessionProvider } from '@/contexts/OnboardingSessionContext';
 import { OnboardingFlowProvider } from '@/components/onboarding/OnboardingFlowProvider';
 import AdminFrame from '@/components/admin/shell/AdminFrame';
 import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
+import './instrumento.css';
+import './instrumento-mapa.css';
+import './instrumento-pecas.css';
 
-// Barra de status do navegador/PWA no tom claro do painel (a landing segue escura).
+// Barra de status do navegador/PWA no tom da laca do painel.
 export const viewport = {
-  themeColor: '#eef0f4',
+  themeColor: '#392078',
 };
 
 // O frame do admin fica no layout: persiste entre as trocas de tela (sem remontar menu,

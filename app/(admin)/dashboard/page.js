@@ -1100,7 +1100,7 @@ export default function DashboardPage() {
 
   return (
     <AdminShell
-      pageTitle="Dashboard"
+      pageTitle="Hoje"
       activeItem="dashboard"
       mobileSubtitle="Visão executiva compacta"
     >

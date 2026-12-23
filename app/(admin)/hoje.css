@@ -73,7 +73,6 @@
 .hx-letreiro a span{margin-left:6px}
 @media(max-width:767px){.hx-dial{width:min(252px,66vw,calc(100svh - 478px));min-width:168px;margin:14px 0 24px}}
 @media(min-width:768px){.hx-fundo-vivo{display:none}}
-@media(min-width:768px){.hx-cabe{display:none}}
 /* Visor no tamanho e no acabamento do original. */
 .hx-letreiro h2{font-size:clamp(40px,13.5vw,60px);line-height:.98;margin:6px 0 8px}
 .hx-letreiro a{text-decoration:none;gap:0}

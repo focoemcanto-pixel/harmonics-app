@@ -186,7 +186,7 @@ export default function Hoje({ firstName, events, summary, erro, parcial, pronto
     <div className="hx-hoje">
       <div className="hx-fundo-vivo" aria-hidden="true"><i /></div>
       <div className="hx-hoje-palco">
-        <header className="hx-cabe md:hidden">
+        <header className="hx-cabe">
           <h1>Harmonics<span>{dataHoje || '\u00a0'}</span></h1>
           <button type="button" className="hx-ib" aria-label="Buscar tela" onClick={() => shell?.openSearch?.()}><Search size={22} aria-hidden="true" /></button>
           <button type="button" className="hx-ib" aria-pressed={som} aria-label={som ? 'Desligar som' : 'Ligar som'} onClick={() => alternarSom()}>{som ? <Volume2 size={22} aria-hidden="true" /> : <VolumeX size={22} aria-hidden="true" />}</button>

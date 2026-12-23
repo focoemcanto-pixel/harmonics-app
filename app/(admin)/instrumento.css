@@ -147,3 +147,4 @@ html[data-hx-tema=noite] .hx-admin{
 /* paleta de busca: o anel de foco abraça a faixa inteira, sem vazar dos cantos */
 .hx-admin .hx-paleta-campo:focus-visible{outline:0;box-shadow:none}
 .hx-admin .hx-paleta-busca:focus-within{box-shadow:inset 0 0 0 2px #a78bfa;border-radius:var(--hx-radius-xl) var(--hx-radius-xl) 0 0}
+.hx-admin input.hx-paleta-campo:is(:focus,:focus-visible){outline:0;box-shadow:none}

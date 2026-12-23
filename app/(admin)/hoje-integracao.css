@@ -23,3 +23,5 @@
 .hxi .tambor>.face-l>.face{scroll-snap-align:none}
 .hxi .tambor>.face-l:focus-visible{outline:3px solid #fff;outline-offset:-4px}
 .hxi .rolo i{text-align:center}
+/* registro zerado: a tecla fica no chão do trilho, sem descer sobre o nome do mês */
+.hxi .regs i{min-height:16px}

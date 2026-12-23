@@ -348,7 +348,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
             </div>
           </section>
           <button type="button" className="novo" ref={novoRef} onClick={() => novo()}><Ic n="mais" /><span>Novo pré-contrato</span></button>
-          <section className="tira" aria-label="Para decidir">
+          <section className="tira" aria-label="Contadores de decisão">
             {Object.entries(G).map(([k, nome]) => <button key={k} type="button" className={total(k) ? '' : 'nada'} onClick={() => abreFila(k)}><b>{conta(k)}</b>{nome}</button>)}
           </section>
         </div>
@@ -516,7 +516,7 @@ function FolhaConfere({ dados, events, onVolta, onCria }) {
       <p>O cliente só recebe quando você enviar o link.</p>
       {[['Cliente', dados.nome], ['Data', quando], ['Evento', dados.tipo], ['Formação', dados.form], ['Valor', reais(dados.valor)]].map(([k, v]) => <div className="dado" key={k}><span>{k}</span><b>{v}</b></div>)}
       {c ? <p className="aviso">Atenção: já existe {c.client_name || 'um show'} nesse dia{c.event_time ? `, às ${hora(c.event_time)}` : ''}.</p> : null}
-      <div className="pe"><button type="button" className="ac sec" onClick={onVolta}>Voltar</button><button type="button" className="ac pri" onClick={onCria}>Continuar no pré-contrato</button></div>
+      <div className="pe"><button type="button" className="ac sec" onClick={onVolta}>Voltar</button><button type="button" className="ac pri" onClick={onCria}>Continuar</button></div>
     </>
   );
 }

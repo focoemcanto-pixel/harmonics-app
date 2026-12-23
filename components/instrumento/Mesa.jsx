@@ -105,8 +105,8 @@ export default function Mesa({ cards, foco, onFoco }) {
             </button>
           ))}
         </div>
-        {continua.antes ? <button type="button" className="hx-mesa-seta antes" aria-label="Ver shows anteriores" onClick={() => rolar(-1)}>‹</button> : null}
-        {continua.depois ? <button type="button" className="hx-mesa-seta" aria-label="Ver mais shows" onClick={() => rolar(1)}>›</button> : null}
+        {continua.antes ? <button type="button" className="hx-livre hx-mesa-seta antes" aria-label="Ver shows anteriores" onClick={() => rolar(-1)}>‹</button> : null}
+        {continua.depois ? <button type="button" className="hx-livre hx-mesa-seta" aria-label="Ver mais shows" onClick={() => rolar(1)}>›</button> : null}
         </div>
       </div></div>
       <LegendaMesa />

@@ -76,7 +76,7 @@ function lerSituacoes({ temConta, nome, workspaceNome, workspaceStatus, planKey,
   const acesso = ultimoAcesso ? new Date(ultimoAcesso) : null;
   if (acesso && !Number.isNaN(acesso.getTime())) {
     const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(acesso).replace(', ', ' às ');
-    sit.seguranca = { texto: `Último acesso em ${quando}` };
+    sit.seguranca = { texto: `Acesso em ${quando}` };
   }
 
   const sitCanais = lerCanais(canais);

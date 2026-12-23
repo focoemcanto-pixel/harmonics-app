@@ -10,6 +10,7 @@ const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).filter(Boolea
 const data = (valor) => (valor ? new Date(valor).toLocaleDateString('pt-BR') : '');
 const PESO = { recusado: 0, pendente: 1, confirmado: 2 };
 const TOM = { recusado: 'red', pendente: 'amber', confirmado: 'emerald' };
+const MARCA = { recusado: '×', pendente: '?', confirmado: '✓' };
 const RESPOSTA = { recusado: 'Recusou', pendente: 'Sem resposta', confirmado: 'Confirmou' };
 
 function frase(grupo) {
@@ -71,7 +72,7 @@ export default function QuadroConvites({ grupos, vazio, selecionando, selecionad
               <time><b>{dia(grupo.event.event_date)}</b>{semana(grupo.event.event_date)}, {mes(grupo.event.event_date)}</time>
               <span className="min-w-0"><b>{grupo.event.client_name || 'Evento sem cliente'}</b><small className="hx-sit" data-tom={tom}>{texto}</small></span>
               <span className="hx-plaquetas" aria-hidden="true">
-                {convites.slice(0, 6).map((convite) => <i key={convite.id} data-estado={convite.statusKey}>{iniciais(convite.contact?.name)}</i>)}
+                {convites.slice(0, 6).map((convite) => <i key={convite.id} data-estado={convite.statusKey}>{iniciais(convite.contact?.name)}<u>{MARCA[convite.statusKey]}</u></i>)}
                 {convites.length > 6 ? <em>+{convites.length - 6}</em> : null}
               </span>
             </button>

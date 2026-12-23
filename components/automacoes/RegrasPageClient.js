@@ -984,6 +984,8 @@ export default function RegrasPageClient() {
 
   const presetLigado = (preset) => (preset.id === 'payment_due_2_days_reminder' ? paymentReminderConfig.isEnabled : rulesByPreset.get(preset.id)?.is_active || false);
 
+  const ligadasRapidas = QUICK_SECTIONS.flatMap((section) => section.presets).filter(presetLigado).length;
+
   return (
     <div className="space-y-6 pb-8">
       <AutomationBackLink />
@@ -991,7 +993,7 @@ export default function RegrasPageClient() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="hx-titulo hidden md:block">Regras</h1>
-          <p className="mt-1 text-[17px] leading-snug text-slate-500">{regrasAtivas.length} ligadas: {regrasAtivas.filter((r) => !isScheduledRule(r)).length} na hora e {regrasAtivas.filter(isScheduledRule).length} programadas.</p>
+          <p className="mt-1 text-[17px] leading-snug text-slate-500">{regrasAtivas.length} ligadas: {regrasAtivas.filter((r) => !isScheduledRule(r)).length} na hora e {regrasAtivas.filter(isScheduledRule).length} programadas.{regrasAtivas.length > ligadasRapidas ? ` ${regrasAtivas.length - ligadasRapidas} só no modo avançado.` : ''}</p>
         </div>
         <div className="hx-acoes">
           <button type="button" className="hx-laca" onClick={abrirCriarAvancado}>Nova regra</button>

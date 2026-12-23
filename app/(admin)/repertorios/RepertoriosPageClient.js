@@ -667,7 +667,7 @@ export default function RepertoriosPage() {
               </div>
             ) : (
               <ul className="hx-partitura">
-              {repertoriosFiltrados.map((entry) => {
+              {[...repertoriosFiltrados].sort((a, b) => Number(isReviewRequestedStatus(b.config.status)) - Number(isReviewRequestedStatus(a.config.status))).map((entry) => {
                 const statusLabel = formatRepertoireStatus(
                   entry.config.status,
                   entry.config.is_locked

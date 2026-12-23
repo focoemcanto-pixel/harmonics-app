@@ -21,158 +21,17 @@ export default function EventosPricingTab({
         use <a className="font-bold underline" href="/inbox/inteligencia?tab=tables">Central → Tabelas</a> (somente o Owner).
       </div>
 
-      <fieldset disabled className="grid grid-cols-1 gap-5 opacity-80">
-        <div>
-          <p className="mb-3 text-sm font-semibold text-slate-700">
-            Formações e som
-          </p>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-            <Field label="Solo">
-              <Input
-                value={pricing.price_solo}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_solo: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Duo">
-              <Input
-                value={pricing.price_duo}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_duo: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Trio">
-              <Input
-                value={pricing.price_trio}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_trio: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Quarteto">
-              <Input
-                value={pricing.price_quarteto}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_quarteto: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Quinteto">
-              <Input
-                value={pricing.price_quinteto}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_quinteto: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Sexteto">
-              <Input
-                value={pricing.price_sexteto}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_sexteto: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Septeto">
-              <Input
-                value={pricing.price_septeto}
-                onChange={(e) =>
-                  setPricing({ ...pricing, price_septeto: e.target.value })
-                }
-              />
-            </Field>
-
-            <Field label="Som">
-              <Input
-                value={pricing.sound_price}
-                onChange={(e) =>
-                  setPricing({ ...pricing, sound_price: e.target.value })
-                }
-              />
-            </Field>
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-3 text-sm font-semibold text-slate-700">
-            Receptivo
-          </p>
-
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                    Formação
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                    1h
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                    2h
-                  </th>
-                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                    3h
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {[
-                  ['Duo', 'reception_duo_1h', 'reception_duo_2h', 'reception_duo_3h'],
-                  ['Trio', 'reception_trio_1h', 'reception_trio_2h', 'reception_trio_3h'],
-                  ['Quarteto', 'reception_quarteto_1h', 'reception_quarteto_2h', 'reception_quarteto_3h'],
-                  ['Quinteto', 'reception_quinteto_1h', 'reception_quinteto_2h', 'reception_quinteto_3h'],
-                  ['Sexteto', 'reception_sexteto_1h', 'reception_sexteto_2h', 'reception_sexteto_3h'],
-                  ['Septeto', 'reception_septeto_1h', 'reception_septeto_2h', 'reception_septeto_3h'],
-                ].map(([nome, k1, k2, k3]) => (
-                  <tr key={nome} className="border-t border-slate-100">
-                    <td className="px-4 py-3 font-medium text-slate-700">
-                      {nome}
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-violet-500"
-                        value={pricing[k1]}
-                        onChange={(e) =>
-                          setPricing({ ...pricing, [k1]: e.target.value })
-                        }
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-violet-500"
-                        value={pricing[k2]}
-                        onChange={(e) =>
-                          setPricing({ ...pricing, [k2]: e.target.value })
-                        }
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 outline-none focus:border-violet-500"
-                        value={pricing[k3]}
-                        onChange={(e) =>
-                          setPricing({ ...pricing, [k3]: e.target.value })
-                        }
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </fieldset>
+      <table className="hx-tabua">
+        <thead><tr><th scope="col">Formação</th><th scope="col">Preço</th><th scope="col">1h</th><th scope="col">2h</th><th scope="col">3h</th></tr></thead>
+        <tbody>
+          {['Solo', 'Duo', 'Trio', 'Quarteto', 'Quinteto', 'Sexteto', 'Septeto'].map((nome) => {
+            const chave = nome.toLowerCase();
+            return <tr key={nome}><th scope="row">{nome}</th>{[`price_${chave}`, ...[1, 2, 3].map((h) => `reception_${chave}_${h}h`)].map((campo) => <td key={campo}>{pricing[campo] ?? '-'}</td>)}</tr>;
+          })}
+          <tr><th scope="row">Som</th><td>{pricing.sound_price ?? '-'}</td><td colSpan={3} /></tr>
+        </tbody>
+      </table>
+      <p className="mt-2 text-[15px] text-slate-500">1h, 2h e 3h são os valores do receptivo.</p>
 
       {/* Custos padrão do financeiro: continuam editáveis (não fazem parte da tabela de preços). */}
       <div className="mt-5 grid grid-cols-1 gap-5">
@@ -181,7 +40,7 @@ export default function EventosPricingTab({
             Custos padrão
           </p>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
             <Field label="Custo por músico">
               <Input
                 value={pricing.musician_unit_cost ?? ''}

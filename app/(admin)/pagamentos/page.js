@@ -1198,7 +1198,7 @@ function PagamentosPageContent() {
           </dl>
           <div className="hx-registradora-teclas">
             <button type="button" className="hx-tecla hx-bt" onClick={() => abrirModalPagamentoManual()}>Inserir pagamento</button>
-            <button type="button" className="hx-tecla hx-bt" onClick={abrirModalCustosPadrao}>Custos padrão</button>
+            <button type="button" className="hx-liga" onClick={abrirModalCustosPadrao}>Custos padrão</button>
           </div>
         </section>
 

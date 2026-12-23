@@ -137,3 +137,5 @@
 @media(max-width:480px){ .conta dd { font-size:18px; }.visor header { gap:8px; }.visor input { max-width:158px; padding:0 6px; } }
 
 .visor>p b { color:#ffe0ae; font-weight:600; }
+
+.visor header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; padding-right:2px; }.visor header input { width:154px; font-size:16px; padding:0 3px 0 8px; }

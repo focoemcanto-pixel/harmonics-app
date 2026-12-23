@@ -2135,7 +2135,7 @@ async function carregarModelosContrato({ force = false } = {}) {
               <small>{formatMoney(financeiro.base)} de base, {formatMoney(financeiro.addReception + financeiro.addAntesala + financeiro.addSound + financeiro.addTransport)} de adicionais. Calculado: {formatMoney(financeiro.calculado)}</small>
               <p role="status" data-tom={!form.event_date ? '' : conflitos.length ? 'atencao' : 'livre'}>{!form.event_date ? 'Falta a data' : conflitos.length ? `${conflitos.length} show${conflitos.length > 1 ? 's' : ''} perto desta data` : 'Agenda livre'}</p>
             </div>
-            <button type="button" className={`${etapa === 'contrato' || editandoId ? 'hx-tecla' : 'hx-laca'} hx-caixa-salvar`} onClick={salvarPreContrato} disabled={salvando}>{salvando ? 'Salvando...' : editandoId ? 'Atualizar e enviar' : 'Salvar e enviar'}</button>
+            <button type="button" className={`${etapa === 'contrato' || editandoId ? 'hx-tecla' : 'hx-discreta'} hx-caixa-salvar`} onClick={salvarPreContrato} disabled={salvando}>{salvando ? 'Salvando...' : editandoId ? 'Atualizar e enviar' : 'Salvar e enviar'}</button>
             {editandoId ? (
               <div className="hx-acoes">
                 {pendingAdjustment && String(pendingAdjustment.status || '').toLowerCase() === 'pending' ? <button type="button" className="hx-liga" onClick={confirmarAjusteRealizado} disabled={salvando}>Confirmar ajuste realizado</button> : null}

@@ -98,7 +98,8 @@ function formatTeamSummary(team) {
   const total = Number(team?.total || 0);
   const confirmed = Number(team?.confirmed || 0);
   const pending = Math.max(0, total - confirmed);
-  return { total, confirmed, pending };
+  const recusas = Number(team?.declined || 0);
+  return { total, confirmed, pending, recusas };
 }
 
 const URGENCIA = { falta: 0, espera: 1, neutro: 2, ok: 3 };
@@ -212,6 +213,7 @@ export default function EventoDetalhePage() {
         setTeamMetrics({
           total: musicians.length,
           confirmed: musicians.filter((item) => String(item?.status || '').toLowerCase() === 'confirmed').length,
+          declined: musicians.filter((item) => ['declined', 'recusado', 'rejected'].includes(String(item?.status || '').toLowerCase())).length,
         });
       } catch (error) {
         console.error('Erro ao carregar detalhe do evento:', error);
@@ -448,8 +450,8 @@ export default function EventoDetalhePage() {
                 <p className="hx-ficha-frase">{attentionItems.length || teamSummary.pending ? 'Falta para o show ficar pronto' : 'Tudo certo para este show.'}</p>
                 <ul className="hx-registros">
                   {[
-                    [teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok', (
-                  <Registro key="equipe" estado={teamSummary.total === 0 ? 'falta' : teamSummary.pending ? 'espera' : 'ok'} titulo="Equipe" detalhe={teamSummary.total === 0 ? 'Definir escala' : teamSummary.pending ? `${teamSummary.pending} sem confirmar` : 'Todos confirmaram'} valor={teamSummary.total ? `${teamSummary.confirmed}/${teamSummary.total}` : 'Montar'} onAlternar={() => handleTabChange('escala')} />
+                    [teamSummary.total === 0 || teamSummary.recusas ? 'falta' : teamSummary.pending ? 'espera' : 'ok', (
+                  <Registro key="equipe" estado={teamSummary.total === 0 || teamSummary.recusas ? 'falta' : teamSummary.pending ? 'espera' : 'ok'} titulo="Equipe" detalhe={teamSummary.total === 0 ? 'Definir escala' : teamSummary.recusas ? `${teamSummary.recusas} ${teamSummary.recusas === 1 ? 'recusou' : 'recusaram'}, falta substituir` : teamSummary.pending ? `${teamSummary.pending} sem confirmar` : 'Todos confirmaram'} valor={teamSummary.total ? `${teamSummary.confirmed}/${teamSummary.total}` : 'Montar'} onAlternar={() => handleTabChange('escala')} />
                     )],
                     [resumoFinanceiro?.open > 0 ? 'espera' : 'ok', (
                   <Registro key="pagamento" estado={resumoFinanceiro?.open > 0 ? 'espera' : 'ok'} titulo="Pagamento" detalhe={resumoFinanceiro?.open > 0 ? 'Falta receber' : 'Quitado'} valor={formatMoney(resumoFinanceiro?.open > 0 ? resumoFinanceiro.open : resumoFinanceiro?.paid)} onAlternar={() => handleTabChange('financeiro')} />
@@ -497,12 +499,6 @@ export default function EventoDetalhePage() {
                     )],
                   ].sort(([a], [b]) => URGENCIA[a] - URGENCIA[b]).map(([, item]) => item)}
                 </ul>
-                <ul className="hx-registros hx-registros-nota">
-                  <Registro estado="neutro" titulo="Formação" detalhe={suggestionTitle} valor="Opções" aberto={registro === 'formacao'} onAlternar={() => alternar('formacao')}>
-                    <p>Outras opções: {otherOptions.join('; ')}.</p>
-                    <button type="button" onClick={() => handleTabChange('escala')} className="hx-liga">Ajustar escala</button>
-                  </Registro>
-                </ul>
               </div>
             </TabPanel>
 
@@ -518,6 +514,14 @@ export default function EventoDetalhePage() {
                 <Dado label="Instrumentos" value={evento.instruments} full />
                 <Dado label="Observações" value={evento.observations} full />
               </dl>
+              <div className="hx-ficha">
+                <ul className="hx-registros hx-registros-nota">
+                  <Registro estado="neutro" titulo="Formação" detalhe={suggestionTitle} valor="Opções" aberto={registro === 'formacao'} onAlternar={() => alternar('formacao')}>
+                    <p>Outras opções: {otherOptions.join('; ')}.</p>
+                    <button type="button" onClick={() => handleTabChange('escala')} className="hx-liga">Ajustar escala</button>
+                  </Registro>
+                </ul>
+              </div>
               <EventServices eventId={evento.id} />
             </TabPanel>
 

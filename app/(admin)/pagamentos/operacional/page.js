@@ -496,7 +496,7 @@ function Finance() {
             <p className="mt-1 hidden text-[14px] text-[#586174] md:block md:text-[15px]">Caixa real, recebimentos e compromissos dos eventos em um só lugar.</p>
           </div>
           <div className="grid grid-cols-[1.2fr_1fr_48px] gap-2 md:flex">
-            <button disabled={!data.settings || busy} className="hx-tecla hx-bt px-2 disabled:opacity-60" onClick={() => newMovement("receipt", draft?.event.id || "")} aria-label="Registrar recebimento">+ Recebimento</button>
+            <button disabled={!data.settings || busy} className="hx-tecla hx-bt px-2 disabled:opacity-60" onClick={() => newMovement("receipt", draft?.event.id || "")} aria-label="Registrar recebimento"><span className="whitespace-nowrap">+ Recebimento</span></button>
             <button disabled={!data.settings || busy} className="hx-laca hx-bt px-2 disabled:opacity-60" onClick={() => newMovement("withdrawal")} aria-label="Registrar retirada">Retirada</button>
             <button type="button" className="hx-redondo grid h-12 w-12 place-items-center" onClick={() => load().catch((e) => setError(e.message))} aria-label="Atualizar dados"><RefreshCw size={18} aria-hidden="true" /></button>
           </div>
@@ -702,10 +702,10 @@ function Finance() {
           <section className="space-y-3">
             <div>
               <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Checklist de recebimentos</h2>
-              <p className="text-[13px] text-[#586174]">Busca global por cliente, data ou local, independentemente do mês selecionado — com texto na busca, aparecem eventos de qualquer mês e status. {future.length} eventos futuros.</p>
+              <p className="text-[13px] text-[#586174]">Busca global por cliente, data ou local, em qualquer mês. {future.length} eventos futuros.</p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input className={`${input} sm:max-w-md`} placeholder="Nome, data (dd/mm/aaaa) ou local" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar eventos" />
+            <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
+              <input className={`${input} sm:max-w-md`} placeholder="Nome, data ou local" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Buscar eventos" />
               <select className={`${input} sm:max-w-xs`} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar eventos">
                 <option value="open">Ainda a receber</option>
                 <option value="partial">Parciais</option>
@@ -715,29 +715,20 @@ function Finance() {
               </select>
             </div>
             {visible.length === 0 && <p className={`${box} text-center text-[14px] text-[#586174]`}>Nenhum evento encontrado{search ? ` para “${search}”` : " neste filtro"}.</p>}
-            {visible.map((row) => {
-              const [statusLabel, statusClass] = RECEIPT_STATUS[row.status] || RECEIPT_STATUS.pending;
+            <ul className="hx-canhotos">{visible.map((row) => {
+              const [statusLabel] = RECEIPT_STATUS[row.status] || RECEIPT_STATUS.pending;
               const history = eventHistory(row.event, row.sheet, data.ledger, data.settings);
               return (
-                <article key={row.event.id} className={box}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-[16px] font-semibold">{row.event_name}</h3>
-                      <p className="text-[13px] text-[#586174]">{br(row.event_date)}{row.location_name ? ` • ${row.location_name}` : ""}{row.due_on ? ` • previsão ${br(row.due_on)}` : ""}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {row.checked ? <Pill className={statusClass}>{statusLabel}</Pill> : <Pill className="bg-amber-50 text-amber-800 ring-amber-600/20">Ficha a conferir</Pill>}
-                      <Pill className="bg-[#f2f4f7] text-[#475467] ring-[#475467]/10">{row.past ? "Realizado" : "Futuro"}</Pill>
-                    </div>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                    {[["Contratado", row.contract], ["Recebido", row.received], ["Falta receber", row.open, true], ["Custos", row.costs], ["Margem", row.margin]].map(([label, value, strong]) => (
-                      <div key={label} className="rounded-[12px] bg-[#f6f7f9] px-3 py-2">
-                        <p className="text-[11px] text-[#8b93a3]">{label}</p>
-                        <strong className={`text-[14px] tabular-nums ${strong && value > 0 ? "text-emerald-700" : ""}`}>{!row.checked && ["Custos", "Margem"].includes(label) ? "Não conferido" : money(value)}</strong>
-                      </div>
-                    ))}
-                  </div>
+                <li key={row.event.id} data-vencido={row.overdue || undefined}><details name="recebimentos">
+                  <summary>
+                    <time dateTime={row.event_date}>{br(row.event_date).slice(0, 5)}</time>
+                    <span className="min-w-0"><b>{row.event_name}</b><small>{[row.checked ? statusLabel : "Ficha a conferir", row.overdue ? "vencido" : row.due_on ? `previsto ${br(row.due_on).slice(0, 5)}` : ""].filter(Boolean).join(", ")}</small></span>
+                    <strong>{money(row.open > 0 ? row.open : row.received)}<small>{row.open > 0 ? "a receber" : "recebido"}</small></strong>
+                  </summary>
+                  <p className="text-[15px] text-[#586174]">{[row.location_name, row.past ? "Realizado" : "Futuro", br(row.event_date)].filter(Boolean).join(", ")}</p>
+                  <dl className="hx-dados">
+                    {[["Contratado", row.contract], ["Recebido", row.received], ["Falta receber", row.open], ["Custos", row.costs], ["Margem", row.margin]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{!row.checked && ["Custos", "Margem"].includes(label) ? "Não conferido" : money(value)}</dd></div>)}
+                  </dl>
                   {whatsappLink(row.event.whatsapp_phone) && (
                     <a href={whatsappLink(row.event.whatsapp_phone)} target="_blank" rel="noopener noreferrer" aria-label={`Abrir WhatsApp de ${row.event_name}`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20l1.2-4.2A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.4 8.3c-.3.3-.5.8-.3 1.5.5 2.2 3.1 4.8 5.4 5.3.6.1 1.2 0 1.5-.3l.8-1.1-2-1-1 1c-1.1-.5-2.2-1.6-2.7-2.7l1-1-1-2-.7.3Z"/></svg>
@@ -754,9 +745,9 @@ function Finance() {
                     <button className={ghost} onClick={() => openEvent(row.event)}>{row.checked ? "Ficha e custos" : "Conferir ficha"}</button>
                     <Link href={`/eventos/${row.event.id}`} className={ghost}>Abrir evento</Link>
                   </div>
-                </article>
+                </details></li>
               );
-            })}
+            })}</ul>
           </section>
         )}
 

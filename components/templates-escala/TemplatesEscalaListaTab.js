@@ -14,7 +14,8 @@ function Palco({ vagas }) {
     <span className="hx-palco" aria-hidden="true">
       {Array.from({ length: n }).map((_, i) => {
         const a = Math.PI * (n === 1 ? 0.5 : 0.12 + (0.76 * i) / (n - 1));
-        return <i key={i} style={{ left: `${50 - Math.cos(a) * 36}%`, top: `${74 - Math.sin(a) * 46}%` }}>{sigla(vagas[i])}</i>;
+        const raio = n > 4 && i % 2 ? 0.52 : 1;
+        return <i key={i} data-cheio={n > 4 || undefined} style={{ left: `${50 - Math.cos(a) * 38 * (raio < 1 ? 0.72 : 1)}%`, top: `${80 - Math.sin(a) * 52 * raio}%` }}>{sigla(vagas[i])}</i>;
       })}
     </span>
   );

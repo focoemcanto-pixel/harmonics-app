@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 
 import { cleanPhone } from '@/lib/contatos/contatos-format';
 import {
@@ -34,10 +33,6 @@ function getInitialForm() {
   };
 }
 
-const DESKTOP_TABS = [
-  { key: 'lista', label: 'Lista' },
-  { key: 'novo', label: 'Novo contato' },
-];
 const CONTACTS_SELECT_FIELDS =
   'id, created_at, name, email, phone, tag, notes, contact_type, is_active, can_view_all_events, can_manage_schedules';
 let contatosCache = [];
@@ -383,11 +378,6 @@ export default function ContatosPage() {
     }
   }
 
-  const mobileTabs = [
-    { key: 'lista', label: 'Lista' },
-    { key: 'novo', label: editandoId ? 'Editar' : 'Novo contato' },
-  ];
-
   useEffect(() => {
     setSelectedIds(new Set());
   }, [segment, busca, activeFilter, sortMode, typeFilter]);
@@ -418,7 +408,7 @@ export default function ContatosPage() {
           </div>
         </header>
 
-        <div className="hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'novo' && editandoId ? { ...tab, label: 'Editar contato' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
+        <div className="hidden md:block">{desktopTab === 'lista' ? <button type="button" className="hx-tecla hx-bt" onClick={() => setDesktopTab('novo')}>Novo contato</button> : <button type="button" className="hx-liga" onClick={() => setDesktopTab('lista')}>‹ Voltar para a lista</button>}</div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'lista' && (
@@ -461,7 +451,7 @@ export default function ContatosPage() {
         </div>
 
         <div className="md:hidden">
-          <AdminSegmentTabs items={mobileTabs} active={mobileTab} onChange={setMobileTab} />
+          {mobileTab === 'lista' ? <button type="button" className="hx-tecla hx-bt" onClick={() => setMobileTab('novo')}>Novo contato</button> : <button type="button" className="hx-liga" onClick={() => setMobileTab('lista')}>‹ Voltar para a lista</button>}
         </div>
 
         <div className="space-y-5 md:hidden">

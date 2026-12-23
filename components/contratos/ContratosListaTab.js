@@ -66,8 +66,8 @@ export default function ContratosListaTab({
             const lista = contratosFiltrados.slice(0, limite).filter((item) => grupoDe(item) === titulo);
             if (!lista.length) return null;
             return (
-          <section key={titulo} aria-label={titulo}>
-          <h2 className="hx-quadro-titulo">{titulo} <span>{contratosFiltrados.filter((item) => grupoDe(item) === titulo).length}</span></h2>
+          <details key={titulo} className="hx-gaveteiro" open={titulo === 'Aguardando' || selecionando || Boolean(String(busca || '').trim()) || (statusFiltro && statusFiltro !== 'todos') || !contratosFiltrados.some((item) => grupoDe(item) === 'Aguardando') || undefined}>
+          <summary className="hx-quadro-titulo">{titulo} <span>{contratosFiltrados.filter((item) => grupoDe(item) === titulo).length}</span></summary>
           <ul className="hx-arquivo">
             {lista.map((item) => {
               const stableId = item.precontractId || item.contractId || item.id;
@@ -83,7 +83,7 @@ export default function ContratosListaTab({
               );
             })}
           </ul>
-          </section>
+          </details>
             );
           })
         ) : null}

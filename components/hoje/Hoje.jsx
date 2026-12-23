@@ -184,7 +184,7 @@ export default function Hoje({ firstName, events, summary, erro, parcial, pronto
           {painel === 'dinheiro' ? <Dinheiro events={events} summary={summary} semLeitura={semLeitura} /> : null}
           {painel === 'mais' ? indicadores : null}
         </div>
-        <nav className="hx-atalhos" aria-label="Atalhos">{atalhos.filter((item) => item.href !== '/pre-contratos').map((item) => <Link key={item.href + item.label} href={item.href} className="hx-liga">{item.label}</Link>)}</nav>
+        <nav className="hx-atalhos" aria-label="Atalhos">{atalhos.filter((item) => !['/pre-contratos', '/escalas'].includes(item.href)).map((item) => <Link key={item.href + item.label} href={item.href} className="hx-liga">{item.label}</Link>)}</nav>
       </div>
     </div>
   );

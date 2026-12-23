@@ -45,3 +45,6 @@
 @media(max-height:720px) and (max-width:1023px){.hx-letreiro{padding:9px 16px}.hx-letreiro h2{font-size:34px}.hx-novo{min-height:56px}.hx-hoje-palco{gap:10px}}
 @media(prefers-reduced-motion:reduce){.hx-letreiro>div,.hx-hoje-painel,.hx-foco,.hx-gaveta,.hx-rolo u,.hx-pisca{animation:none!important}}
 .hx-hoje-palco{position:relative}
+
+/* No iPhone a primeira decisão precisa caber acima do menu. */
+@media(max-width:767px){.hx-dial{width:min(188px,50vw,calc(100svh - 540px));min-width:160px;margin:8px 0 0}.hx-hoje-palco{gap:10px}}

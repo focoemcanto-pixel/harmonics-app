@@ -86,6 +86,8 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
   const excluindo = op.excluindoEventoId === ev.id;
   const telefone = String(ev.whatsapp_phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const escala = op.scaleSummaryByEventId.get(String(ev.id)) || { totalMusicians: 0, confirmedMusicians: 0 };
+  const equipe = op.scaleSummaryByEventId.get(String(ev.id));
+  const faltaGente = !equipe ? '' : !equipe.totalMusicians ? 'Sem equipe' : equipe.confirmedMusicians < equipe.totalMusicians ? `${equipe.totalMusicians - equipe.confirmedMusicians} a confirmar` : '';
   const antesala = ev.has_antesala ? (ev.antesala_duration_minutes ? `${ev.antesala_duration_minutes} min` : 'Incluída') : ev.antesala_requested_by_client ? 'Solicitada' : 'Não';
   const pedeAntesala = String(ev.antesala_request_status || '').trim().toLowerCase() === 'pending' && Boolean(ev.antesala_requested_by_client);
   const pendencias = [op.isContratoPendente(ev, op.contractsByEventId) && 'contrato', op.isFinanceiroPendente(ev) && 'pagamento'].filter(Boolean);
@@ -105,7 +107,7 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
         <summary>
           <time dateTime={ev.event_date || undefined}><b>{ev.event_date ? dia(String(ev.event_date).slice(0, 10)) : '–'}</b>{ev.event_date ? `${semana(String(ev.event_date).slice(0, 10))}, ${mes(String(ev.event_date).slice(0, 10))}` : 'sem data'}</time>
           <span className="min-w-0"><b>{ev.client_name || 'Sem nome'}</b><small>{[hora(ev.event_time), ev.location_name].filter(Boolean).join(', ') || 'Local a definir'}</small></span>
-          <em data-falta={pendencias.length ? "" : undefined}>{pendencias.length === 2 ? '2 pendências' : pendencias[0] ? `Falta ${pendencias[0]}` : formatOperationalStatus(ev.status)}</em>
+          <em data-falta={pendencias.length || faltaGente ? "" : undefined}>{pendencias.length === 2 ? '2 pendências' : pendencias[0] ? `Falta ${pendencias[0]}` : faltaGente || formatOperationalStatus(ev.status)}</em>
         </summary>
         <div className="hx-compromisso-corpo">
           {op.ultimoPagamentoAtualizadoId === ev.id ? <p role="status" className="hx-aviso">Pagamento atualizado.</p> : null}

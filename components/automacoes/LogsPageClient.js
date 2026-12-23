@@ -372,6 +372,7 @@ function SeverityDot({ severity }) {
 }
 
 // ---------- Card de log na lista ----------
+const ORIGEM = { automation_center: 'Regra automática', invite_member: 'Convite de músico', contract_signed_admin: 'Contrato assinado', repertoire_review_released_client: 'Repertório liberado', legacy_send_invite: 'Convite', legacy_contract_signed: 'Contrato assinado' };
 const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
 
 function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
@@ -404,7 +405,7 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
     <li className="hx-telex" data-status={log.status}>
       <input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${formatarTelefone(getRecipientNumber(log))}`} />
       <details name="envios">
-        <summary><span className="min-w-0"><b>{formatarTelefone(getRecipientNumber(log))}</b><small>{formatarData(log.sent_at || log.created_at)}</small></span><em>{SITUACAO[log.status] || log.status}</em></summary>
+        <summary><span className="min-w-0"><b>{log.recipient_name || log.metadata?.recipient_name || formatarTelefone(getRecipientNumber(log))}</b><small>{log.status === 'failed' && log.error_message ? log.error_message : [ORIGEM[log.source] || '', formatarData(log.sent_at || log.created_at)].filter(Boolean).join(', ')}</small></span><em>{SITUACAO[log.status] || log.status}</em></summary>
         <div className="hx-telex-corpo">
           {log.error_message ? <p data-erro>{severity ? <SeverityDot severity={severity} /> : null} {log.error_message}</p> : null}
           {log.rendered_message ? <p>{log.rendered_message}</p> : null}
@@ -709,11 +710,11 @@ export default function LogsPageClient() {
         <p className="mt-1 text-[17px] leading-snug text-slate-500">{carregando ? 'Lendo os envios…' : erro ? 'Não foi possível ler os envios.' : `${enviados} enviados e ${falhas} com falha, de ${total}${summaryLabelSuffix}.`}</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <details className="hx-busca" open={temFiltros || undefined}><summary>Buscar e filtrar</summary><div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <label className="hx-campo">Situação<select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option value="">Todas</option><option value="sent">Enviado</option><option value="failed">Falhou</option><option value="skipped">Pulado</option></select></label>
         <label className="hx-campo">Telefone<input type="search" inputMode="tel" value={filtroRecipient} onChange={(e) => setFiltroRecipient(e.target.value)} placeholder="Ex: 5511…" /></label>
         <label className="hx-campo col-span-2 md:col-span-1">Origem<select value={filtroSource} onChange={(e) => setFiltroSource(e.target.value)}><option value="">Todas</option><option value="automation_center">Central de automação</option><option value="invite_member">Convite de músico</option><option value="contract_signed_admin">Contrato assinado</option><option value="repertoire_review_released_client">Repertório liberado</option><option value="legacy_send_invite">Convite (antigo)</option><option value="legacy_contract_signed">Contrato assinado (antigo)</option></select></label>
-      </div>
+      </div></details>
       {temFiltros ? <button type="button" className="hx-liga" onClick={limparFiltros}>Limpar filtros</button> : null}
 
       {!carregando && erro ? <div role="alert" className="hx-aviso erro">{erro} <button type="button" className="hx-liga" onClick={() => carregarLogs()}>Tentar novamente</button></div> : null}
@@ -729,11 +730,16 @@ export default function LogsPageClient() {
               <button type="button" className="hx-liga" onClick={() => setSelectedIds([])}>Limpar seleção</button>
             </div>
           ) : null}
-          <ol>
-            {logs.slice(0, visibleCount).map((log) => (
-              <LogCard key={log.id} log={log} onVerDetalhes={setLogSelecionado} onRetrySuccess={() => { invalidateCache('automation:logs'); carregarLogs(); }} isSelected={selectedIds.includes(log.id)} onToggle={handleToggle} />
-            ))}
-          </ol>
+          {(() => {
+            const vistos = logs.slice(0, visibleCount);
+            const linha = (log) => <LogCard key={log.id} log={log} onVerDetalhes={setLogSelecionado} onRetrySuccess={() => { invalidateCache('automation:logs'); carregarLogs(); }} isSelected={selectedIds.includes(log.id)} onToggle={handleToggle} />;
+            const falhas = vistos.filter((log) => log.status === 'failed');
+            const demais = vistos.filter((log) => log.status !== 'failed');
+            return <>
+              {falhas.length ? <><h2 className="hx-telex-titulo">Falharam <span>{falhas.length}</span></h2><ol>{falhas.map(linha)}</ol></> : null}
+              {demais.length ? <details className="hx-telex-grupo" open={!falhas.length || selectedIds.length > 0 || undefined}><summary>Entregues e pulados <span>{demais.length}</span></summary><ol>{demais.map(linha)}</ol></details> : null}
+            </>;
+          })()}
         </section>
       ) : null}
       {!carregando && !erro && logs.length > visibleCount ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}>Mostrar mais {Math.min(PAGE_SIZE, logs.length - visibleCount)} de {logs.length - visibleCount}</button> : null}

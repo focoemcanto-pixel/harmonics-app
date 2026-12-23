@@ -11,7 +11,7 @@ export default function Mesa({ cards, foco, onFoco }) {
   const jaque = `jk${useId().replace(/\W/g, '')}`;
   const { linhas, colunas } = montarMesa(cards);
   if (!colunas.length || !linhas.length) return null;
-  const X0 = 84; const L = (350 - X0) / Math.max(colunas.length, 5); const passo = linhas.length > 4 ? 25 : 30;
+  const X0 = 92; const L = (350 - X0) / Math.max(colunas.length, 5); const passo = linhas.length > 4 ? 25 : 30;
   const base = 14 + linhas.length * passo; const altura = base + 6;
   // Os cabos correm por trás das tomadas: nunca escondem uma vaga.
   const cabos = []; const furos = []; const pinos = [];

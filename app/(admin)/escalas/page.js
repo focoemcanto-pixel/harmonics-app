@@ -19,6 +19,8 @@ import { useConfirm } from '@/components/ui/ConfirmDialogProvider';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
 import { useBulkDelete } from '@/hooks/useBulkDelete';
 
+// Na tela, o que falta vem antes do que já está resolvido.
+const ORDEM = { vaga: 0, aguardando: 1, confirmado: 2 };
 const POR_MESA = 7;
 const VAZIO = {
   pendentes: 'Tudo em dia. Nenhum show precisa de ação na equipe.',
@@ -67,7 +69,7 @@ function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
         <Link className="hx-liga" href={`/eventos/${card.eventId}?tab=escala`}>Ver evento</Link>
         {temEscala ? <button type="button" className="hx-liga perigo" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir</button> : null}
       </div>
-      {card.vagas.length ? <Vagas vagas={card.vagas} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
+      {card.vagas.length ? <Vagas vagas={[...card.vagas].sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado])} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
     </article>
   );
 }

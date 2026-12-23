@@ -2,69 +2,13 @@
 
 import { useState } from 'react';
 import { Field, Input, Select } from '../admin/AdminFormPrimitives';
-import Pill from '../admin/AdminPill';
 import ExternalContractImportModal from './ExternalContractImportModal';
 
 const ENABLE_CONTRACT_IMPORT_UI = true;
+const PASSOS = [['cliente', 'Cliente'], ['evento', 'Evento'], ['operacao', 'Formação'], ['custos', 'Custos']];
 
-function SectionCard({ eyebrow, title, subtitle, children }) {
-  return (
-    <section className="rounded-[24px] border border-[#e6edf7] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-      <div className="mb-5">
-        {eyebrow ? (
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#64748b]">
-            {eyebrow}
-          </div>
-        ) : null}
-
-        <h3 className="mt-1 text-[20px] font-black text-[#0f172a]">{title}</h3>
-
-        {subtitle ? (
-          <p className="mt-1 text-[14px] font-medium text-[#64748b]">
-            {subtitle}
-          </p>
-        ) : null}
-      </div>
-
-      {children}
-    </section>
-  );
-}
-
-function InfoChip({ label, value, tone = 'default' }) {
-  return (
-    <div className="rounded-[18px] border border-[#edf2f7] bg-[#f8fafc] px-4 py-3">
-      <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#64748b]">
-        {label}
-      </div>
-      <div className="mt-1 flex items-center gap-2">
-        {tone !== 'default' ? <Pill tone={tone}>{value}</Pill> : null}
-        {tone === 'default' ? (
-          <div className="text-[15px] font-black text-[#0f172a]">{value}</div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function MoneyCard({ label, value, tone = 'slate' }) {
-  const toneClasses =
-    tone === 'violet'
-      ? 'bg-violet-50 text-violet-700 border-violet-100'
-      : tone === 'amber'
-      ? 'bg-amber-50 text-amber-800 border-amber-100'
-      : tone === 'emerald'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-      : 'bg-[#f8fafc] text-[#0f172a] border-[#edf2f7]';
-
-  return (
-    <div className={`rounded-[20px] border px-4 py-4 ${toneClasses}`}>
-      <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] opacity-80">
-        {label}
-      </div>
-      <div className="mt-2 text-[20px] font-black">{value}</div>
-    </div>
-  );
+function Folha({ visivel, title, children }) {
+  return <section hidden={!visivel} aria-label={title} className="pb-4 pt-5"><h3 className="mb-4 text-[22px] font-semibold">{title}</h3>{children}</section>;
 }
 
 function EventOnboardingGuideCard() {
@@ -101,76 +45,33 @@ export default function EventosFormularioTab({
   EVENT_TYPES,
   FORMATIONS,
   formatPhoneDisplay,
-  getPaymentTone,
   toast,
   guideEnabled = false,
   guideReady = false,
 }) {
   const [importOpen, setImportOpen] = useState(false);
+  const [passo, setPasso] = useState('cliente');
+  const indice = PASSOS.findIndex(([id]) => id === passo);
+  // O guia destaca campos de todas as folhas: com ele ligado, nada fica escondido.
+  const ve = (id) => guideEnabled || passo === id;
   const tituloPrincipal = editandoId ? 'Editar evento' : 'Novo evento';
 
-  const subtituloPrincipal = editandoId
-    ? 'Ajuste dados, operação e financeiro sem perder o contexto do evento.'
-    : 'Monte um novo evento com cliente, operação e financeiro em um fluxo mais claro.';
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.9fr_1fr]">
-      <div className="space-y-5">
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-violet-700">
-                Gestão de evento
-              </div>
-              <h2 className="mt-1 text-[28px] font-black leading-tight text-[#0f172a]">
-                {tituloPrincipal}
-              </h2>
-              <p className="mt-2 max-w-[720px] text-[15px] font-medium text-[#64748b]">
-                {subtituloPrincipal}
-              </p>
-            </div>
+    <div className="hx-balcao">
+      {guideEnabled ? (
+        <p role="status" className="hx-aviso lg:col-span-full">
+          {guideReady ? 'Guia de evento reaberto: siga os campos destacados para refazer o fluxo.' : 'Preparando guia de evento...'}
+        </p>
+      ) : null}
+      <section className="hx-comanda" aria-label={tituloPrincipal}>
+        <nav aria-label="Etapas" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+          {PASSOS.map(([id, nome], i) => <button key={id} type="button" aria-current={passo === id ? 'step' : undefined} onClick={() => setPasso(id)}><b>{i + 1}</b>{nome}</button>)}
+        </nav>
 
-            <div className="flex flex-wrap gap-2">
-              <Pill tone="blue">
-                {form.event_date ? `Data: ${form.event_date}` : 'Sem data'}
-              </Pill>
-              <Pill tone={getPaymentTone(financial.paymentStatus)}>
-                {financial.paymentStatus}
-              </Pill>
-              <Pill tone="default">{form.status || 'Rascunho'}</Pill>
-            </div>
-          </div>
-
-
-          {ENABLE_CONTRACT_IMPORT_UI && !editandoId ? (
-            <button type="button" onClick={() => setImportOpen(true)} className="mt-5 w-full rounded-[18px] border border-violet-200 bg-violet-50 px-4 py-3 text-left text-[14px] font-bold text-violet-800">
-              Importar contrato externo
-            </button>
-          ) : null}
-
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <InfoChip
-              label="Cliente"
-              value={form.client_name || 'Não informado'}
-            />
-            <InfoChip
-              label="Tipo / Formação"
-              value={`${form.event_type || 'Evento'} • ${form.formation || '-'}`}
-            />
-            <InfoChip
-              label="Local"
-              value={form.location_name || 'Não informado'}
-            />
-          </div>
-        </section>
-
-        <SectionCard
-          eyebrow="Cliente"
-          title="Contratante e contato principal"
-          subtitle="Selecione um contato existente ou preencha manualmente os dados do cliente."
-        >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Contratante / Cliente">
+        <Folha visivel={ve('cliente')} title="Contratante e contato">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+            <div className="col-span-2"><Field label="Contato salvo">
               <Select
                 value={form.client_contact_id || ''}
                 onChange={(e) => {
@@ -192,7 +93,7 @@ export default function EventosFormularioTab({
                   </option>
                 ))}
               </Select>
-            </Field>
+            </Field></div>
 
             <Field label="Nome do cliente">
               <div
@@ -200,6 +101,7 @@ export default function EventosFormularioTab({
                 className={guideEnabled ? 'rounded-[14px] ring-4 ring-violet-400 ring-offset-4' : ''}
               >
               <Input
+                aria-label="Nome do cliente"
                 value={form.client_name}
                 onChange={(e) => handleFormChange('client_name', e.target.value)}
               />
@@ -220,7 +122,7 @@ export default function EventosFormularioTab({
               />
             </Field>
 
-            <div className="md:col-span-2">
+            <div className="col-span-2">
               <Field label="Emails convidados">
                 <Input
                   value={form.guests_emails}
@@ -230,14 +132,10 @@ export default function EventosFormularioTab({
               </Field>
             </div>
           </div>
-        </SectionCard>
+        </Folha>
 
-        <SectionCard
-          eyebrow="Evento"
-          title="Detalhes principais"
-          subtitle="Defina data, hora, local e estrutura base do evento."
-        >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Folha visivel={ve('evento')} title="Data, hora e local">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4">
             <Field label="Tipo de evento">
               <Select
                 value={form.event_type}
@@ -276,7 +174,7 @@ export default function EventosFormularioTab({
               />
             </Field>
 
-            <div className="md:col-span-2">
+            <div className="col-span-2">
               <Field label="Local">
                 <Input
                   value={form.location_name}
@@ -287,14 +185,10 @@ export default function EventosFormularioTab({
               </Field>
             </div>
           </div>
-        </SectionCard>
+        </Folha>
 
-        <SectionCard
-          eyebrow="Operação"
-          title="Formação, som e execução"
-          subtitle="Monte a operação do evento e alimente automaticamente os valores."
-        >
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Folha visivel={ve('operacao')} title="Formação e som">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4">
             <Field label="Formação">
               <Select
                 value={form.formation}
@@ -373,120 +267,23 @@ export default function EventosFormularioTab({
               />
             </label>
 
-            <div className="md:col-span-2">
+            <div className="col-span-2">
               <Field label="Observações">
                 <textarea
                   value={form.observations}
                   onChange={(e) =>
                     handleFormChange('observations', e.target.value)
                   }
-                  rows={5}
+                  rows={3}
                   className="w-full rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-4 text-[15px] font-semibold text-[#0f172a] outline-none"
                 />
               </Field>
             </div>
           </div>
-        </SectionCard>
+        </Folha>
 
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#64748b]">
-                Ações
-              </div>
-              <h3 className="mt-1 text-[20px] font-black text-[#0f172a]">
-                Finalizar cadastro
-              </h3>
-              <p className="mt-1 text-[14px] font-medium text-[#64748b]">
-                Salve o evento e mantenha a operação atualizada.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={salvarEvento}
-                disabled={salvando}
-                className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)] disabled:opacity-60"
-              >
-                {salvando
-                  ? 'Salvando...'
-                  : editandoId
-                  ? 'Atualizar evento'
-                  : 'Criar evento'}
-              </button>
-
-              {editandoId ? (
-                <button
-                  type="button"
-                  onClick={cancelarEdicao}
-                  className="rounded-[18px] border border-[#e4e7ec] bg-white px-5 py-4 text-[14px] font-black text-[#0f172a]"
-                >
-                  Cancelar
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </section>
-      </div>
-      {guideEnabled && guideReady ? <EventOnboardingGuideCard /> : null}
-
-      <div className="space-y-5">
-        {guideEnabled ? (
-          <section className="rounded-[22px] border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-900">
-            {guideReady ? 'Guia de evento reaberto: siga os campos destacados para refazer o fluxo.' : 'Preparando guia de evento...'}
-          </section>
-        ) : null}
-        <SectionCard
-          eyebrow="Financeiro"
-          title="Resumo automático"
-          subtitle="Os números abaixo acompanham a configuração do evento em tempo real."
-        >
-          <div className="grid grid-cols-1 gap-3">
-            <MoneyCard
-              label="Formação"
-              value={financial.formationPriceFormatted}
-            />
-            <MoneyCard label="Som" value={financial.soundPriceFormatted} />
-            <MoneyCard
-              label="Receptivo"
-              value={financial.receptionPriceFormatted}
-            />
-            <MoneyCard
-              label="Valor acertado"
-              value={financial.agreedAmountFormatted}
-              tone="violet"
-            />
-            <MoneyCard
-              label="Em aberto"
-              value={financial.openAmountFormatted}
-              tone="amber"
-            />
-            <MoneyCard
-              label="Lucro final"
-              value={financial.profitAmountFormatted}
-              tone="emerald"
-            />
-
-            <div className="rounded-[20px] border border-[#e6edf7] bg-white px-4 py-4">
-              <div className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#64748b]">
-                Status do pagamento
-              </div>
-              <div className="mt-3">
-                <Pill tone={getPaymentTone(financial.paymentStatus)}>
-                  {financial.paymentStatus}
-                </Pill>
-              </div>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          eyebrow="Custos"
-          title="Margem do evento"
-          subtitle="Informe seus custos para acompanhar a rentabilidade real."
-        >
-          <div className="space-y-4">
+        <Folha visivel={ve('custos')} title="Custos do evento">
+          <div className="grid grid-cols-2 gap-4">
             <Field label="Custo músicos">
               <Input
                 value={form.musician_cost}
@@ -517,8 +314,30 @@ export default function EventosFormularioTab({
               />
             </Field>
           </div>
-        </SectionCard>
-      </div>
+        </Folha>
+        {guideEnabled ? null : (
+          <footer>
+            {indice > 0 ? <button type="button" className="hx-liga" onClick={() => setPasso(PASSOS[indice - 1][0])}>Voltar</button> : <span />}
+            {indice < PASSOS.length - 1 ? <button type="button" className="hx-tecla hx-bt" onClick={() => setPasso(PASSOS[indice + 1][0])}>Seguinte: {PASSOS[indice + 1][1]}</button> : null}
+          </footer>
+        )}
+      </section>
+
+      <aside className="space-y-4">
+        <div className="hx-visor" role="group" aria-label="Resumo automático">
+          <span>Valor acertado</span>
+          <strong>{financial.agreedAmountFormatted}</strong>
+          <dl>
+            {[['Formação', financial.formationPriceFormatted], ['Som', financial.soundPriceFormatted], ['Receptivo', financial.receptionPriceFormatted], ['Em aberto', financial.openAmountFormatted], ['Lucro final', financial.profitAmountFormatted], ['Pagamento', financial.paymentStatus]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+          </dl>
+        </div>
+        <div className="hx-acoes">
+          <button type="button" onClick={salvarEvento} disabled={salvando} className="hx-laca disabled:opacity-60">{salvando ? 'Salvando...' : editandoId ? 'Atualizar evento' : 'Criar evento'}</button>
+          {editandoId ? <button type="button" onClick={cancelarEdicao} className="hx-liga">Cancelar</button> : null}
+          {ENABLE_CONTRACT_IMPORT_UI && !editandoId ? <button type="button" onClick={() => setImportOpen(true)} className="hx-liga">Importar contrato</button> : null}
+        </div>
+      </aside>
+      {guideEnabled && guideReady ? <EventOnboardingGuideCard /> : null}
       {ENABLE_CONTRACT_IMPORT_UI ? (
         <ExternalContractImportModal
           open={importOpen}

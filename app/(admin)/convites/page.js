@@ -245,12 +245,12 @@ export default function ConvitesPage() {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 md:grid-cols-[2fr_1fr]">
+        <details className="hx-busca" open={Boolean(busca) || undefined}><summary>Buscar e filtrar</summary><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 md:grid-cols-[2fr_1fr]">
           <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Show ou músico" autoComplete="off" /></label>
           <label className="hx-campo">Mostrar
             <select value={filtroEvento} onChange={(e) => setFiltroEvento(e.target.value)}>{EVENT_FILTERS.map((filtro) => <option key={filtro.key} value={filtro.key}>{filtro.label}</option>)}</select>
           </label>
-        </div>
+        </div></details>
 
         {proximos.length ? [['Resolver', proximos.filter((item) => !pedeAcao(item))], ['Completos', proximos.filter(pedeAcao)]].map(([titulo, grupos]) => (grupos.length ? (
           <section key={titulo} aria-label={titulo}>

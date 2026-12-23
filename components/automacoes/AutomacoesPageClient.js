@@ -283,6 +283,7 @@ export default function AutomacoesPageClient() {
   }
 
   const failures = data?.recent_failures ?? [];
+  const falhou = Number(summary.failed_today) > 0;
   const systemState = data?.system_state;
   const hasRealErrors = rawAlerts.length > 0;
   const health = data ? getHealthStatus(systemState, summary, alerts, hasRealErrors) : null;
@@ -294,7 +295,7 @@ export default function AutomacoesPageClient() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="hx-titulo hidden md:block">Automação</h1>
-          {pronto && health ? <p className="text-[19px] leading-snug text-slate-900 md:mt-1"><b className="font-semibold">{health.label}.</b> <span className="text-slate-500">{health.message}.</span></p> : loading ? <p className="text-[17px] text-slate-500">Lendo a automação…</p> : null}
+          {pronto && health ? <p className="hx-saude text-[19px] leading-snug text-slate-900 md:mt-1" data-tom={health.status}><b className="font-semibold">{health.label}.</b> <span className="text-slate-500">{health.message}.</span></p> : loading ? <p className="text-[17px] text-slate-500">Lendo a automação…</p> : null}
         </div>
         <div className="hx-acoes">
           {pronto && health ? <Link href={health.cta.href} className="hx-laca">{health.cta.label}</Link> : null}
@@ -308,7 +309,7 @@ export default function AutomacoesPageClient() {
         <Pedal nome="Regras" href="/automacoes/regras" valor={pronto ? summary.active_rules : null} detalhe={pronto && !etapas.has_active_rule ? 'Criar regra' : 'ativas'} ligado={etapas.has_active_rule} cor="violeta" />
         <Pedal nome="Mensagens" href="/automacoes/templates" valor={pronto ? summary.active_templates : null} detalhe={pronto && !etapas.has_active_template ? 'Criar mensagem' : 'ativas'} ligado={etapas.has_active_template} cor="ambar" />
         <Pedal nome="Canais" href="/automacoes/canais" valor={pronto ? summary.active_channels : null} detalhe={pronto && !(etapas.has_default_channel && etapas.default_channel_ready) ? 'Configurar padrão' : 'ativos'} ligado={etapas.has_default_channel && etapas.default_channel_ready} cor="verde" />
-        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje'} ligado={summary.sent_today > 0} alerta={Number(summary.failed_today) > 0} cor="azul" />
+        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje'} ligado={summary.sent_today > 0 && !falhou} alerta={falhou} cor="azul" />
       </ol>
 
       {pronto ? (

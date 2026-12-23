@@ -97,3 +97,9 @@ test('músico com contato inativo permanece na escala carregada', () => {
   assert.match(api, /scaleContacts/);
   assert.match(tab, /bootstrap\?\.scaleContacts/);
 });
+
+test('depoimentos são listados só do workspace de quem pede', () => {
+  const source = readFileSync(new URL('../app/api/admin/reviews/route.js', import.meta.url), 'utf8');
+  assert.match(source, /events!inner\(workspace_id\)/);
+  assert.match(source, /\.eq\('events\.workspace_id', workspace\.workspaceId\)/);
+});

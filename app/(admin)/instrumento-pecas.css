@@ -385,3 +385,6 @@
 .hx-capa::after{content:"";position:absolute;right:-34%;bottom:-34%;width:100%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,rgba(0,0,0,.3) 0 5px,transparent 6px 13px)}.hx-capa img{object-fit:cover}.hx-capa:has(img)::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(rgba(10,6,20,.75),rgba(10,6,20,.45))}
 .hx-capa strong,.hx-capa small{position:relative;z-index:2;font-size:20px;line-height:1.12;font-weight:600;overflow-wrap:anywhere}.hx-capa small{font-size:15px;font-weight:500;text-shadow:0 1px 3px #000}
 .hx-palcos details[open] .hx-palco{max-width:250px;margin-inline:auto}.hx-palcos details[open] summary{text-align:center}
+.hx-indice>summary small{margin-left:auto;margin-right:10px;font-size:15px;font-weight:400;color:var(--t2)}
+body:has(.hx-admin) .pointer-events-auto.bg-red-500{background:#b3261e}
+@media(max-width:480px){.hx-abas:has(>:nth-child(5)) button{padding-inline:4px;font-size:14px}}

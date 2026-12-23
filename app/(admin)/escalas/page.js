@@ -67,9 +67,9 @@ function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
       <div className="hx-acoes mb-4">
         <button type="button" className="hx-tecla" onClick={() => onAbrir(card)} aria-label={`${card.situacao.acao}: ${card.clientName || 'show'}`}>{card.situacao.acao}</button>
         <Link className="hx-liga" href={`/eventos/${card.eventId}?tab=escala`}>Ver evento</Link>
-        {temEscala ? <button type="button" className="hx-liga perigo" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir</button> : null}
       </div>
       {card.vagas.length ? <Vagas vagas={[...card.vagas].sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado])} onEscolher={(funcao) => onAbrir(card, funcao)} /> : <p>{card.formation || 'Sem formação definida'}</p>}
+        {temEscala ? <button type="button" className="hx-liga perigo ml-auto block" onClick={() => onExcluir(card.eventId)} aria-label={`Excluir escala: ${card.clientName || 'show'}`}>Excluir escala</button> : null}
     </article>
   );
 }

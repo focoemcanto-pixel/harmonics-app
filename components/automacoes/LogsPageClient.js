@@ -35,7 +35,7 @@ function formatarTelefone(numero) {
   if (!numero) return '-';
   const digits = numero.replace(/\D/g, '');
   if (digits.length === 13) {
-    return `+${digits.slice(0, 2)} (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`;
+    return `${digits.startsWith("55") ? "" : `+${digits.slice(0, 2)} `}(${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`;
   }
   if (digits.length === 11) {
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
@@ -405,17 +405,17 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
     <li className="hx-telex" data-status={log.status}>
       <input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${formatarTelefone(getRecipientNumber(log))}`} />
       <details name="envios">
-        <summary><span className="min-w-0"><b>{log.recipient_name || log.metadata?.recipient_name || formatarTelefone(getRecipientNumber(log))}</b><small>{log.status === 'failed' && log.error_message ? log.error_message : [ORIGEM[log.source] || '', formatarData(log.sent_at || log.created_at)].filter(Boolean).join(', ')}</small></span><em>{SITUACAO[log.status] || log.status}</em></summary>
+        <summary><span className="min-w-0"><b>{log.recipient_name || log.metadata?.recipient_name || formatarTelefone(getRecipientNumber(log))}</b><small>{log.status === 'failed' && log.error_message ? log.error_message : [ORIGEM[log.source] || '', formatarData(log.sent_at || log.created_at)].filter(Boolean).join(', ')}</small></span>{log.status === 'failed' ? null : <em>{SITUACAO[log.status] || log.status}</em>}</summary>
         <div className="hx-telex-corpo">
           {log.error_message ? <p data-erro>{severity ? <SeverityDot severity={severity} /> : null} {log.error_message}</p> : null}
           {log.rendered_message ? <p>{log.rendered_message}</p> : null}
           <small>{[log.source, log.recipient_type, getLogProvider(log), getLogEndpoint(log)].filter(Boolean).join(', ')}</small>
           <div className="hx-acoes">
-            {log.status === 'failed' ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying}>{retrying ? 'Tentando...' : 'Tentar novamente'}</button> : null}
             <button type="button" className="hx-liga" onClick={() => onVerDetalhes(log)}>Ver detalhes</button>
           </div>
         </div>
       </details>
+      {log.status === 'failed' ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying} aria-label={`Tentar novamente o envio para ${formatarTelefone(getRecipientNumber(log))}`}>{retrying ? 'Tentando' : 'Reenviar'}</button> : null}
       {toast ? <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} /> : null}
     </li>
   );

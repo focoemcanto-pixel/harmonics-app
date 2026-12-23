@@ -708,7 +708,7 @@ function SuggestoesBibliotecaTab({
   onToggleActive,
 }) {
   const [search, setSearch] = useState('');
-  const [limite, setLimite] = useState(15);
+  const [limite, setLimite] = useState(12);
   const [statusFilter, setStatusFilter] = useState('todos');
   const [genreFilter, setGenreFilter] = useState('todos');
   const [featuredFilter, setFeaturedFilter] = useState('todos');

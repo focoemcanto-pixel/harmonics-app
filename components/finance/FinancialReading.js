@@ -51,7 +51,7 @@ export default function FinancialReading({ decision, planning, events, sheets = 
       <header><h2>{isCurrent ? "Livre para usar, previsto" : isFuture ? "Saldo futuro do mês" : "Pendências do mês"}</h2><label><span className="sr-only">Mês de referência</span><input type="month" aria-label="Mês de referência" value={month} onChange={(event) => { if (event.target.value) setMonth(event.target.value); }} /></label></header>
       {isCurrent ? <>
         <strong className={negative ? styles.falta : ""}>{negative ? "− " : ""}{money(Math.abs(op.free || 0))}</strong>
-        <p>{negative ? `Falta proteger. As entradas previstas não cobrem os compromissos conhecidos${context.risk ? ` até ${dateName(context.risk.on)}` : " no horizonte projetado"}.` : "Se as entradas previstas chegarem e as fichas conferidas se mantiverem."} {op.withoutReceipts < 0 ? <>Se nenhuma outra entrada acontecesse, <b>faltariam {money(-op.withoutReceipts)}</b>.</> : <>Se nenhuma outra entrada acontecesse, <b>sobrariam {money(op.withoutReceipts)}</b>.</>}</p>
+        <details className={styles.explica}><summary>{negative ? "Falta proteger. Entenda a conta" : op.withoutReceipts < 0 ? <>Sem novas entradas, faltariam <b>{money(-op.withoutReceipts)}</b></> : <>Sem novas entradas, sobrariam <b>{money(op.withoutReceipts)}</b></>}</summary><p>{negative ? `Falta proteger. As entradas previstas não cobrem os compromissos conhecidos${context.risk ? ` até ${dateName(context.risk.on)}` : " no horizonte projetado"}.` : "Se as entradas previstas chegarem e as fichas conferidas se mantiverem."} {op.withoutReceipts < 0 ? <>Se nenhuma outra entrada acontecesse, <b>faltariam {money(-op.withoutReceipts)}</b>.</> : <>Se nenhuma outra entrada acontecesse, <b>sobrariam {money(op.withoutReceipts)}</b>.</>}</p></details>
         <dl className={styles.conta}>
           <div><dt>Caixa hoje</dt><dd>{money(decision.cash)}</dd></div>
           <div><dt>Ainda entra</dt><dd>+ {money(op.receivable)}</dd></div>
@@ -64,8 +64,8 @@ export default function FinancialReading({ decision, planning, events, sheets = 
         <dl className={styles.conta}><div><dt>Já recebido</dt><dd>{money(op.received)}</dd></div><div><dt>Ainda entra</dt><dd>+ {money(op.receivable)}</dd></div><div><dt>Ainda sai</dt><dd>− {money(op.commitments)}</dd></div><div><dt>Resultado</dt><dd>{money(op.result)}</dd></div></dl>
       </>}
     </section>
-    {decision.unchecked > 0 && <button type="button" className={styles.parcial} onClick={onUnchecked}><span><b>Projeção parcial.</b> {decision.unchecked} {decision.unchecked === 1 ? "evento futuro" : "eventos futuros"} sem conferência.</span><u>Conferir</u></button>}
-    {decision.uncertainReceivable > 0 && <button type="button" className={styles.parcial} onClick={() => setLeitura(contas ? "contas" : "caminho")}><span><b>{money(decision.uncertainReceivable)} vencidos ou sem data.</b> Continuam pendentes e ficam fora da projeção.</span><u>Ver</u></button>}
+    {decision.unchecked > 0 && <button type="button" className={styles.parcial} onClick={onUnchecked}><span><b>Projeção parcial.</b> {decision.unchecked} {decision.unchecked === 1 ? "evento" : "eventos"} a conferir.</span><u>Conferir</u></button>}
+    {decision.uncertainReceivable > 0 && <button type="button" className={styles.parcial} onClick={() => setLeitura(contas ? "contas" : "caminho")}><span><b>{money(decision.uncertainReceivable)} vencidos ou sem data.</b><span className="sr-only"> Continuam pendentes e ficam fora da projeção.</span></span><u>Ver</u></button>}
     <div className="hx-chave" role="group" aria-label="O que você quer ver">{abas.map(([chave, nome]) => <button key={chave} type="button" aria-pressed={leitura === chave} onClick={() => setLeitura(chave)}>{nome}</button>)}</div>
     <div hidden={leitura !== "caixa"} className={styles.painel}>
       {isCurrent ? <div className={styles.folha}>{protection}</div> : null}

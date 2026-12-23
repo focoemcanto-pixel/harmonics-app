@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import NavIcon from '@/components/admin/shell/NavIcon';
@@ -15,6 +15,15 @@ export default function AdminSidebar({ sections = [], workspace, workspaceLoadin
   const [loggingOut, setLoggingOut] = useState(false);
   const labelClass = collapsed ? 'hidden' : 'hidden lg:inline';
   const expandedOnly = collapsed ? 'hidden' : 'hidden lg:block';
+
+  const trilho = useRef(null);
+  // Em telas baixas o item da tela atual pode ficar fora da rolagem do menu.
+  useEffect(() => {
+    const nav = trilho.current; const atual = nav?.querySelector('[aria-current="page"]');
+    if (!atual) return;
+    const a = atual.getBoundingClientRect(); const n = nav.getBoundingClientRect();
+    if (a.bottom > n.bottom || a.top < n.top) nav.scrollTop += a.top - n.top - n.height / 2;
+  }, [pathname, sections]);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -47,7 +56,7 @@ export default function AdminSidebar({ sections = [], workspace, workspaceLoadin
           </div>
         </div>
 
-        <nav className="hx-sidebar-scroll mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:thin]">
+        <nav ref={trilho} className="hx-sidebar-scroll mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 [scrollbar-width:thin]">
           {sections.map((section) => (
             <div key={section.key} className="mt-3 first:mt-1">
               <div className={`px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--hx-text-3)] ${expandedOnly}`}>

@@ -48,3 +48,4 @@
 
 /* No iPhone a primeira decisão precisa caber acima do menu. */
 @media(max-width:767px){.hx-dial{width:min(188px,50vw,calc(100svh - 540px));min-width:160px;margin:8px 0 0}.hx-hoje-palco{gap:10px}}
+@media(max-width:767px){.hx-marca b{top:-10%}}

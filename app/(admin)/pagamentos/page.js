@@ -1186,10 +1186,10 @@ function PagamentosPageContent() {
 
         <div className="hx-caixa-registradora">
         <section className="hx-registradora" aria-label="Resumo do filtro">
-          <div className="hx-chave" role="group" aria-label="Base do resultado">
+          <div className="hx-registradora-visor" data-base={financeViewMode}>
+            <div className="hx-base" role="group" aria-label="Base do resultado">
             {[['previsto', 'Previsto'], ['realizado', 'Realizado']].map(([id, nome]) => <button key={id} type="button" aria-pressed={financeViewMode === id} onClick={() => setFinanceViewMode(id)}>{nome}</button>)}
-          </div>
-          <div className="hx-registradora-visor">
+            </div>
             <span>{financeViewMode === 'previsto' ? 'Lucro previsto (receita menos custos)' : 'Lucro realizado (base recebida)'}</span>
             <strong>{formatMoney(financeViewMode === 'previsto' ? resumo.lucroPrevisto : resumo.lucroRealizado)}</strong>
           </div>
@@ -1434,7 +1434,7 @@ function PagamentosPageContent() {
                 {quitados.length ? <details className="hx-indice" open={!abertos.length || alvoQuitado || undefined}><summary>Já recebidos ({quitados.length})</summary>{fita(quitados)}</details> : null}
               </>;
             })()}
-            {pagamentosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt mt-4 w-full" onClick={() => setLimite(limite + 20)}>Mostrar mais {Math.min(20, pagamentosFiltrados.length - limite)} de {pagamentosFiltrados.length - limite}</button> : null}
+            {pagamentosFiltrados.length > limite ? <button type="button" className="hx-tecla hx-bt mt-4 w-full" onClick={() => setLimite(limite + 20)}>Carregar mais {Math.min(20, pagamentosFiltrados.length - limite)} eventos</button> : null}
           </div>
         </section>
         </div>

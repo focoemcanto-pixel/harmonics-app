@@ -183,6 +183,7 @@ export default function AutomacoesPageClient() {
   const [loading, setLoading] = useState(() => !readCachedValue(DASHBOARD_CACHE_KEY));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [lidoAs, setLidoAs] = useState('');
   const [loadingId, setLoadingId] = useState(null);
   const [dismissedAlerts, setDismissedAlerts] = useState({});
 
@@ -211,6 +212,7 @@ export default function AutomacoesPageClient() {
         { ttlMs: DASHBOARD_TTL_MS, force }
       );
       setData(json);
+      setLidoAs(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
       reportError('automacoes.dashboard', err);
       setError(err.message);
@@ -283,7 +285,7 @@ export default function AutomacoesPageClient() {
   }
 
   const failures = data?.recent_failures ?? [];
-  const falhou = Number(summary.failed_today) > 0;
+  const falhou = Number(summary.failed_today) > 0 || data?.system_state === 'operational_failure';
   const systemState = data?.system_state;
   const hasRealErrors = rawAlerts.length > 0;
   const health = data ? getHealthStatus(systemState, summary, alerts, hasRealErrors) : null;
@@ -300,6 +302,7 @@ export default function AutomacoesPageClient() {
         <div className="hx-acoes">
           {pronto && health ? <Link href={health.cta.href} className="hx-laca">{health.cta.label}</Link> : null}
           <button type="button" className="hx-liga" onClick={() => { invalidateCache(DASHBOARD_CACHE_KEY); fetchDashboard({ force: true, silent: Boolean(data) }); }} disabled={loading || refreshing}>{loading || refreshing ? 'Atualizando…' : 'Atualizar'}</button>
+          {lidoAs ? <span role="status" className="text-[15px] text-slate-500">Lido às {lidoAs}</span> : null}
         </div>
       </header>
 
@@ -309,7 +312,7 @@ export default function AutomacoesPageClient() {
         <Pedal nome="Regras" href="/automacoes/regras" valor={pronto ? summary.active_rules : null} detalhe={pronto && !etapas.has_active_rule ? 'Criar regra' : 'ativas'} ligado={etapas.has_active_rule} cor="violeta" />
         <Pedal nome="Mensagens" href="/automacoes/templates" valor={pronto ? summary.active_templates : null} detalhe={pronto && !etapas.has_active_template ? 'Criar mensagem' : 'ativas'} ligado={etapas.has_active_template} cor="ambar" />
         <Pedal nome="Canais" href="/automacoes/canais" valor={pronto ? summary.active_channels : null} detalhe={pronto && !(etapas.has_default_channel && etapas.default_channel_ready) ? 'Configurar padrão' : 'ativos'} ligado={etapas.has_default_channel && etapas.default_channel_ready} cor="verde" />
-        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje'} ligado={summary.sent_today > 0 && !falhou} alerta={falhou} cor="azul" />
+        <Pedal nome="Envios" href="/automacoes/logs" valor={pronto ? summary.sent_today : null} detalhe={pronto ? Number(summary.failed_today) > 0 || !failures.length ? `hoje, ${summary.failed_today ?? '–'} falhas` : 'hoje' : 'hoje'} ligado={summary.sent_today > 0 && !falhou} alerta={falhou} cor="azul" />
       </ol>
 
       {pronto ? (
@@ -321,7 +324,7 @@ export default function AutomacoesPageClient() {
                 <li key={`${alert.type}-${i}`} data-tom={alert.level}>
                   <i aria-hidden="true" /><span>{legivel(alert.message)}</span>
                   {alert.cta?.href ? <Link href={alert.cta.href} className="hx-liga">{alert.cta.label}</Link> : null}
-                  {alert.dismissKey ? <button type="button" className="hx-liga" onClick={() => handleDismissAlert(alert.dismissKey)}>Ocultar</button> : null}
+                  {alert.dismissKey ? <button type="button" className="hx-liga" onClick={() => handleDismissAlert(alert.dismissKey)} aria-label="Ocultar alerta" data-fechar>×</button> : null}
                 </li>
               ))}
               {alerts.some((alert) => alert.type === 'cron_status') ? null : <li data-tom={data?.cron_status?.level}><i aria-hidden="true" /><span>Agendador: {legivel(data?.cron_status?.message || 'sem dados')}. Última execução: {formatarData(data?.cron_status?.last_run_at)}{data?.cron_status?.details ? `. ${data.cron_status.details}` : ''}</span></li>}
@@ -335,10 +338,10 @@ export default function AutomacoesPageClient() {
           <section aria-label="Falhas recentes">
             <h2 className="text-[21px] font-semibold text-slate-900">{failures.length ? 'Últimas falhas' : 'Nenhuma falha recente'}</h2>
             {failures.length ? (
-              <ul className="hx-alertas">
+              <ul className="hx-alertas hx-alertas-linha">
                 {failures.map((log) => (
                   <li key={log.id} data-tom="critical">
-                    <i aria-hidden="true" /><span>{formatarTelefone(log.recipient_number)}<small>{[legivel(log.rule_name || log.source), formatarData(log.created_at), log.error_message].filter(Boolean).join('. ')}</small></span>
+                    <i aria-hidden="true" /><span>{log.recipient_name || formatarTelefone(log.recipient_number)}<small>{[log.error_message, legivel(log.rule_name || log.source), log.created_at && new Date(log.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })].filter(Boolean).join(', ')}</small></span>
                     <button type="button" className="hx-liga" onClick={() => handleRetry(log.id)} disabled={loadingId === log.id}>{loadingId === log.id ? 'Processando...' : 'Tentar de novo'}</button>
                   </li>
                 ))}

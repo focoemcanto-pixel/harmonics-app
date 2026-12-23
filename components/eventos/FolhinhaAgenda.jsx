@@ -17,7 +17,9 @@ const tomDo = (status) => {
   return 'rascunho';
 };
 
-function Folhinha({ eventos, mesVisto, diaVisto, onMes, onDia }) {
+const faltaNaEquipe = (equipe) => (!equipe ? '' : !equipe.totalMusicians ? 'Sem equipe' : equipe.confirmedMusicians < equipe.totalMusicians ? `${equipe.totalMusicians - equipe.confirmedMusicians} a confirmar` : '');
+
+function Folhinha({ equipes, eventos, mesVisto, diaVisto, onMes, onDia }) {
   const [ano, numero] = mesVisto.split('-').map(Number);
   const primeiro = new Date(ano, numero - 1, 1);
   const total = new Date(ano, numero, 0).getDate();
@@ -55,7 +57,7 @@ function Folhinha({ eventos, mesVisto, diaVisto, onMes, onDia }) {
           return (
             <button key={iso} type="button" style={estilo} aria-current={marca} aria-pressed={diaVisto === iso} onClick={() => onDia(diaVisto === iso ? '' : iso)} aria-label={`Dia ${i + 1}, ${shows.length === 1 ? shows[0].client_name || 'um show' : `${shows.length} shows`}`}>
               {i + 1}
-              <span aria-hidden="true">{shows.slice(0, 3).map((ev) => <em key={ev.id} data-tom={tomDo(ev.status)} />)}</span>
+              <span aria-hidden="true">{shows.slice(0, 3).map((ev) => <em key={ev.id} data-tom={faltaNaEquipe(equipes?.get(String(ev.id))) ? 'rascunho' : tomDo(ev.status)} />)}</span>
             </button>
           );
         })}
@@ -86,8 +88,7 @@ function Compromisso({ ev, op, aberto, selecionando, grupo }) {
   const excluindo = op.excluindoEventoId === ev.id;
   const telefone = String(ev.whatsapp_phone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const escala = op.scaleSummaryByEventId.get(String(ev.id)) || { totalMusicians: 0, confirmedMusicians: 0 };
-  const equipe = op.scaleSummaryByEventId.get(String(ev.id));
-  const faltaGente = !equipe ? '' : !equipe.totalMusicians ? 'Sem equipe' : equipe.confirmedMusicians < equipe.totalMusicians ? `${equipe.totalMusicians - equipe.confirmedMusicians} a confirmar` : '';
+  const faltaGente = faltaNaEquipe(op.scaleSummaryByEventId.get(String(ev.id)));
   const antesala = ev.has_antesala ? (ev.antesala_duration_minutes ? `${ev.antesala_duration_minutes} min` : 'Incluída') : ev.antesala_requested_by_client ? 'Solicitada' : 'Não';
   const pedeAntesala = String(ev.antesala_request_status || '').trim().toLowerCase() === 'pending' && Boolean(ev.antesala_requested_by_client);
   const pendencias = [op.isContratoPendente(ev, op.contractsByEventId) && 'contrato', op.isFinanceiroPendente(ev) && 'pagamento'].filter(Boolean);
@@ -162,7 +163,7 @@ export default function FolhinhaAgenda({ eventos, filtrados, agrupados, resumo, 
   return (
     <div className="hx-agenda">
       <div className="hx-agenda-folha">
-        <Folhinha eventos={eventos} mesVisto={mesVisto} diaVisto={diaVisto} onMes={(valor) => { setDiaVisto(''); setLimite(12); onMes(valor); }} onDia={setDiaVisto} />
+        <Folhinha equipes={op.scaleSummaryByEventId} eventos={eventos} mesVisto={mesVisto} diaVisto={diaVisto} onMes={(valor) => { setDiaVisto(''); setLimite(12); onMes(valor); }} onDia={setDiaVisto} />
         <dl className="hx-balanco" aria-label="Valores do recorte">
           <div><dt>Acertado</dt><dd>{resumo.totalAcertadoFormatado}</dd></div>
           <div><dt>Em aberto</dt><dd>{resumo.totalAbertoFormatado}</dd></div>
@@ -172,7 +173,7 @@ export default function FolhinhaAgenda({ eventos, filtrados, agrupados, resumo, 
 
       <div className="min-w-0">
         <div className="hx-chave" role="group" aria-label="O que mostrar">
-          {chaves.filter(([id, , conta]) => id === 'todos' || Number(conta) !== 0 || operacaoFiltro === id).map(([id, nome, conta]) => <button key={id} type="button" aria-pressed={(operacaoFiltro || 'todos') === id} onClick={() => setOperacaoFiltro(id)}>{nome} <span>{conta}</span></button>)}
+          {chaves.filter(([id, , conta]) => id === 'todos' || (Number(conta) !== 0 && !(id === 'proximos' && Number(conta) === Number(resumo.total))) || operacaoFiltro === id).map(([id, nome, conta]) => <button key={id} type="button" aria-pressed={(operacaoFiltro || 'todos') === id} onClick={() => setOperacaoFiltro(id)}>{nome} <span>{conta}</span></button>)}
         </div>
         {diaVisto ? <div className="hx-acoes mt-2"><button type="button" className="hx-liga" onClick={() => setDiaVisto('')}>Ver o mês inteiro</button></div> : null}
 

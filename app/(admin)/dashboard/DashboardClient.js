@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import AdminShell from '@/components/layout/AdminShell';
@@ -261,6 +261,9 @@ export default function DashboardPage({ inicial = null }) {
     urgentEventId: '',
   });
   const [carregando, setCarregando] = useState(!inicial);
+  // Depois que a Hoje já mostrou dados, recarregar é silencioso: trocar pelo esqueleto desmontava a
+  // Hoje inteira (refazia consultas, relógio e animações) logo após a hidratação e a cada "Ler de novo".
+  const jaMostrou = useRef(Boolean(inicial));
   const [erro, setErro] = useState('');
   const [activities, setActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
@@ -299,11 +302,13 @@ export default function DashboardPage({ inicial = null }) {
  useEffect(() => {
   async function carregarDashboard() {
     try {
-      setCarregando(true);
       setErro('');
       setPartialDataWarning('');
-      setSecondaryReady(false);
-      setHeavyReady(false);
+      if (!jaMostrou.current) {
+        setCarregando(true);
+        setSecondaryReady(false);
+        setHeavyReady(false);
+      }
 
       // Cache curto para navegação interna, válido só para a mesma sessão/usuário
       // (logout + login de outra conta na mesma aba não reaproveita dados).
@@ -540,6 +545,8 @@ export default function DashboardPage({ inicial = null }) {
     } catch (error) {
       reportError('dashboard.load', error);
       setErro(error?.message || 'Não foi possível carregar o dashboard.');
+      // Com dados já na tela, o erro vira aviso e a última leitura fica (nunca troca por vazio).
+      if (jaMostrou.current) return;
       setEvents([]);
       setContracts([]);
       setPrecontracts([]);
@@ -553,6 +560,7 @@ export default function DashboardPage({ inicial = null }) {
       });
     } finally {
       setCarregando(false);
+      jaMostrou.current = true;
     }
   }
 

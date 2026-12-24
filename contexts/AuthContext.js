@@ -26,13 +26,25 @@ export function AuthProvider({ children }) {
     initializedRef.current = initialized;
   }, [initialized]);
 
+  // Uma só consulta de perfil por usuário em voo: INITIAL_SESSION e o bootstrap por getSession
+  // podiam disparar duas leituras idênticas em paralelo na mesma carga.
+  const profileInFlightRef = useRef(null);
+  const fetchProfileOnce = useCallback((userId) => {
+    const atual = profileInFlightRef.current;
+    if (atual && atual.userId === userId) return atual.promise;
+    // O builder do supabase é um thenable que refaz a requisição a cada then: vira promessa uma vez só.
+    const promise = Promise.resolve(supabase.from('profiles').select('*').eq('id', userId).single());
+    const registro = { userId, promise };
+    profileInFlightRef.current = registro;
+    promise.finally(() => {
+      if (profileInFlightRef.current === registro) profileInFlightRef.current = null;
+    }).catch(() => {});
+    return promise;
+  }, []);
+
   const loadProfile = useCallback(async (user) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      const { data, error } = await fetchProfileOnce(user.id);
 
       if (error) throw error;
 
@@ -51,7 +63,7 @@ export function AuthProvider({ children }) {
       setProfileResolved(true);
       // Falha de perfil não deve bloquear a liberação da sessão
     }
-  }, []);
+  }, [fetchProfileOnce]);
 
   const applySessionState = useCallback((session) => {
     if (session?.user) {

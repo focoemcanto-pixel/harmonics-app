@@ -147,6 +147,9 @@ export default function useCurrentWorkspace() {
 
   useEffect(() => {
     let active = true;
+    // Sem usuário ainda (sessão sendo confirmada no cliente): esperar. Buscar com id vazio e de novo
+    // quando o id chega fazia 2 GETs /api/workspace/current por carga.
+    if (!authUserId) return () => { active = false; };
     const hasValue = currentWorkspaceCache.value && currentWorkspaceCache.userId === authUserId;
     const isFresh = hasValue && Date.now() - currentWorkspaceCache.fetchedAt < CURRENT_WORKSPACE_FRESH_MS;
     // Valor recente do cache já veio no estado inicial: nada a buscar.

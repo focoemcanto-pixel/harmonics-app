@@ -651,6 +651,6 @@ html[data-hx-tema=noite] .hx-admin .hx-dias-legenda{color:#c3b7c8}html[data-hx-t
 
 /* Etapa Evento no iPhone: o controle nativo de data/hora do WebKit tem largura intrínseca maior que meia coluna de 375 px
    e saía do cartão. O campo passa a respeitar a célula (border-box, sem largura mínima), com altura e alinhamento estáveis. */
-.hx-etapa input[type=date],.hx-etapa input[type=time]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;-webkit-appearance:none;appearance:none}
+.hx-etapa input[type=date],.hx-etapa input[type=time]{display:block;padding-right:10px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;-webkit-appearance:none;appearance:none}
 .hx-etapa input[type=date]::-webkit-date-and-time-value,.hx-etapa input[type=time]::-webkit-date-and-time-value{text-align:left;min-width:0}
 .hx-etapa label:has(>input[type=date]),.hx-etapa label:has(>input[type=time]){min-width:0;max-width:100%}

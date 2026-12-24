@@ -1970,34 +1970,7 @@ async function carregarModelosContrato({ force = false } = {}) {
                   </label>
                 </div>
 
-                {!Array.isArray(form.service_specs) && (parseInt(form.reception_hours, 10) || 0) > 0 ? (
-                  <div className="mt-4 rounded-2xl border border-slate-200 p-4">
-                    <p className="mb-3 text-sm font-semibold text-slate-700">Detalhes do receptivo</p>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      {!Array.isArray(form.service_specs) ? (<Input
-                        label="Receptivo (h)"
-                        type="number"
-                        min="0"
-                        max="6"
-                        value={form.reception_hours}
-                        onChange={(e) => handleFormChange('reception_hours', e.target.value)}
-                        data-guide="reception_hours"
-                      />) : null}
-                      <Input
-                        label="Formação do receptivo"
-                        value={form.reception_formation}
-                        onChange={(e) => handleFormChange('reception_formation', e.target.value)}
-                        data-guide="reception_formation"
-                      />
-                      <Input
-                        label="Instrumentos do receptivo"
-                        value={form.reception_instruments}
-                        onChange={(e) => handleFormChange('reception_instruments', e.target.value)}
-                        data-guide="reception_instruments"
-                      />
-                    </div>
-                  </div>
-                ) : null}
+                {/* Receptivo: um só bloco (horas, formação da lista única, instrumentos) acima; o bloco repetido com formação em texto livre saiu. */}
               </div>
               </div>
 

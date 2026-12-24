@@ -479,15 +479,23 @@ function Chips({ nome, opcoes, valor, onMuda, mais = null, onAbreMais }) {
   const [aberto, setAberto] = useState(false);
   const extras = (mais || []).filter((o) => !opcoes.includes(o));
   const visiveis = aberto ? [...opcoes, ...extras] : (valor && extras.includes(valor) ? [...opcoes, valor] : opcoes);
-  const temMais = mais === null || extras.length > 0;
+  // Aberto continua visível mesmo sem extras (tipos ainda carregando ou o workspace não tem outros): o foco não cai no vazio.
+  const temMais = mais === null || extras.length > 0 || aberto;
+  const grupo = useRef(null);
   return (
     <>
       <p className="leg" id={id}>{ROTULOS[nome]}</p>
-      <div className="chips" role="group" aria-labelledby={id} id={`g-${nome}`}>
+      <div className="chips" role="group" aria-labelledby={id} id={`g-${nome}`} ref={grupo}>
         {visiveis.map((o) => <button key={o} type="button" aria-pressed={o === valor} onClick={() => { onMuda(o); sinal('chip'); }}>{o}</button>)}
         {onAbreMais && temMais ? (
-          <button type="button" className="mais" aria-expanded={aberto} aria-controls={`g-${nome}`} aria-label={aberto ? `Menos opções de ${ROTULOS[nome].toLowerCase()}` : `Mais opções de ${ROTULOS[nome].toLowerCase()}`}
-            onClick={() => { if (!aberto) onAbreMais(); setAberto(!aberto); sinal('chip'); }}>{aberto ? '−' : '+'}</button>
+          <button type="button" className="mais" aria-expanded={aberto} aria-controls={`g-${nome}`} aria-label={`Mais opções de ${ROTULOS[nome].toLowerCase()}`}
+            onClick={(e) => {
+              if (!aberto) onAbreMais();
+              setAberto(!aberto); sinal('chip');
+              // Fechar sem extras tira o "+" da tela: o foco vai para a última tecla da fila, não para o corpo da página.
+              if (aberto && !extras.length) requestAnimationFrame(() => [...(grupo.current?.querySelectorAll('button') || [])].at(-1)?.focus({ preventScroll: true }));
+              else e.currentTarget.focus({ preventScroll: true });
+            }}>{aberto ? '−' : '+'}</button>
         ) : null}
       </div>
     </>
@@ -541,10 +549,10 @@ function FolhaNovo({ dados, events, onFecha, onConfere }) {
         <Chips nome="tipo" opcoes={TIPOS_RAPIDOS} valor={f.tipo} onMuda={mudaTipo} mais={nomesTipos} onAbreMais={carregarTipos} />
         <Chips nome="form" opcoes={FORMACOES_RAPIDAS} valor={f.form} onMuda={(o) => setF({ ...f, form: o })} mais={FORMACOES} onAbreMais={() => {}} />
         <div className="chips rec">
-          <button type="button" aria-pressed={Boolean(f.receptivo)} onClick={() => { setF({ ...f, receptivo: f.receptivo ? null : { horas: 1, form: '', instrumentos: '' } }); sinal('chip'); }}>Receptivo</button>
+          <button type="button" aria-pressed={Boolean(f.receptivo)} aria-expanded={Boolean(f.receptivo)} aria-controls="n-receptivo" onClick={() => { setF({ ...f, receptivo: f.receptivo ? null : { horas: 1, form: '', instrumentos: '' } }); sinal('chip'); }}>Receptivo</button>
         </div>
         {f.receptivo ? (
-          <div className="receptivo">
+          <div className="receptivo" id="n-receptivo">
             <Chips nome="horas" opcoes={['1', '2', '3', '4', '5', '6']} valor={String(f.receptivo.horas)} onMuda={(o) => mudaRec('horas', Number(o) || 1)} />
             <Chips nome="rform" opcoes={FORMACOES_RAPIDAS} valor={f.receptivo.form} onMuda={(o) => mudaRec('form', o)} mais={FORMACOES} onAbreMais={() => {}} />
             <label className="campo">Instrumentos do receptivo (opcional)<input id="n-rinstr" autoComplete="off" maxLength={120} value={f.receptivo.instrumentos} onChange={(e) => mudaRec('instrumentos', e.target.value)} /></label>

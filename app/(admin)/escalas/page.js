@@ -80,6 +80,13 @@ function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
 
 
 const cacheEscalas = criarCacheDeTela({ validadeMs: 30_000 });
+// Painel calculado uma vez por leitura: ao voltar para a aba com a mesma leitura do cache, não recalcula (perfil 24/12).
+const paineis = new WeakMap();
+function painelDe(dados) {
+  if (!dados || typeof dados !== 'object') return montarPainel(dados);
+  if (!paineis.has(dados)) paineis.set(dados, montarPainel(dados));
+  return paineis.get(dados);
+}
 
 export default function EscalasPage() {
   const toast = useAppToast();
@@ -132,7 +139,7 @@ export default function EscalasPage() {
     carregar({ silencioso: Boolean(leituraAnterior) });
   }, [carregar, leituraAnterior]);
 
-  const painel = useMemo(() => montarPainel(dados), [dados]);
+  const painel = useMemo(() => painelDe(dados), [dados]);
   const termo = normalizeText(busca);
   const filtrados = useMemo(() => (termo
     ? painel.filter((card) => [card.clientName, card.locationName, card.formation, card.instruments, ...card.instrumentosEsperados, ...card.items.map((item) => item.musician?.name)].filter(Boolean).some((valor) => normalizeText(valor).includes(termo)))

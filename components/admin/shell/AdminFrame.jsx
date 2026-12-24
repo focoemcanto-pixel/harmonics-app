@@ -92,6 +92,14 @@ function writeSidebarPref(collapsed) {
 export default function AdminFrame({ children }) {
   const router = useRouter();
   const pathname = usePathname();
+  const [cascaAquecida, setCascaAquecida] = useState(() => pathname !== '/dashboard');
+  useEffect(() => {
+    if (cascaAquecida) return undefined;
+    const ocioso = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+    const cancela = window.cancelIdleCallback || clearTimeout;
+    const id = ocioso(() => setCascaAquecida(true), { timeout: 4000 });
+    return () => cancela(id);
+  }, [cascaAquecida]);
   const searchParams = useSearchParams();
   const { user, initialized, loading } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -268,38 +276,43 @@ export default function AdminFrame({ children }) {
   const showDashboardOnboarding = !isClientPanelGuideParam && pathname === '/dashboard';
   // Na Hoje, a tela inteira é o artefato Instrumento: cabeçalho, dock e "Mais" próprios (todos os módulos seguem no Mais e na busca).
   const instrumento = pathname === '/dashboard';
+  // A casca (menu, barras, dock) não é desmontada ao entrar na Hoje: fica montada e escondida, para que sair da Hoje
+  // não monte tudo de novo (perfil de 24/12: entrar e sair da Hoje eram as trocas mais lentas). Na abertura fria direto
+  // na Hoje ela só monta depois de a Hoje ficar ociosa, para não pesar na hidratação do dial.
+  const cascaVisivel = !instrumento;
+  const cascaMontada = cascaVisivel || cascaAquecida;
   const showOperationalRouteOnboarding = !isClientPanelGuideParam && (showTour || forceTemplateGuide) && pathname !== '/dashboard';
 
   return (
     <AdminShellContext.Provider value={contextValue}>
       <div className="hx-admin min-h-[100dvh]">
         <div className="flex min-h-[100dvh]">
-          {instrumento ? null : <AdminSidebar
+          {cascaMontada ? <div style={{ display: cascaVisivel ? 'contents' : 'none' }}><AdminSidebar
             sections={visibleSections}
             workspace={workspace}
             workspaceLoading={currentWorkspaceLoading}
             collapsed={collapsed}
             onToggleCollapsed={toggleCollapsed}
             onPrefetch={prefetch}
-          />}
+          /></div> : null}
 
           <div className="flex min-w-0 flex-1 flex-col">
-            {instrumento ? null : <AdminTopbar
+            {cascaMontada ? <div style={{ display: cascaVisivel ? 'contents' : 'none' }}><AdminTopbar
               sectionLabel={activeSection?.label === activeItem?.label ? undefined : activeSection?.label}
               title={activeItem?.label || title}
               childLabel={breadcrumbChild}
               onOpenSearch={() => setSearchOpen(true)}
               role={role || workspaceMe?.role}
               workspaceName={workspace?.displayName}
-            />}
-            {instrumento ? null : <AdminMobileTopbar
+            /></div> : null}
+            {cascaMontada ? <div style={{ display: cascaVisivel ? 'contents' : 'none' }}><AdminMobileTopbar
               title={title}
               subtitle={meta.mobileSubtitle}
               actions={meta.mobileActions}
               workspaceName={workspace?.displayName}
               workspaceLoading={currentWorkspaceLoading}
               onOpenSearch={() => setSearchOpen(true)}
-            />}
+            /></div> : null}
 
             <main
               id="admin-content"
@@ -319,7 +332,7 @@ export default function AdminFrame({ children }) {
           </div>
         </div>
 
-        {instrumento ? null : <AdminBottomNav items={mobilePrimaryItems} onOpenMore={() => setMoreOpen(true)} moreActive={moreOpen} onPrefetch={prefetch} />}
+        {cascaMontada ? <div style={{ display: cascaVisivel ? 'contents' : 'none' }}><AdminBottomNav items={mobilePrimaryItems} onOpenMore={() => setMoreOpen(true)} moreActive={moreOpen} onPrefetch={prefetch} /></div> : null}
         <MobileMoreSheet
           todasLarguras={instrumento}
           open={moreOpen}

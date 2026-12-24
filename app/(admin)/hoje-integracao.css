@@ -62,3 +62,7 @@
 .hxi .folha .pe{box-shadow:0 -1px 0 #574a8a}
 /* Ações da folha (Conferir/Continuar/Cancelar): anel âmbar visível sobre o rodapé escuro. */
 .hxi .folha .ac:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
+/* Faixa de datas (tambor) focável por Tab: anel âmbar visível (antes herdava currentColor e sumia sobre o metal). */
+.hxi .tambor:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
+/* Campo Data: a parada no ícone do calendário também mostra o anel âmbar dos campos. */
+.hxi .campo input::-webkit-calendar-picker-indicator:focus-visible{outline:3px solid #ffbe55;outline-offset:2px;border-radius:4px}

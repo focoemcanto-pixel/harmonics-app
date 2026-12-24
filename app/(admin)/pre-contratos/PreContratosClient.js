@@ -19,17 +19,10 @@ import { supabase } from '@/lib/supabase';
 import { normalizeTimeStrict, isValidTime, sanitizeTimeFields } from '@/lib/time/normalize-time';
 import { resolveContractHtmlSource } from '@/lib/contracts/resolveContractHtmlSource';
 import { withOrderedListMarkers } from '@/lib/contracts/listMarkers';
-import { formDeNovo } from '@/lib/hoje/instrumento.mjs';
+import { formDeNovo, FORMACOES } from '@/lib/hoje/instrumento.mjs';
 
-const FORMATIONS = [
-  'Solo',
-  'Duo',
-  'Trio',
-  'Quarteto',
-  'Quinteto',
-  'Sexteto',
-  'Septeto',
-];
+// Fonte única com o atalho da Hoje.
+const FORMATIONS = FORMACOES;
 
 const STATUS_OPTIONS = [
   'draft',

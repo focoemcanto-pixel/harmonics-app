@@ -46,3 +46,8 @@
 .hxi .tambor .face>span,.hxi .tambor .face>strong,.hxi .tambor .face>em{opacity:clamp(0,calc((0.33 - var(--sb,0))*34),1);transition:opacity .15s}
 .hxi .tambor>.face-l:focus-visible>.face>:is(span,strong,em){opacity:1}
 @media (prefers-reduced-motion:reduce){.hxi .tambor .face>:is(span,strong,em){transition:none}}
+
+/* Atalho Novo pré-contrato: Receptivo e teclas reveladas pelo "+" (mesmo material do artefato) */
+.hxi .chips.rec{margin-top:14px}
+.hxi .receptivo{margin-top:2px;padding-left:12px;border-left:2px solid #574a8a}
+.hxi .chips .mais{min-width:44px;padding:0 12px;font-size:18px;line-height:1}

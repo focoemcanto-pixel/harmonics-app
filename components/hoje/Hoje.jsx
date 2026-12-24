@@ -17,7 +17,8 @@ import { buscarShows, colunasDaMesa, conflitoNaData, entregarNovoPreContrato, es
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const quem = (nome, data) => [nome, data ? `${dia(data)} ${mes(data)}` : ''].filter(Boolean).join(', ');
 const meioDiaSP = () => new Date(`${getSaoPauloTodayISO()}T12:00:00`);
-const nomeMes = (chave) => new Date(`${chave}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
+const F_NOME_MES = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
+const nomeMes = (chave) => F_NOME_MES.format(new Date(`${chave}-15T12:00:00`));
 const calmo = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const G = { sol: 'Solicitações', pen: 'Pendências', avi: 'Avisos' };
 const SINAL = { resolve: 392, novo: 196, aba: 120, mes: 247, chip: 140, show: 294 };
@@ -479,8 +480,8 @@ function Chips({ nome, opcoes, valor, onMuda, mais = null, onAbreMais }) {
   const [aberto, setAberto] = useState(false);
   const extras = (mais || []).filter((o) => !opcoes.includes(o));
   const visiveis = aberto ? [...opcoes, ...extras] : (valor && extras.includes(valor) ? [...opcoes, valor] : opcoes);
-  // Aberto continua visível mesmo sem extras (tipos ainda carregando ou o workspace não tem outros): o foco não cai no vazio.
-  const temMais = mais === null || extras.length > 0 || aberto;
+  // O "+" só existe quando há opções escondidas de verdade (lista já conhecida); aberto, continua visível para recolher.
+  const temMais = extras.length > 0 || aberto;
   const grupo = useRef(null);
   return (
     <>
@@ -519,6 +520,8 @@ function FolhaNovo({ dados, events, onFecha, onConfere }) {
     receptivo: dados.receptivo ? { horas: 1, form: '', instrumentos: '', ...dados.receptivo } : null });
   const [aviso, setAviso] = useState('');
   const [tipos, carregarTipos] = useTiposDoWorkspace();
+  // Tipos do workspace lidos ao abrir a folha (uma leitura curta): o "+" de Tipo só aparece se houver tipos além dos rápidos.
+  useEffect(() => { carregarTipos(); }, [carregarTipos]);
   const hojeISO = useMemo(() => getSaoPauloTodayISO(), []);
   const c = conflitoNaData(events, f.data);
   const dica = !f.data ? '' : c ? `Já existe ${c.client_name || 'um show'} nesse dia${c.event_time ? `, às ${hora(c.event_time)}` : ''}.` : 'Data livre na agenda.';

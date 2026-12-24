@@ -411,6 +411,16 @@ export default function DashboardPage({ inicial = null }) {
         logWarn('dashboard', 'payments falhou', paymentsRes.error);
       }
 
+      // Sincronização silenciosa que falha não apaga a última leitura boa (do servidor ou da
+      // sincronização anterior, do mesmo usuário): mantém os dados e mostra o aviso com "Ler de novo".
+      const ultimaBoa = dashboardMemoryCache && cacheOwnerId && dashboardMemoryCache.ownerId === cacheOwnerId ? dashboardMemoryCache : null;
+      if (failedPrimaryBlocks.length > 0 && ultimaBoa) {
+        setPartialDataWarning(`Não foi possível atualizar agora (${failedPrimaryBlocks.join(', ')}). Mostrando a última leitura.`);
+        setSecondaryReady(true);
+        setHeavyReady(true);
+        return;
+      }
+
       // Truncamento só registrado em log aqui; o aviso na tela é mudança de UI (patch separado).
       [['events', eventsRes], ['contracts', contractsRes], ['precontracts', precontractsRes], ['payments', paymentsRes]].forEach(
         ([name, res]) => {

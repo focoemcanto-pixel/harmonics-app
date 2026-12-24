@@ -299,8 +299,9 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
   const primeiraAberta = mesa.colunas.find((c) => c.aberta) || null;
   const nAbertas = abertas.length;
 
+  // data-pronto: só existe depois da hidratação (o efeito do relógio rodou); a medição de interatividade espera por ele.
   return (
-    <div ref={raiz} className={`hxi${nv ? ' nv' : ''}`} data-instrumento="">
+    <div ref={raiz} className={`hxi${nv ? ' nv' : ''}`} data-instrumento="" data-pronto={agora ? '' : undefined}>
       <div id="fundo" aria-hidden="true"><i /></div>
       <div className="mesa" inert={folha ? true : undefined}>
         <div className="esq">

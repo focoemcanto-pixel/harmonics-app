@@ -1,13 +1,13 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { carregarSupabase } from '@/lib/supabase-sob-demanda';
 import { redirectToLogin } from '@/lib/auth/logoutRedirect';
 import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 
 export const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, initialUser = null }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -26,13 +26,25 @@ export function AuthProvider({ children }) {
     initializedRef.current = initialized;
   }, [initialized]);
 
+  // Uma só consulta de perfil por usuário em voo: INITIAL_SESSION e o bootstrap por getSession
+  // podiam disparar duas leituras idênticas em paralelo na mesma carga.
+  const profileInFlightRef = useRef(null);
+  const fetchProfileOnce = useCallback((userId) => {
+    const atual = profileInFlightRef.current;
+    if (atual && atual.userId === userId) return atual.promise;
+    // O builder do supabase é um thenable que refaz a requisição a cada then: vira promessa uma vez só.
+    const promise = carregarSupabase().then((supabase) => supabase.from('profiles').select('*').eq('id', userId).single());
+    const registro = { userId, promise };
+    profileInFlightRef.current = registro;
+    promise.finally(() => {
+      if (profileInFlightRef.current === registro) profileInFlightRef.current = null;
+    }).catch(() => {});
+    return promise;
+  }, []);
+
   const loadProfile = useCallback(async (user) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      const { data, error } = await fetchProfileOnce(user.id);
 
       if (error) throw error;
 
@@ -51,7 +63,7 @@ export function AuthProvider({ children }) {
       setProfileResolved(true);
       // Falha de perfil não deve bloquear a liberação da sessão
     }
-  }, []);
+  }, [fetchProfileOnce]);
 
   const applySessionState = useCallback((session) => {
     if (session?.user) {
@@ -126,6 +138,15 @@ export function AuthProvider({ children }) {
       setLoading(false);
     }, 8000);
 
+    let subscription = null;
+    (async () => {
+    let supabase = null;
+    try {
+      supabase = await carregarSupabase();
+    } catch (error) {
+      console.error('[Auth] falha ao carregar o cliente Supabase:', error);
+    }
+    if (!active) return;
     if (!supabase) {
       const errorMessage = 'Supabase client indisponível no browser';
       console.error('[Auth] erro crítico:', errorMessage);
@@ -133,13 +154,10 @@ export function AuthProvider({ children }) {
       setLoading(false);
       setInitialized(true);
       clearTimeout(bootstrapWatchdog);
-      return () => {
-        active = false;
-        isMountedRef.current = false;
-      };
+      return;
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    ({ data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!active) return;
         console.info('[Auth] onAuthStateChange', {
@@ -160,7 +178,7 @@ export function AuthProvider({ children }) {
 
         await runSessionFlow(session, `listener:${event}`);
       }
-    );
+    ));
 
     (async () => {
       try {
@@ -177,17 +195,19 @@ export function AuthProvider({ children }) {
         setLoading(false);
       }
     })();
+    })();
 
     return () => {
       active = false;
       isMountedRef.current = false;
       clearTimeout(bootstrapWatchdog);
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [runSessionFlow]);
 
   async function signIn(email, password) {
     setAuthError(null);
+    const supabase = await carregarSupabase();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -228,6 +248,7 @@ export function AuthProvider({ children }) {
           // Ignore storage errors
         }
       }
+      const supabase = await carregarSupabase();
       await supabase.auth.signOut();
       success = true;
     } catch (error) {
@@ -266,7 +287,8 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {initialized ? children : <AppShellSkeleton label="Restaurando sessão" />}
+      {/* Com usuário já validado no servidor, a tela renderiza no servidor; o cliente confirma a sessão em seguida. */}
+      {initialized || initialUser ? children : <AppShellSkeleton label="Restaurando sessão" />}
     </AuthContext.Provider>
   );
 }

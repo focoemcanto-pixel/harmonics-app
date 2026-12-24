@@ -3,7 +3,7 @@ import RegrasPageClient from '@/components/automacoes/RegrasPageClient';
 
 export default function RegrasPage() {
   return (
-    <AdminShell pageTitle="Regras de Automação" activeItem="automacoes">
+    <AdminShell pageTitle="Regras" activeItem="automacoes">
       <RegrasPageClient />
     </AdminShell>
   );

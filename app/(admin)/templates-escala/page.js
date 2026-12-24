@@ -4,9 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
-import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import TemplatesEscalaListaTab from '@/components/templates-escala/TemplatesEscalaListaTab';
 import TemplatesEscalaFormularioTab from '@/components/templates-escala/TemplatesEscalaFormularioTab';
 import { filterOperationalTeamContacts } from '@/lib/escalas/team-contacts';
@@ -546,19 +543,9 @@ export default function TemplatesEscalaPage() {
     { key: 'novo', label: editandoId ? 'Editar' : 'Novo' },
   ];
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={iniciarNovo}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white"
-    >
-      Novo
-    </button>
-  );
-
   if (carregando || workspaceLoading) {
     return (
-      <AdminShell pageTitle="Templates de escala" activeItem="escalas" mobileActions={mobileActions}>
+      <AdminShell pageTitle="Modelos de escala" activeItem="escalas">
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <p className="text-center text-[#64748b]">Carregando templates...</p>
         </section>
@@ -567,7 +554,7 @@ export default function TemplatesEscalaPage() {
   }
 
   return (
-    <AdminShell pageTitle="Templates de escala" activeItem="escalas" mobileActions={mobileActions}>
+    <AdminShell pageTitle="Modelos de escala" activeItem="escalas">
       <div className="space-y-5">
         {isFormationGuide ? (
           <section className="overflow-hidden rounded-[24px] border border-violet-200 bg-white shadow-[0_18px_54px_rgba(124,58,237,0.12)]" data-onboarding-tour="formation-template-guide">
@@ -654,51 +641,17 @@ export default function TemplatesEscalaPage() {
           </section>
         ) : null}
 
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Templates de escala"
-          subtitle="Cadastre formações padrão para sugerir automaticamente a equipe base de cada evento."
-          actions={
-            <button
-              type="button"
-              onClick={iniciarNovo}
-              className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
-            >
-              Novo template
-            </button>
-          }
-        />
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminSummaryCard label="Templates" value={resumo.total} helper="Formações cadastradas" />
-          <AdminSummaryCard label="Ativos" value={resumo.ativos} helper="Disponíveis para sugestão" tone="success" />
-          <AdminSummaryCard label="Inativos" value={resumo.inativos} helper="Ocultos da automação" tone="warning" />
-          <AdminSummaryCard label="Membros base" value={resumo.totalItens} helper="Itens nos templates" tone="accent" />
-        </div>
-
-        <div className="hidden md:block">
-          <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="flex flex-wrap gap-2">
-              {DESKTOP_TABS.map((tab) => {
-                const active = desktopTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setDesktopTab(tab.key)}
-                    className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                      active
-                        ? 'bg-[#0c0d12] text-white'
-                        : 'bg-transparent text-[#586174] hover:bg-[#f6f7f9]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="hx-titulo hidden md:block">Modelos de escala</h1>
+            <p className="text-[17px] leading-snug text-slate-500">{resumo.ativos} de {resumo.total} modelos ativos sugerem a equipe de cada evento.</p>
           </div>
-        </div>
+          <button type="button" className="hx-laca" onClick={iniciarNovo}>Novo modelo</button>
+        </header>
+
+        <div className={desktopTab === 'lista' ? 'hidden' : 'hidden md:block'}><div className="hx-chave" role="group" aria-label="Seções dos modelos">
+          {DESKTOP_TABS.map((tab) => <button key={tab.key} type="button" aria-pressed={desktopTab === tab.key} onClick={() => setDesktopTab(tab.key)}>{tab.label}</button>)}
+        </div></div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'lista' && (
@@ -735,8 +688,8 @@ export default function TemplatesEscalaPage() {
           )}
         </div>
 
-        <div className="md:hidden">
-          <AdminSegmentTabs items={mobileTabs} active={mobileTab} onChange={setMobileTab} />
+        <div className={mobileTab === 'lista' ? 'hidden' : 'md:hidden'}>
+          <div className="hx-chave" role="group" aria-label="Seções dos modelos">{mobileTabs.map((tab) => <button key={tab.key} type="button" aria-pressed={mobileTab === tab.key} onClick={() => setMobileTab(tab.key)}>{tab.label}</button>)}</div>
         </div>
 
         <div className="space-y-5 md:hidden">

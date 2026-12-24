@@ -1,23 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireWorkspaceAccess } from '@/lib/api/require-workspace-access';
-
-const ROLE_PERMISSIONS = {
-  owner: { modules: ['dashboard', 'eventos', 'contatos', 'convites', 'escalas', 'contratos', 'repertorios', 'sugestoes', 'automacoes', 'avaliacoes', 'pagamentos', 'usuarios'], can_manage_team: true, can_manage_automations: true, can_manage_finance: true, can_manage_contracts: true },
-  admin: { modules: ['dashboard', 'eventos', 'contatos', 'convites', 'escalas', 'contratos', 'repertorios', 'sugestoes', 'automacoes', 'avaliacoes', 'pagamentos', 'usuarios'], can_manage_team: true, can_manage_automations: true, can_manage_finance: true, can_manage_contracts: true },
-  financeiro: { modules: ['dashboard', 'contratos', 'pagamentos', 'contatos'], can_manage_team: false, can_manage_automations: false, can_manage_finance: true, can_manage_contracts: true },
-  operacional: { modules: ['dashboard', 'eventos', 'contatos', 'convites', 'escalas', 'repertorios', 'contratos'], can_manage_team: false, can_manage_automations: false, can_manage_finance: false, can_manage_contracts: false },
-  editor: { modules: ['dashboard', 'eventos', 'contatos', 'repertorios', 'sugestoes'], can_manage_team: false, can_manage_automations: false, can_manage_finance: false, can_manage_contracts: false },
-  viewer: { modules: ['dashboard', 'eventos', 'contatos', 'contratos', 'repertorios'], can_manage_team: false, can_manage_automations: false, can_manage_finance: false, can_manage_contracts: false },
-};
-
-function normalizeRole(value) {
-  return String(value || 'viewer').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-}
-
-function getPermissions(role) {
-  return ROLE_PERMISSIONS[normalizeRole(role)] || ROLE_PERMISSIONS.viewer;
-}
+import { getPermissions, normalizeRole } from '@/lib/api/role-permissions';
 
 function isMissingColumnError(error) {
   const code = String(error?.code || '').toLowerCase();

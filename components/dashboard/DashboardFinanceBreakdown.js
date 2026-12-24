@@ -108,7 +108,7 @@ export default function DashboardFinanceBreakdown({ summary }) {
       />
 
       <div className="mt-4 rounded-[24px] border border-[#eef2f7] bg-[linear-gradient(180deg,#fcfdff_0%,#f8fafc_100%)] p-4">
-        <div className="mt-5 flex gap-3 overflow-x-auto pb-2 md:hidden">
+        <div className="mt-5 flex gap-3 overflow-x-auto pb-2 md:hidden" tabIndex={0} role="region" aria-label="Composição financeira do mês">
           {rows.map((item) => (
             <div key={item.key} className="w-[86%] shrink-0">
               <BreakdownCard item={item} receitaContratada={receitaContratada} maxValue={maxValue} />

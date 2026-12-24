@@ -102,7 +102,7 @@ export default function DashboardRevenueChart({ events = [] }) {
         </div>
 
         <div className="mt-5 md:hidden">
-          <div className="flex gap-3 overflow-x-auto pb-2">
+          <div className="flex gap-3 overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Meses da evolução financeira">
             {series.map((item) => {
               const brutoHeight = Math.max(
                 16,
@@ -154,7 +154,7 @@ export default function DashboardRevenueChart({ events = [] }) {
           </div>
         </div>
 
-        <div className="mt-6 hidden overflow-x-auto md:block">
+        <div className="mt-6 hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="Tabela da evolução financeira">
           <div className="flex min-w-[560px] items-end gap-4">
             {series.map((item) => {
               const brutoHeight = Math.max(

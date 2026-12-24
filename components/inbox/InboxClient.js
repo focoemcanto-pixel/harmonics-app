@@ -9,7 +9,7 @@ const LIST_POLL_MS = 4000;
 const THREAD_POLL_MS = 3000;
 const FILTERS = [
   { key: 'all', label: 'Todas' },
-  { key: 'needs_human', label: 'Precisa de humano', counter: 'needs_human' },
+  { key: 'needs_human', label: 'Pedem você', counter: 'needs_human' },
   { key: 'unread', label: 'Não lidas', counter: 'unread' },
   { key: 'ai', label: 'Com a IA', counter: 'ai_open' },
   { key: 'human', label: 'Com a equipe' },
@@ -267,7 +267,7 @@ export default function InboxClient({ canAdmin = false }) {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-140px)] min-h-[520px] overflow-hidden rounded-3xl border border-slate-200 bg-white">
+    <div className="hx-radio flex h-[calc(100dvh-190px)] min-h-[480px] overflow-hidden md:h-[calc(100dvh-140px)]" data-aberta={selectedId || undefined}>
       <aside className={`${selectedId ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-slate-200 md:w-[360px]`}>
         <div className="space-y-2 border-b border-slate-100 p-3">
           <div className="flex items-center gap-2">
@@ -275,22 +275,14 @@ export default function InboxClient({ canAdmin = false }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar nome ou número"
+              aria-label="Buscar conversa"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-400"
             />
             {canAdmin ? <Link href="/inbox/inteligencia" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">IA</Link> : null}
             {canAdmin ? <Link href="/inbox/configuracoes" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">Config.</Link> : null}
           </div>
-          <div className="flex gap-1 overflow-x-auto pb-1">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFilter(f.key)}
-                className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${filter === f.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}
-              >
-                {f.label}{f.counter && counters[f.counter] ? ` (${counters[f.counter]})` : ''}
-              </button>
-            ))}
+          <div className="hx-radio-filtros" role="group" aria-label="Filtrar conversas">
+            {FILTERS.map((f) => <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}{f.counter && counters[f.counter] ? <b>{counters[f.counter]}</b> : null}</button>)}
           </div>
           {!notifyEnabled ? (
             <button type="button" onClick={enableNotifications} className="text-xs font-semibold text-violet-700">Ativar notificações do navegador</button>
@@ -330,7 +322,7 @@ export default function InboxClient({ canAdmin = false }) {
         ) : (
           <>
             <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
-              <button type="button" onClick={() => { setSelectedId(null); setDetail(null); }} className="md:hidden text-sm text-slate-600">←</button>
+              <button type="button" onClick={() => { setSelectedId(null); setDetail(null); }} className="hx-liga md:hidden" aria-label="Voltar às conversas">Voltar</button>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-slate-900">{conversation.contact_name || maskPhone(conversation.provider_chat_id)}</div>
                 <div className="text-xs text-slate-500">{maskPhone(conversation.provider_chat_id)}</div>
@@ -406,6 +398,7 @@ export default function InboxClient({ canAdmin = false }) {
 
             <form onSubmit={sendMessage} className="flex items-end gap-2 border-t border-slate-200 bg-white px-4 py-3">
               <textarea
+                aria-label="Mensagem"
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) sendMessage(e); }}

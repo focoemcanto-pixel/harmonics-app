@@ -97,7 +97,7 @@ export default function InboxSettingsClient() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-10">
-      <div className="flex gap-3"><Link href="/inbox" className="text-sm font-semibold text-violet-700">← Voltar ao Inbox</Link><Link href="/inbox/inteligencia" className="text-sm font-semibold text-slate-600">Inteligência Comercial</Link></div>
+      <div className="flex gap-3"><Link href="/inbox" className="hx-liga">Voltar às conversas</Link><Link href="/inbox/inteligencia" className="hx-liga">Inteligência comercial</Link></div>
 
       {g.kill_switch ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -105,8 +105,9 @@ export default function InboxSettingsClient() {
         </div>
       ) : null}
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-900">Pré-requisitos do servidor</h2>
+      <details className="hx-indice">
+        <summary>Pré-requisitos do servidor<small>{[g.webhook_secret_configured, g.verify_token_configured, g.encryption_configured, g.llm_configured, g.ai_enabled && !g.kill_switch].filter(Boolean).length} de 5 prontos</small></summary>
+        <div className="space-y-3 pb-4">
         <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
           <Check ok={g.webhook_secret_configured} label="META_APP_SECRET (assinatura do webhook)" />
           <Check ok={g.verify_token_configured} label="META_WEBHOOK_VERIFY_TOKEN" />
@@ -114,11 +115,13 @@ export default function InboxSettingsClient() {
           <Check ok={g.llm_configured} label="OPENAI_API_KEY (IA e transcrição)" />
           <Check ok={g.ai_enabled && !g.kill_switch} label="AI_INBOX_AI_ENABLED=true (liberação global)" />
         </ul>
-        <p className="mt-3 text-xs text-slate-500">URL do webhook na Meta: <code className="rounded bg-slate-100 px-1">{webhookUrl}</code> — campos: messages, smb_message_echoes, history, smb_app_state_sync.</p>
-      </section>
+        <p className="mt-3 text-xs text-slate-500">URL do webhook na Meta: <code className="break-all">{webhookUrl}</code> — campos: messages, smb_message_echoes, history, smb_app_state_sync.</p>
+        </div>
+      </details>
 
-      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-900">Canal WhatsApp Cloud API (Coexistence)</h2>
+      <details className="hx-indice">
+        <summary>Canal WhatsApp Cloud API<small>{isMetaTestNumber ? 'Número de teste' : coexistenceVerified && eligibilityIsRecent ? 'Coexistência confirmada' : 'Coexistência não confirmada'}</small></summary>
+        <div className="space-y-3 pb-4">
         <p className="text-xs text-slate-600">Na Coexistência, o número comercial continua no app WhatsApp Business. <strong>Atenção:</strong> a conexão inicial pela Meta pode desconectar aparelhos vinculados, incluindo a sessão do WaSender. Antes de ativar, faça backup, reconecte o WaSender e teste os convites/lembretes.</p>
         {isMetaTestNumber ? (
           <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -164,9 +167,10 @@ export default function InboxSettingsClient() {
             </span>
           ) : null}
         </div>
-      </section>
+        </div>
+      </details>
 
-      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">Assistente</h2>
           <label className="flex items-center gap-2 text-sm font-semibold">
@@ -197,8 +201,9 @@ export default function InboxSettingsClient() {
         </label>
       </section>
 
-      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-900">Custos, limites e retenção</h2>
+      <details className="hx-indice">
+        <summary>Custos, limites e retenção</summary>
+        <div className="space-y-3 pb-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {[
             ['daily_ai_reply_limit', 'Respostas/dia'],
@@ -215,7 +220,8 @@ export default function InboxSettingsClient() {
         {state.usage ? (
           <p className="text-xs text-slate-500">Hoje: {state.usage.day_replies} respostas · US$ {Number(state.usage.day_cost || 0).toFixed(4)} · Mês: US$ {Number(state.usage.month_cost || 0).toFixed(4)}</p>
         ) : null}
-      </section>
+        </div>
+      </details>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={saving} onClick={() => save()} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Salvando…' : 'Salvar'}</button>

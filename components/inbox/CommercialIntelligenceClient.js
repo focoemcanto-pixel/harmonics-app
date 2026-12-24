@@ -42,10 +42,10 @@ function Field({ label, children }) {
 
 function Card({ title, children, actions }) {
   return (
-    <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 text-slate-900">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-base font-bold text-slate-900">{title}</h2>{actions}</div>
-      {children}
-    </section>
+    <details className="hx-indice" open={title === 'Conhecimento' || undefined}>
+      <summary>{title}</summary>
+      <div className="space-y-3 pb-4">{actions}{children}</div>
+    </details>
   );
 }
 
@@ -574,11 +574,11 @@ export default function CommercialIntelligenceClient() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 pb-10">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/inbox" className="text-sm font-semibold text-violet-700">← Inbox</Link>
-        <Link href="/inbox/configuracoes" className="text-sm font-semibold text-slate-600">Canal e IA</Link>
+        <Link href="/inbox" className="hx-liga">Conversas</Link>
+        <Link href="/inbox/configuracoes" className="hx-liga">Canal e IA</Link>
       </div>
-      <div className="flex gap-1 overflow-x-auto pb-1">
-        {TABS.map((t) => <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${tab === t.key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'}`}>{t.label}</button>)}
+      <div className="hx-chave" role="group" aria-label="Seções da inteligência">
+        {TABS.map((t) => <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>{t.label}</button>)}
       </div>
       <Tab toast={toast} />
     </div>

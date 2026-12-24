@@ -4,15 +4,8 @@ import ContractRevisionPanel from '@/components/contracts/ContractRevisionPanel'
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminPill from '../admin/AdminPill';
+import { dia, mes } from '@/components/instrumento/datas';
 import { formatDateBR } from '../../lib/contratos/contratos-format';
-
-function buildContractTone(statusTone) {
-  if (statusTone === 'emerald') return 'border-emerald-200 bg-emerald-50';
-  if (statusTone === 'violet') return 'border-violet-200 bg-violet-50';
-  if (statusTone === 'blue') return 'border-sky-200 bg-sky-50';
-  if (statusTone === 'amber') return 'border-amber-200 bg-amber-50';
-  return 'border-slate-200 bg-slate-50';
-}
 
 function truncateToken(token) {
   if (!token) return '-';
@@ -112,10 +105,10 @@ function ContractPreviewModal({ item, open, onClose }) {
 }
 
 export default function ContractCard({ item, onCopyLink, onDeleteContract, selected, onToggleSelect }) {
-  const cardTone = buildContractTone(item.statusTone);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [openingPdf, setOpeningPdf] = useState(false);
 
+  const assinado = Boolean(item.assinadoEm) || item.statusTone === 'emerald';
   const hasLink = !!String(item?.linkContrato || '').trim();
   const hasToken = !!String(item?.token || '').trim();
   const hasPrecontract = !!String(item?.precontractId || '').trim();
@@ -157,68 +150,22 @@ export default function ContractCard({ item, onCopyLink, onDeleteContract, selec
 
   return (
     <>
-      <div className={`rounded-[26px] border p-5 shadow-[0_8px_22px_rgba(17,24,39,0.04)] ${cardTone}`}>
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0">
-            <label className="inline-flex items-center gap-2 text-[12px] font-black text-[#0f172a]">
-              <input type="checkbox" checked={!!selected} onChange={() => onToggleSelect?.(item.stableId || item.precontractId)} />
-              Selecionar
-            </label>
-            <div className="text-[22px] font-black tracking-[-0.03em] text-[#0f172a]">{item.clienteNome}</div>
-            <div className="mt-1 text-[14px] font-semibold text-[#64748b]">{item.eventoTitulo}</div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <AdminPill tone={item.statusTone}>{item.statusLabel}</AdminPill>
-            <AdminPill tone={item.contractModelTone || 'default'}>{item.contractModelLabel || 'Docs'}</AdminPill>
-            {item.assinadoEm ? <AdminPill tone="emerald">Assinado em {formatDateBR(item.assinadoEm)}</AdminPill> : null}
-            {!item.assinadoEm && item.visualizado ? <AdminPill tone="blue">Visualizado</AdminPill> : null}
-            {!item.assinadoEm && !item.visualizado ? <AdminPill tone="amber">Não visualizado</AdminPill> : null}
-          </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[1.35fr_1fr]">
-          <div className="rounded-[22px] border border-white/70 bg-white/80 p-4 backdrop-blur">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Evento</div>
-                <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{item.eventoTipo || 'Evento'}</div>
-              </div>
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Data</div>
-                <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{formatDateBR(item.dataEvento)}</div>
-              </div>
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Local</div>
-                <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{item.localEvento || '-'}</div>
-              </div>
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">WhatsApp</div>
-                <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{item.whatsapp || '-'}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[22px] border border-white/70 bg-white/80 p-4 backdrop-blur">
-            <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Token</div>
-              <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{truncateToken(item.token)}</div>
-            </div>
-            <div className="mt-4">
-              <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Enviado em</div>
-              <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{formatDateBR(item.enviadoEm)}</div>
-            </div>
-            <div className="mt-4">
-              <div className="text-[11px] font-black uppercase tracking-[0.08em] text-[#64748b]">Assinado em</div>
-              <div className="mt-1 text-[14px] font-semibold text-[#0f172a]">{formatDateBR(item.assinadoEm)}</div>
-            </div>
-          </div>
-        </div>
-
+      <li className="hx-pasta" data-tom={assinado ? 'emerald' : item.visualizado ? 'blue' : 'amber'}>
+        {onToggleSelect ? <input type="checkbox" aria-label={`Selecionar contrato de ${item.clienteNome}`} checked={!!selected} onChange={() => onToggleSelect(item.stableId || item.precontractId)} /> : null}
+        <details name="contratos">
+          <summary>
+            <time>{item.dataEvento ? <><b>{dia(item.dataEvento)}</b>{mes(item.dataEvento)}{String(item.dataEvento).slice(0, 4) !== String(new Date().getFullYear()) ? ` ${String(item.dataEvento).slice(2, 4)}` : ''}</> : 'Sem data'}</time>
+            <span className="min-w-0"><b>{item.clienteNome}</b><small>{[item.eventoTipo, item.localEvento].filter(Boolean).join(', ') || (item.eventoTitulo === 'Contrato' ? 'Local a definir' : item.eventoTitulo)}</small></span>
+            <em>{assinado ? 'Assinado' : item.visualizado ? 'Visto' : 'Não visto'}</em>
+          </summary>
+          <div className="hx-pasta-corpo">
+        <dl className="hx-dados">
+          {[['Situação', item.statusLabel], ['Modelo', item.contractModelLabel || 'Docs'], ['Enviado em', formatDateBR(item.enviadoEm)], ['Assinado em', formatDateBR(item.assinadoEm)], ['WhatsApp', item.whatsapp || '-'], ['Token', truncateToken(item.token)]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+        </dl>
         {item.pendingRevision ? <p className="mt-3 rounded-xl bg-amber-100 p-3 text-sm font-bold text-amber-900">Revisão {item.pendingRevision.version} pendente de assinatura. A versão assinada anterior continua vigente.</p> : null}
         {item.financialReviewRequired ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Valor alterado por revisão assinada. Conferir parcelas no financeiro; nenhuma cobrança foi criada automaticamente.</p> : null}
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" onClick={handleOpenPreview} className="rounded-[16px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white shadow-[0_10px_24px_rgba(124,58,237,0.22)]">Preview</button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={handleOpenPreview} className="rounded-[16px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white shadow-[0_10px_24px_rgba(124,58,237,0.22)]">Ver contrato</button>
 
           {item.assinadoEm && hasContractId && item.statusRaw !== 'cancelled' ? <ContractRevisionPanel contractId={item.contractId} /> : null}
           {hasPrecontract && !item.assinadoEm && item.statusRaw !== 'cancelled' ? <Link href={editPrecontractHref} className="rounded-[16px] border border-violet-200 bg-white px-4 py-3 text-[14px] font-black text-violet-700 shadow-[0_10px_24px_rgba(124,58,237,0.08)]">Editar contrato</Link> : null}
@@ -245,7 +192,9 @@ export default function ContractCard({ item, onCopyLink, onDeleteContract, selec
             </button>
           ) : null}
         </div>
-      </div>
+          </div>
+        </details>
+      </li>
 
       {previewOpen ? <ContractPreviewModal item={item} open={previewOpen} onClose={() => setPreviewOpen(false)} /> : null}
     </>

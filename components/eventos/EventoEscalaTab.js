@@ -477,7 +477,7 @@ function SearchResultCard({ contact, onAdd }) {
   );
 }
 
-export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
+export default function EventoEscalaTab({ eventId, hideFinancial = false, renderTela = null }) {
   const [evento, setEvento] = useState(null);
   const [serviceSpecs, setServiceSpecs] = useState(null);
   const [contatos, setContatos] = useState([]);
@@ -587,7 +587,16 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false }) {
         (template) => !template?.workspace_id || !eventWorkspaceId || String(template.workspace_id) === eventWorkspaceId
       );
       const templateItemsRespData = Array.isArray(templateItemsResp?.data) ? templateItemsResp.data : [];
-      const contatosMap = new Map(contatosData.map((contact) => [String(contact.id), contact]));
+      // Inclui quem está na escala com contato inativo: precisa aparecer para não ser removido ao salvar.
+      const contatosMap = new Map(
+        [
+          ...(Array.isArray(bootstrap?.scaleContacts) ? bootstrap.scaleContacts : []).map((contact) => ({
+            ...contact,
+            name: contact?.is_active === false ? `${contact.name} (inativo)` : contact?.name,
+          })),
+          ...contatosData,
+        ].map((contact) => [String(contact.id), contact])
+      );
       const templateItemsByTemplateId = new Map();
       templateItemsRespData.forEach((item) => {
         const key = String(item?.template_id || '');
@@ -1194,6 +1203,20 @@ async function salvarEEnviarConvites() {
     }
   }
 }
+
+  // O Admin desenha a própria tela com este mesmo estado e estas mesmas ações.
+  // Sem renderTela (portal de membros), nada muda.
+  if (renderTela) {
+    return renderTela({
+      eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs,
+      instrumentos: safeInstrumentos, equipe: escalaOrdenadaPreview, equipeSalva: escalaSalvaSegura, equipeLocal: escalaLocalSegura,
+      resumo: resumoStatus, diferenca: diffResumo, templateSugerido, itensTemplate: itensTemplateSugerido, outrasSugestoes: safeOutrasSugestoes,
+      formatarTemplate: formatTemplateDisplay, repertorioLabel, abertoLabel: hideFinancial ? '' : formatMoney(evento?.open_amount),
+      busca, setBusca, contatos: safeContatos, contatosFiltrados, sugeridos: suggestedContacts, etiquetaDe: getContactTagText,
+      disponibilidadeAtiva: availabilityEnabled,
+      acoes: { iniciarEdicao, aplicarTemplateSugerido, cancelarEdicao, adicionarMusico, removerMusico, atualizarItem, salvarEscala, salvarEEnviarConvites },
+    });
+  }
 
   if (carregando) {
     return (

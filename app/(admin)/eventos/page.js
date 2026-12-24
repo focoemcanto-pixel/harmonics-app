@@ -1,41 +1,30 @@
 'use client';
 
-import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
-import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { generatePrecontractFromEvent } from '@/lib/contracts/generate-precontract-from-event';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
-import AdminSectionTitle from '@/components/admin/AdminSectionTitle';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
-import AdminEventCard from '@/components/admin/AdminEventCard';
-import { Field, Input, Select } from '@/components/admin/AdminFormPrimitives';
-import Pill from '@/components/admin/AdminPill';
 import AppModal from '@/components/ui/AppModal';
 import { useAppToast } from '@/components/ui/ToastProvider';
 import { useConfirm } from '@/hooks/useConfirm';
 import { isPlanBlock, offerUpgrade } from '@/lib/billing/upgrade-prompt';
-import EventosOperacaoTab from '@/components/eventos/EventosOperacaoTab';
-import EventosResumoTab from '@/components/eventos/EventosResumoTab';
+import FolhinhaAgenda from '@/components/eventos/FolhinhaAgenda';
+import BulkActionBar from '@/components/ui/BulkActionBar';
 import EventosPricingTab from '@/components/eventos/EventosPricingTab';
 import EventosFormularioTab from '@/components/eventos/EventosFormularioTab';
 import {
   isContratoPendente,
   isFinanceiroPendente,
   isRascunho,
-  getOperacaoAlert,
   getQuickActions,
-  getOperacaoPrimaryAction,
 } from '@/lib/eventos/eventos-operacao';
 import {
   toNumber,
   formatMoney,
   cleanPhone,
   formatPhoneDisplay,
-  formatDateBR,
   getMonthKey,
   formatMonthYearLabel,
 } from '@/lib/eventos/eventos-format';
@@ -58,10 +47,6 @@ import {
   isPastEvent,
   isTodayEvent,
   isUpcomingEvent,
-  getTimelineLabel,
-  getOperationalTone,
-  getToneClasses,
-  getPriorityBannerClasses,
 } from '@/lib/eventos/eventos-ui';
 
 const EVENT_TYPES = [
@@ -84,11 +69,11 @@ const FORMATIONS = [
 
 const VIEW_MODES = ['Mês atual', 'Todos', 'Realizados'];
 const SORT_MODES = ['Data do evento', 'Data de adição'];
+// Calendário e Preços trocam a vista; "Novo evento" é a ação e fica por último, como tecla.
 const DESKTOP_TABS = [
-  { key: 'visao', label: 'Visão geral' },
-  { key: 'operacao', label: 'Operação' },
-  { key: 'evento', label: 'Novo / Editar' },
+  { key: 'visao', label: 'Calendário' },
   { key: 'precos', label: 'Preços' },
+  { key: 'evento', label: 'Novo evento' },
 ];
 const ADMIN_LIST_LIMIT = 100;
 const EVENTS_SELECT_FIELDS =
@@ -494,7 +479,6 @@ export default function EventosPage() {
   const [valorPagamento, setValorPagamento] = useState('');
   const [salvandoPagamentoId, setSalvandoPagamentoId] = useState(null);
   const [ultimoPagamentoAtualizadoId, setUltimoPagamentoAtualizadoId] = useState(null);
-  const [contratoAbertoId, setContratoAbertoId] = useState(null);
   const [gerandoContratoId, setGerandoContratoId] = useState(null);
   const [excluindoEventoId, setExcluindoEventoId] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -536,7 +520,7 @@ export default function EventosPage() {
   const [form, setForm] = useState(getInitialForm());
   const [mobileTab, setMobileTab] = useState('resumo');
   const [desktopTab, setDesktopTab] = useState('visao');
-  const safeMobileTab = ['resumo', 'evento', 'lista', 'precos'].includes(mobileTab)
+  const safeMobileTab = ['resumo', 'evento', 'precos'].includes(mobileTab)
     ? mobileTab
     : 'lista';
   const currentParamsValue = searchParams.toString();
@@ -1900,30 +1884,6 @@ export default function EventosPage() {
     });
   }, [eventosFiltrados, contractsByEventId]);
 
-  const eventosOperacionaisFiltrados = useMemo(() => {
-    switch (operacaoFiltro) {
-      case 'contrato':
-        return eventosOperacionais.filter((ev) =>
-          isContratoPendente(ev, contractsByEventId)
-        );
-
-      case 'financeiro':
-        return eventosOperacionais.filter((ev) => isFinanceiroPendente(ev));
-
-      case 'proximos':
-        return eventosOperacionais.filter((ev) =>
-          isUpcomingEvent(ev.event_date, 7)
-        );
-
-      case 'rascunhos':
-        return eventosOperacionais.filter((ev) => isRascunho(ev));
-
-      case 'todos':
-      default:
-        return eventosOperacionais;
-    }
-  }, [operacaoFiltro, eventosOperacionais, contractsByEventId]);
-
   const resumoOperacao = useMemo(() => {
     const financeiros = eventosOperacionais.filter((ev) =>
       isFinanceiroPendente(ev)
@@ -1999,262 +1959,37 @@ export default function EventosPage() {
   }, [eventosFiltrados]);
 
   const mobileTabs = [
-    { key: 'resumo', label: 'Resumo' },
-    { key: 'evento', label: editandoId ? 'Editar' : 'Novo evento' },
-    { key: 'lista', label: 'Lista' },
+    { key: 'resumo', label: 'Calendário' },
     { key: 'precos', label: 'Preços' },
+    { key: 'evento', label: editandoId ? 'Editar' : 'Novo evento' },
   ];
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={() => setMobileTab('evento')}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white"
-    >
-      Novo
-    </button>
+
+  const agenda = (
+    <FolhinhaAgenda
+      eventos={eventos}
+      filtrados={eventosFiltrados}
+      agrupados={eventosAgrupados}
+      resumo={resumo}
+      resumoOperacao={resumoOperacao}
+      filtros={{ busca, setBusca, viewMode, setViewMode, monthFilter, onMes: handleMonthFilterChange, sortMode, setSortMode, meses: availableMonthOptions, VIEW_MODES, SORT_MODES, operacaoFiltro, setOperacaoFiltro }}
+      selecao={{ limpar: limparSelecaoEventos, todos: toggleSelecionarTodosVisiveis, todosMarcados: allVisibleSelected }}
+      op={{
+        contractsByEventId, scaleSummaryByEventId, selectedEventIdsSet, toggleEventoSelecionado,
+        guiaId: isCleanupGuideActive ? String(cleanupGuideEventId || '') : '',
+        isContratoPendente, isFinanceiroPendente, isUpcomingEvent, isRascunho, getQuickActions,
+        formatMoney, formatPhoneDisplay,
+        iniciarEdicao, solicitarExclusaoEvento, abrirEscala, abrirContratoRapido, copiarLinkContrato, confirmarRapido,
+        gerandoContratoId, excluindoEventoId,
+        salvarPagamento, pagamentoAbertoId, setPagamentoAbertoId, valorPagamento, setValorPagamento, salvandoPagamentoId, ultimoPagamentoAtualizadoId,
+      }}
+    />
   );
-
-  function renderLista() {
-    return (
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-        <AdminSectionTitle
-          title={EVENTOS_LIST_TITLE}
-          subtitle={EVENTOS_LIST_SUBTITLE}
-        />
-
-        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por cliente, local, formação..."
-          />
-
-          <Select value={viewMode} onChange={(e) => setViewMode(e.target.value)}>
-            {VIEW_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
-              </option>
-            ))}
-          </Select>
-
-          <Select value={monthFilter} onChange={(e) => handleMonthFilterChange(e.target.value)}>
-            <option value="all">Todos os meses</option>
-            {availableMonthOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-
-          <Select value={sortMode} onChange={(e) => setSortMode(e.target.value)}>
-            {SORT_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="mb-5 flex flex-col gap-3 rounded-[20px] border border-[#e4e7ec] bg-[#f8fafc] p-4 md:flex-row md:items-center md:justify-between">
-          <label className="inline-flex items-center gap-3 text-[13px] font-black text-[#334155]">
-            <input
-              type="checkbox"
-              checked={allVisibleSelected}
-              onChange={(event) => toggleSelecionarTodosVisiveis(event.target.checked)}
-              className="h-4 w-4 rounded border-[#cbd5e1] text-violet-600 focus:ring-violet-500"
-            />
-            Selecionar todos os visíveis ({eventosFiltrados.length})
-          </label>
-
-          {selectedEventIds.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 md:justify-end">
-              <span className="rounded-[14px] bg-white px-3 py-2 text-[12px] font-black text-[#334155]">
-                {selectedEventIds.length} selecionado(s)
-              </span>
-              <button
-                type="button"
-                onClick={limparSelecaoEventos}
-                className="rounded-[14px] border border-[#e4e7ec] bg-white px-3 py-2 text-[12px] font-black text-[#0f172a]"
-              >
-                Limpar seleção
-              </button>
-              <button
-                type="button"
-                onClick={abrirConfirmacaoExclusaoEmMassa}
-                disabled={bulkDeleting}
-                className="rounded-[14px] bg-red-600 px-3 py-2 text-[12px] font-black text-white shadow-[0_10px_22px_rgba(220,38,38,0.22)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Excluir selecionados
-              </button>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="space-y-4">
-          {eventosFiltrados.length === 0 && eventos.length === 0 && !carregando ? (
-            <SmartEmptyState
-              icon="🎶"
-              eyebrow="Agenda"
-              title="Nenhum evento ainda"
-              description="Crie seu primeiro evento para organizar data, local, formação, valores e a escala dos músicos em um só lugar."
-              primaryHref="/eventos/novo"
-              primaryLabel="Criar primeiro evento"
-              secondaryHref="/pre-contratos"
-              secondaryLabel="Enviar um pré-contrato"
-            />
-          ) : eventosFiltrados.length === 0 ? (
-            <div className="rounded-[20px] bg-[#f8fafc] px-4 py-5 text-[14px] font-semibold text-[#64748b]">
-              Nenhum evento encontrado.
-            </div>
-          ) : (
-            <>
-              {eventosAgrupados.proximos.length > 0 ? (
-                <div className="mb-1">
-                  <h3 className="text-[14px] font-black text-[#0f172a] md:text-[15px]">Próximos eventos</h3>
-                </div>
-              ) : null}
-
-              {eventosAgrupados.proximos.map((ev) => {
-              const timeline = getTimelineLabel(ev.event_date);
-              const contractInfo = contractsByEventId.get(String(ev.id));
-              const scaleSummary = scaleSummaryByEventId.get(String(ev.id)) || {
-                totalMusicians: 0,
-                confirmedMusicians: 0,
-              };
-
-              return (
-               <AdminEventCard
-  key={ev.id}
-  id={ev.id}
-  cliente={ev.client_name}
-  tipo={ev.event_type || 'Evento'}
-  data={formatDateBR(ev.event_date)}
-  hora={normalizeTimeStrict(ev.event_time) || '-'}
-  local={ev.location_name || '-'}
-  formacao={ev.formation || '-'}
-  receptivo={ev.reception_hours ? `${ev.reception_hours}h` : 'Não'}
-  antesala={
-    ev.has_antesala
-      ? ev.antesala_duration_minutes
-        ? `${ev.antesala_duration_minutes} min`
-        : 'Incluída'
-      : ev.antesala_requested_by_client
-      ? 'Solicitada'
-      : 'Não'
-  }
-  temSom={!!ev.has_sound}
-  whatsappNome={ev.whatsapp_name || '-'}
-  whatsappNumero={formatPhoneDisplay(ev.whatsapp_phone)}
-  observacoes={ev.observations}
-  valorAcertado={formatMoney(ev.agreed_amount)}
-  valorPago={formatMoney(ev.paid_amount)}
-  valorAberto={formatMoney(ev.open_amount)}
-  lucroFinal={formatMoney(ev.profit_amount)}
-  paymentStatus={ev.payment_status || 'Pendente'}
-  operationalStatus={ev.status || 'Rascunho'}
-  timelineText={timeline.text}
-  timelineTone={timeline.tone}
-  event={ev}
-  onboardingHighlight={isCleanupGuideActive && String(cleanupGuideEventId || '') === String(ev.id)}
-  totalMusicians={scaleSummary.totalMusicians}
-  confirmedMusicians={scaleSummary.confirmedMusicians}
-  contractLabel={contractInfo?.label || 'Sem contrato'}
-  contractTone={contractInfo?.tone || 'default'}
-  contractLink={contractInfo?.link || ''}
-  onEdit={() => iniciarEdicao(ev)}
-  onDelete={() => solicitarExclusaoEvento(ev)}
-  onOpenEscala={() => abrirEscala(ev)}
-  onOpenContract={() => abrirContratoRapido(ev)}
-  onCopyContractLink={() => copiarLinkContrato(ev)}
-  gerandoContrato={gerandoContratoId === ev.id}
-  excluindo={excluindoEventoId === ev.id}
-  selectable
-  selected={selectedEventIdsSet.has(String(ev.id))}
-  onToggleSelect={(checked) => toggleEventoSelecionado(ev.id, checked)}
-/>
-              );
-            })}
-
-              {eventosAgrupados.realizados.length > 0 ? (
-                <div className="mt-2 rounded-[16px] border border-emerald-200 bg-emerald-50/50 px-3 py-2 md:px-4 md:py-3">
-                  <h3 className="text-[13px] font-black uppercase tracking-[0.06em] text-emerald-800 md:text-[14px]">Realizados</h3>
-                  <p className="text-[11px] font-semibold text-emerald-700 md:text-[12px]">Eventos já executados</p>
-                </div>
-              ) : null}
-
-              {eventosAgrupados.realizados.map((ev) => {
-              const timeline = getTimelineLabel(ev.event_date);
-              const contractInfo = contractsByEventId.get(String(ev.id));
-              const scaleSummary = scaleSummaryByEventId.get(String(ev.id)) || {
-                totalMusicians: 0,
-                confirmedMusicians: 0,
-              };
-
-              return (
-               <AdminEventCard
-  key={ev.id}
-  id={ev.id}
-  cliente={ev.client_name}
-  tipo={ev.event_type || 'Evento'}
-  data={formatDateBR(ev.event_date)}
-  hora={normalizeTimeStrict(ev.event_time) || '-'}
-  local={ev.location_name || '-'}
-  formacao={ev.formation || '-'}
-  receptivo={ev.reception_hours ? `${ev.reception_hours}h` : 'Não'}
-  antesala={
-    ev.has_antesala
-      ? ev.antesala_duration_minutes
-        ? `${ev.antesala_duration_minutes} min`
-        : 'Incluída'
-      : ev.antesala_requested_by_client
-      ? 'Solicitada'
-      : 'Não'
-  }
-  temSom={!!ev.has_sound}
-  whatsappNome={ev.whatsapp_name || '-'}
-  whatsappNumero={formatPhoneDisplay(ev.whatsapp_phone)}
-  observacoes={ev.observations}
-  valorAcertado={formatMoney(ev.agreed_amount)}
-  valorPago={formatMoney(ev.paid_amount)}
-  valorAberto={formatMoney(ev.open_amount)}
-  lucroFinal={formatMoney(ev.profit_amount)}
-  paymentStatus={ev.payment_status || 'Pendente'}
-  operationalStatus={ev.status || 'Rascunho'}
-  timelineText={timeline.text}
-  timelineTone={timeline.tone}
-  event={ev}
-  onboardingHighlight={isCleanupGuideActive && String(cleanupGuideEventId || '') === String(ev.id)}
-  totalMusicians={scaleSummary.totalMusicians}
-  confirmedMusicians={scaleSummary.confirmedMusicians}
-  contractLabel={contractInfo?.label || 'Sem contrato'}
-  contractTone={contractInfo?.tone || 'default'}
-  contractLink={contractInfo?.link || ''}
-  onEdit={() => iniciarEdicao(ev)}
-  onDelete={() => solicitarExclusaoEvento(ev)}
-  onOpenEscala={() => abrirEscala(ev)}
-  onOpenContract={() => abrirContratoRapido(ev)}
-  onCopyContractLink={() => copiarLinkContrato(ev)}
-  gerandoContrato={gerandoContratoId === ev.id}
-  excluindo={excluindoEventoId === ev.id}
-  selectable
-  selected={selectedEventIdsSet.has(String(ev.id))}
-  onToggleSelect={(checked) => toggleEventoSelecionado(ev.id, checked)}
-/>
-              );
-            })}
-            </>
-          )}
-        </div>
-      </section>
-    );
-  }
 
   if (carregando) {
     return (
       <AdminShell
-        pageTitle="Eventos"
-        mobileActions={mobileActions}
+        pageTitle="Agenda"
         activeItem="eventos"
       >
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -2266,8 +2001,7 @@ export default function EventosPage() {
 
   return (
     <AdminShell
-      pageTitle="Eventos"
-      mobileActions={mobileActions}
+      pageTitle="Agenda"
       activeItem="eventos"
     >
       <div className="space-y-5">
@@ -2305,125 +2039,14 @@ export default function EventosPage() {
           onCancel={() => setBulkDeleteDialogOpen(false)}
           onConfirm={confirmarExclusaoEmMassa}
         />
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Eventos"
-          subtitle="Crie, acompanhe e gerencie eventos com visão operacional e financeira."
-          actions={
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setDesktopTab('precos');
-                  setMobileTab('precos');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="rounded-[18px] border border-[#e4e7ec] bg-white px-5 py-4 text-[14px] font-black text-[#0f172a]"
-              >
-                Preços automáticos
-              </button>
+        <header className="hidden flex-wrap items-end justify-between gap-3 md:flex">
+          <h1 className="hx-titulo">Agenda</h1>
+        </header>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setEditandoId(null);
-                  setForm(getInitialForm());
-                  setDesktopTab('evento');
-                  setMobileTab('evento');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
-              >
-                Novo evento
-              </button>
-            </div>
-          }
-        />
-
-        <div className="hidden md:block">
-          <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="flex flex-wrap gap-2">
-              {DESKTOP_TABS.map((tab) => {
-                const active = desktopTab === tab.key;
-
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setDesktopTab(tab.key)}
-                    className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                      active
-                        ? 'bg-[#0c0d12] text-white'
-                        : 'bg-transparent text-[#586174] hover:bg-[#f6f7f9]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <div className="hx-agenda-teclas hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
-          {desktopTab === 'visao' && (
-            <>
-              <EventosResumoTab
-                resumo={resumo}
-                resumoOperacao={resumoOperacao}
-                eventosFiltrados={eventosFiltrados}
-                setDesktopTab={setDesktopTab}
-                setMobileTab={setMobileTab}
-                setOperacaoFiltro={setOperacaoFiltro}
-                iniciarEdicao={iniciarEdicao}
-                formatDateBR={formatDateBR}
-                getTimelineLabel={getTimelineLabel}
-              />
-              {renderLista()}
-            </>
-          )}
-
-          {desktopTab === 'operacao' && (
-           <EventosOperacaoTab
-  eventosOperacionais={eventosOperacionais}
-  eventosOperacionaisFiltrados={eventosOperacionaisFiltrados}
-  resumoOperacao={resumoOperacao}
-  operacaoFiltro={operacaoFiltro}
-  setOperacaoFiltro={setOperacaoFiltro}
-  contractsByEventId={contractsByEventId}
-  contratoAbertoId={contratoAbertoId}
-  setContratoAbertoId={setContratoAbertoId}
-  iniciarEdicao={iniciarEdicao}
-  confirmarRapido={confirmarRapido}
-  salvarPagamento={salvarPagamento}
-  pagamentoAbertoId={pagamentoAbertoId}
-  setPagamentoAbertoId={setPagamentoAbertoId}
-  valorPagamento={valorPagamento}
-  setValorPagamento={setValorPagamento}
-  salvandoPagamentoId={salvandoPagamentoId}
-  ultimoPagamentoAtualizadoId={ultimoPagamentoAtualizadoId}
-  setDesktopTab={setDesktopTab}
-  setMobileTab={setMobileTab}
-  getContractStatus={getContractStatus}
-  getOperacaoAlert={getOperacaoAlert}
-  getQuickActions={getQuickActions}
-  getOperacaoPrimaryAction={getOperacaoPrimaryAction}
-  isContratoPendente={isContratoPendente}
-  isFinanceiroPendente={isFinanceiroPendente}
-  isUpcomingEvent={isUpcomingEvent}
-  isRascunho={isRascunho}
-  getTimelineLabel={getTimelineLabel}
-  getOperationalTone={getOperationalTone}
-  getPaymentTone={getPaymentTone}
-  getPriorityBannerClasses={getPriorityBannerClasses}
-  formatMoney={formatMoney}
-  formatDateBR={formatDateBR}
-  formatPhoneDisplay={formatPhoneDisplay}
-  onOpenContract={abrirContratoRapido}
-  onCopyContractLink={copiarLinkContrato}
-  gerandoContratoId={gerandoContratoId}
-/>
-          )}
+          {desktopTab === 'visao' && agenda}
 
           {desktopTab === 'evento' && (
             <EventosFormularioTab
@@ -2451,7 +2074,7 @@ export default function EventosPage() {
           )}
         </div>
 
-        <div className="md:hidden">
+        <div className="hx-agenda-teclas md:hidden">
           <AdminSegmentTabs
             items={mobileTabs}
             active={safeMobileTab}
@@ -2460,19 +2083,7 @@ export default function EventosPage() {
         </div>
 
         <div className="space-y-5 md:hidden">
-          {safeMobileTab === 'resumo' && (
-            <EventosResumoTab
-              resumo={resumo}
-              resumoOperacao={resumoOperacao}
-              eventosFiltrados={eventosFiltrados}
-              setDesktopTab={setDesktopTab}
-              setMobileTab={setMobileTab}
-              setOperacaoFiltro={setOperacaoFiltro}
-              iniciarEdicao={iniciarEdicao}
-              formatDateBR={formatDateBR}
-              getTimelineLabel={getTimelineLabel}
-            />
-          )}
+          {safeMobileTab === 'resumo' && agenda}
 
           {safeMobileTab === 'evento' && (
             <EventosFormularioTab
@@ -2495,14 +2106,12 @@ export default function EventosPage() {
             />
           )}
 
-          {safeMobileTab === 'lista' && renderLista()}
-
           {safeMobileTab === 'precos' && (
             <EventosPricingTab pricing={pricing} setPricing={setPricing} salvarCustosPadrao={salvarPricing} salvando={salvando} />
           )}
         </div>
       </div>
-
+      <BulkActionBar selectedCount={selectedEventIds.length} label="eventos" deleting={bulkDeleting} onClear={limparSelecaoEventos} onDelete={abrirConfirmacaoExclusaoEmMassa} />
     </AdminShell>
   );
 }

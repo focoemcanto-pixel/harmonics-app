@@ -1,13 +1,12 @@
 'use client';
 
+import { costFormFromEvent, resolveEventCosts } from '@/lib/payments/event-costs';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSectionTitle from '@/components/admin/AdminSectionTitle';
 import DeleteConfirmModal from '@/components/ui/DeleteConfirmModal';
 import PaymentProofSignedButton from '@/components/payments/PaymentProofSignedButton';
 import BulkActionBar from '@/components/ui/BulkActionBar';
@@ -47,18 +46,11 @@ function normalizePaymentStatus(status, paidAmount, openAmount, agreedAmount) {
 function normalizeEntryStatus(status) {
   const raw = String(status || '').trim().toLowerCase();
   if (raw === 'confirmed' || raw === 'confirmado') return 'Confirmado';
+  if (raw === 'paid' || raw === 'pago') return 'Pago';
   if (raw === 'cancelled' || raw === 'cancelado') return 'Cancelado';
   if (raw === 'em_analise' || raw === 'analysis' || raw === 'analyzing') return 'Em análise';
   if (raw === 'pending' || raw === 'pendente') return 'Pendente';
   return status || 'Pendente';
-}
-
-function getPaymentTone(status) {
-  const s = String(status || '').trim().toLowerCase();
-  if (s === 'pago') return 'emerald';
-  if (s === 'parcial') return 'amber';
-  if (s === 'pendente') return 'red';
-  return 'slate';
 }
 
 function isPastDate(dateValue) {
@@ -87,85 +79,11 @@ function getPaymentVisualState(item) {
 
 function getEntryTone(status) {
   const s = String(status || '').trim().toLowerCase();
-  if (s === 'confirmado') return 'emerald';
+  if (s === 'confirmado' || s === 'pago') return 'emerald';
   if (s === 'cancelado') return 'red';
   if (s === 'em análise') return 'blue';
   if (s === 'pendente') return 'amber';
   return 'slate';
-}
-
-function getToneClasses(tone) {
-  switch (tone) {
-    case 'emerald':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-700';
-    case 'amber':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'red':
-      return 'border-red-200 bg-red-50 text-red-700';
-    case 'violet':
-      return 'border-violet-200 bg-violet-50 text-violet-700';
-    case 'blue':
-      return 'border-sky-200 bg-sky-50 text-sky-700';
-    default:
-      return 'border-slate-200 bg-slate-100 text-slate-700';
-  }
-}
-
-function PaymentPill({ tone = 'slate', children }) {
-  return (
-    <span
-      className={`rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] ${getToneClasses(
-        tone
-      )}`}
-    >
-      {children}
-    </span>
-  );
-}
-
-function MetricTooltip({ text }) {
-  return (
-    <span
-      title={text}
-      aria-label={text}
-      className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-current/30 text-[10px] font-black opacity-70"
-    >
-      ?
-    </span>
-  );
-}
-
-function FinanceMetricCard({
-  label,
-  value,
-  tooltip,
-  tone = 'neutral',
-  highlight = false,
-}) {
-  const tones = {
-    neutral: 'text-slate-900',
-    revenue: 'text-blue-700',
-    received: 'text-emerald-700',
-    open: 'text-amber-700',
-    costs: 'text-rose-700',
-    profit: 'text-violet-700',
-  };
-
-  return (
-    <article
-      className={`rounded-2xl border border-[#e5e7eb] bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.04)] transition-transform duration-200 hover:scale-[1.02] ${
-        highlight ? 'min-w-[320px] md:min-w-0 md:col-span-2 xl:col-span-1' : 'min-w-[260px] md:min-w-0'
-      }`}
-    >
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span>{label}</span>
-        <MetricTooltip text={tooltip} />
-      </div>
-      <div className={`mt-3 text-3xl font-bold tracking-tight ${tones[tone] || tones.neutral}`}>
-        {value}
-      </div>
-    </article>
-  );
 }
 
 function FeedbackBanner({ feedback, onClose }) {
@@ -284,9 +202,11 @@ function PagamentosPageContent() {
   const [feedback, setFeedback] = useState(null);
 
   const [busca, setBusca] = useState('');
+  const [limite, setLimite] = useState(12);
   const [statusFiltro, setStatusFiltro] = useState('todos');
   const [somentePendentes, setSomentePendentes] = useState(false);
   const [somenteAguardandoValidacao, setSomenteAguardandoValidacao] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [historicoAbertoId, setHistoricoAbertoId] = useState(null);
   const [historicoSelecionadoId, setHistoricoSelecionadoId] = useState(null);
   const [processingAction, setProcessingAction] = useState('');
@@ -654,12 +574,8 @@ function PagamentosPageContent() {
 
   function abrirModalCustos(item) {
     const eventId = String(item?.primaryEventId || item?.id || '');
-    setCostForm({
-      musician_cost: String(item?.musician_cost ?? ''),
-      sound_cost: String(item?.sound_cost ?? ''),
-      extra_transport_cost: String(item?.extra_transport_cost ?? ''),
-      other_cost: String(item?.other_cost ?? ''),
-    });
+    // A linha é um agrupamento e não traz os custos: os valores atuais vêm do próprio evento.
+    setCostForm(costFormFromEvent(events.find((ev) => String(ev.id) === eventId)));
     setCostModal({ open: true, eventId });
   }
 
@@ -667,10 +583,13 @@ function PagamentosPageContent() {
     const eventId = String(costModal.eventId || '').trim();
     if (!eventId) return;
 
-    const musicianCost = toNumber(costForm.musician_cost);
-    const soundCost = toNumber(costForm.sound_cost);
-    const extraTransportCost = toNumber(costForm.extra_transport_cost);
-    const otherCost = toNumber(costForm.other_cost);
+    const event = events.find((ev) => String(ev.id) === eventId);
+    if (!event) {
+      toast.error('Não foi possível ler os custos atuais. Atualize a tela e tente de novo.');
+      return;
+    }
+    // Campo vazio mantém o valor já salvo; zero só é gravado quando digitado.
+    const { musicianCost, soundCost, extraTransportCost, otherCost } = resolveEventCosts(costForm, event, toNumber);
     const costBreakdown = buildCostBreakdown({
       musicianCost,
       soundCost,
@@ -678,7 +597,6 @@ function PagamentosPageContent() {
       customCosts: otherCost > 0 ? [{ label: 'Outros custos', amount: otherCost }] : [],
     });
 
-    const event = events.find((ev) => String(ev.id) === eventId);
     const agreedAmount = toNumber(event?.agreed_amount);
     const profitAmount = agreedAmount - (musicianCost + soundCost + extraTransportCost + otherCost);
 
@@ -1207,10 +1125,28 @@ function PagamentosPageContent() {
     });
   }, [events, payments, pagamentosFiltrados]);
 
+  // Os totais do visor seguem a lista: com busca ou filtro ligado, o visor avisa que está filtrado.
+  const filtroAtivo = Boolean(busca.trim()) || statusFiltro !== 'todos' || somentePendentes || somenteAguardandoValidacao;
+  function limparFiltros() {
+    setBusca('');
+    setStatusFiltro('todos');
+    setSomentePendentes(false);
+    setSomenteAguardandoValidacao(false);
+  }
+
+  // Ao abrir uma linha, a ação que ela pede tem de ficar à vista (acima da barra inferior no celular).
+  function mostrarLinhaAberta(event) {
+    const linha = event.currentTarget;
+    if (!linha.open) return;
+    const calmo = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    linha.closest('li')?.scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' });
+  }
+
   if (carregando) {
     return (
-      <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
-      <nav aria-label="Visões do financeiro" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[#e4e7ec] bg-white p-1 text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] [scrollbar-width:none]"><span aria-current="page" className="shrink-0 whitespace-nowrap rounded-full bg-[#0c0d12] px-4 py-2 font-medium text-white">Pagamentos / Legado</span><Link href="/pagamentos/operacional" className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-medium text-[#586174] transition hover:bg-[#f6f7f9] hover:text-[#0c0d12]">Caixa &amp; Compromissos — novo financeiro</Link></nav>
+      <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
+      <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav hx-chave-justa mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <div className="animate-pulse space-y-4">
             <div className="h-5 w-52 rounded bg-slate-200" />
@@ -1226,14 +1162,10 @@ function PagamentosPageContent() {
   }
 
   return (
-    <AdminShell pageTitle="Pagamentos" activeItem="pagamentos">
-      <nav aria-label="Visões do financeiro" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-[#e4e7ec] bg-white p-1 text-[13px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] [scrollbar-width:none]"><span aria-current="page" className="shrink-0 whitespace-nowrap rounded-full bg-[#0c0d12] px-4 py-2 font-medium text-white">Pagamentos / Legado</span><Link href="/pagamentos/operacional" className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-medium text-[#586174] transition hover:bg-[#f6f7f9] hover:text-[#0c0d12]">Caixa &amp; Compromissos — novo financeiro</Link></nav>
+    <AdminShell pageTitle="Dinheiro" activeItem="pagamentos">
+      <h1 className="hx-titulo mb-4 hidden md:block">Dinheiro</h1>
+      <nav aria-label="Visões do financeiro" className="hx-chave hx-chave-nav hx-chave-justa mb-4"><span aria-current="page">Por evento</span><Link href="/pagamentos/operacional">Caixa e compromissos</Link></nav>
       <div className="space-y-5">
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Pagamentos"
-          subtitle="Resumo do filtro atual."
-        />
 
         {feedback ? (
           <FeedbackBanner
@@ -1242,179 +1174,49 @@ function PagamentosPageContent() {
           />
         ) : null}
 
-        <section className="space-y-4 rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-[#0f172a]">Resumo financeiro</h2>
-              <p className="text-sm text-muted-foreground">
-                Leitura orientada à decisão: receita contratada, caixa realizado, custos e resultado.
-              </p>
+        <div className="hx-caixa-registradora">
+        <section className="hx-registradora" aria-label={filtroAtivo ? 'Resumo do que está filtrado' : 'Resumo geral'}>
+          <div className="hx-registradora-visor" data-base={financeViewMode}>
+            <div className="hx-base" role="group" aria-label="Base do resultado">
+            {[['previsto', 'Previsto'], ['realizado', 'Realizado']].map(([id, nome]) => <button key={id} type="button" aria-pressed={financeViewMode === id} onClick={() => setFinanceViewMode(id)}>{nome}</button>)}
             </div>
-            <div className="inline-flex rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-1">
-              <button
-                type="button"
-                onClick={() => setFinanceViewMode('previsto')}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                  financeViewMode === 'previsto' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-slate-500'
-                }`}
-              >
-                Previsto
-              </button>
-              <button
-                type="button"
-                onClick={() => setFinanceViewMode('realizado')}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                  financeViewMode === 'realizado' ? 'bg-white text-[#0f172a] shadow-sm' : 'text-slate-500'
-                }`}
-              >
-                Realizado
-              </button>
-            </div>
+            <span>{financeViewMode === 'previsto' ? 'Lucro previsto' : 'Lucro realizado'}</span>
+            <strong>{formatMoney(financeViewMode === 'previsto' ? resumo.lucroPrevisto : resumo.lucroRealizado)}</strong>
+            <small>{financeViewMode === 'previsto' ? 'Receita menos custos' : 'Sobre o que já foi recebido'}{filtroAtivo ? <>, <b>filtrado: {pagamentosFiltrados.length} de {pagamentos.length} eventos</b></> : null}</small>
           </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🔵 Receita</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Receita contratada"
-                  value={formatMoney(resumo.receitaContratada)}
-                  tooltip="Soma dos valores dos contratos"
-                  tone="revenue"
-                  highlight
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Recebido"
-                  value={formatMoney(resumo.recebido)}
-                  tooltip="Pagamentos confirmados"
-                  tone="received"
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Em aberto"
-                  value={formatMoney(resumo.emAberto)}
-                  tooltip="Valor ainda não recebido"
-                  tone="open"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🟡 Custos</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start md:col-span-1">
-                <FinanceMetricCard
-                  label="Custos totais"
-                  value={formatMoney(resumo.custosTotais)}
-                  tooltip="Soma dos custos dos eventos"
-                  tone="costs"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-lg font-semibold text-[#0f172a]">🟣 Resultado</h3>
-            <div className="-mx-1 mt-3 flex snap-x gap-3 overflow-x-auto px-1 pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Lucro previsto"
-                  value={formatMoney(resumo.lucroPrevisto)}
-                  tooltip="Receita - custos"
-                  tone="profit"
-                  highlight
-                />
-              </div>
-              <div className="snap-start">
-                <FinanceMetricCard
-                  label="Lucro realizado"
-                  value={formatMoney(resumo.lucroRealizado)}
-                  tooltip="Recebido (base confirmada)"
-                  tone="profit"
-                />
-              </div>
-              <div className="hidden md:block" />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Modo selecionado: {financeViewMode === 'previsto' ? 'Previsto (base contratos)' : 'Realizado (base pagamentos)'}.
-            </p>
+          <dl>
+            {[['Contratado', resumo.receitaContratada], ['Recebido', resumo.recebido], ['Em aberto', resumo.emAberto], ['Custos', resumo.custosTotais]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{formatMoney(valor)}</dd></div>)}
+          </dl>
+          <div className="hx-registradora-teclas">
+            <button type="button" className="hx-tecla hx-bt" onClick={() => abrirModalPagamentoManual()}>Inserir pagamento</button>
+            <button type="button" className="hx-liga" onClick={abrirModalCustosPadrao}>Custos padrão</button>
           </div>
         </section>
 
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <AdminSectionTitle
-            title="Controle financeiro"
-            subtitle="Filtre os eventos e acompanhe a fotografia financeira consolidada e o histórico real de entradas."
-          />
-
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => abrirModalPagamentoManual()}
-              className="rounded-[18px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white"
-            >
-              Inserir pagamento
-            </button>
-            <button
-              type="button"
-              onClick={abrirModalCustosPadrao}
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-            >
-              Custos padrão
-            </button>
+        <section aria-label="Pagamentos por evento" className="min-w-0">
+          <div className="hx-busca-linha">
+          <details className="hx-busca" open={filtrosAbertos || filtroAtivo} onToggle={(e) => setFiltrosAbertos(e.currentTarget.open)}>
+          <summary>Buscar e filtrar</summary>
+          <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3">
+            <label className="hx-campo">Buscar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Cliente ou local" autoComplete="off" /></label>
+            <label className="hx-campo">Mostrar
+              <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value)}>
+                <option value="todos">Todos</option>
+                <option value="pago">Pago</option>
+                <option value="parcial">Parcial</option>
+                <option value="pendente">Pendente</option>
+              </select>
+            </label>
+          </div>
+          <div className="hx-acoes mb-3">
+            <button type="button" className="hx-liga" aria-pressed={somentePendentes} onClick={() => setSomentePendentes((prev) => !prev)}>{somentePendentes ? 'Ver todos' : 'Só pendentes'}</button>
+            <button type="button" className="hx-liga" aria-pressed={somenteAguardandoValidacao} onClick={() => setSomenteAguardandoValidacao((prev) => !prev)}>{somenteAguardandoValidacao ? 'Ver sem comprovante também' : 'Comprovantes a validar'}</button>
+          </div>
+          </details>
+          {filtroAtivo ? <p className="hx-busca-sit"><span role="status">{pagamentosFiltrados.length ? `${pagamentosFiltrados.length} de ${pagamentos.length}` : 'Nada encontrado'}</span><button type="button" className="hx-liga" onClick={limparFiltros}>Limpar busca</button></p> : null}
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por cliente, local, tipo..."
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            />
-
-            <select
-              value={statusFiltro}
-              onChange={(e) => setStatusFiltro(e.target.value)}
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-semibold text-[#0f172a] outline-none"
-            >
-              <option value="todos">Todos os status</option>
-              <option value="pago">Pago</option>
-              <option value="parcial">Parcial</option>
-              <option value="pendente">Pendente</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setSomentePendentes((prev) => !prev)}
-              className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                somentePendentes
-                  ? 'bg-[#0c0d12] text-white'
-                  : 'border border-[#e4e7ec] bg-white text-[#0f172a]'
-              }`}
-            >
-              {somentePendentes ? 'Mostrando apenas pendentes' : 'Filtrar apenas pendentes'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSomenteAguardandoValidacao((prev) => !prev)}
-              className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                somenteAguardandoValidacao
-                  ? 'bg-amber-500 text-white shadow-[0_12px_28px_rgba(245,158,11,0.18)]'
-                  : 'border border-[#e4e7ec] bg-white text-[#0f172a]'
-              }`}
-            >
-              {somenteAguardandoValidacao
-                ? 'Somente aguardando validação'
-                : 'Pendências de comprovante'}
-            </button>
-          </div>
-
-          <div className="mt-6 space-y-4">
+          <div>
             {!carregando && pagamentosFiltrados.length === 0 && events.length === 0 && payments.length === 0 ? (
               <SmartEmptyState
                 icon="💰"
@@ -1427,284 +1229,169 @@ function PagamentosPageContent() {
                 secondaryLabel="Ver financeiro operacional"
               />
             ) : pagamentosFiltrados.length === 0 ? (
-              <div className="rounded-[20px] bg-[#f8fafc] px-5 py-5 text-[14px] font-semibold text-[#64748b]">
-                Nenhum pagamento encontrado com esse filtro.
-              </div>
-            ) : (
-              pagamentosFiltrados.map((item) => {
-                const tone = getPaymentTone(item.paymentStatus);
+              <p className="hx-vazio">Nenhum pagamento com essa busca ou filtro.</p>
+            ) : (() => {
+              const abertos = pagamentosFiltrados.filter((item) => item.aberto > 0 || item.pendenciasValidacaoCount > 0);
+              const quitados = pagamentosFiltrados.filter((item) => !abertos.includes(item));
+              const fita = (lista) => (
+              <>
+              <ol className="hx-fita">
+              {lista.slice(0, limite).map((item) => {
                 const visualState = getPaymentVisualState(item);
                 const historicoAberto = String(historicoAbertoId) === String(item.id);
+                const pedeValidacao = Boolean(item.pendenciaMaisAntiga);
 
                 return (
-                  <div
-                    key={item.id}
-                    className={`rounded-[24px] border p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${visualState.cardClass}`}
-                  >
-                    <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                      <div className="min-w-0">
-                        <div className="text-[20px] font-black tracking-[-0.03em] text-[#0f172a]">
-                          {item.client_name || 'Evento sem cliente'}
-                        </div>
-
-                        <div className="mt-1 text-[14px] font-semibold text-[#64748b]">
-                          {item.event_type || 'Evento'} • {formatDateBR(item.event_date)} • {item.location_name || 'Local não informado'}
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <PaymentPill tone={visualState.tone}>
-                            {visualState.label}
-                          </PaymentPill>
-
-                          <PaymentPill tone={tone}>
-                            {item.paymentStatus}
-                          </PaymentPill>
-
-                          <PaymentPill tone="slate">
-                            {item.formation || 'Sem formação'}
-                          </PaymentPill>
-
-                          <PaymentPill tone={item.paymentEntries.length > 0 ? 'blue' : 'slate'}>
-                            {item.paymentEntries.length > 0
-                              ? `${item.paymentEntries.length} lançamento(s)`
-                              : 'Sem histórico'}
-                          </PaymentPill>
-
-                          {item.pendenciasValidacaoCount > 0 ? (
-                            <PaymentPill tone="amber">
-                              {item.pendenciasValidacaoCount === 1
-                                ? '1 comprovante aguardando validação'
-                                : `${item.pendenciasValidacaoCount} lançamentos em análise`}
-                            </PaymentPill>
-                          ) : null}
-                        </div>
-
-                        <div className="mt-4 text-[13px] font-semibold leading-6 text-[#64748b]">
-                          <div>
-                            <strong>Último pagamento:</strong>{' '}
-                            {item.ultimoPagamento?.payment_date
-                              ? formatDateBR(item.ultimoPagamento.payment_date)
-                              : '-'}
-                          </div>
-                          <div>
-                            <strong>Última forma:</strong>{' '}
-                            {formatPaymentMethod(item.ultimoPagamento?.payment_method)}
-                          </div>
-                          <div>
-                            <strong>Atualizado em:</strong>{' '}
-                            {item.updated_at
-                              ? new Date(item.updated_at).toLocaleDateString('pt-BR')
-                              : '-'}
-                          </div>
-                          {item.pendenciaMaisAntiga?.payment_date ? (
-                            <div>
-                              <strong>Pendência mais antiga:</strong>{' '}
-                              {formatDateBR(item.pendenciaMaisAntiga.payment_date)}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="grid w-full gap-3 md:grid-cols-2 xl:w-[430px]">
-                        <div className="rounded-[18px] border border-[#e8edf5] bg-[#f8fafc] px-4 py-4 text-[13px] text-[#475569]">
-                          <div>
-                            <strong>Bruto:</strong> {formatMoney(item.bruto)}
-                          </div>
-                          <div className="mt-1">
-                            <strong>Custos:</strong> {formatMoney(item.custos)}
-                          </div>
-                          <div className="mt-1 font-semibold text-violet-700">
-                            Líquido: {formatMoney(item.liquido)}
-                          </div>
-                          <div className="mt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64748b]">
-                            {resolveCostsSourceLabel(item.costsSource)}
-                          </div>
-                        </div>
-
-                        <div className="rounded-[18px] border border-[#e8edf5] bg-[#f8fafc] px-4 py-4 text-[13px] text-[#475569]">
-                          <div>
-                            <strong>Quitado:</strong> {formatMoney(item.quitado)}
-                          </div>
-                          <div className="mt-1">
-                            <strong>Histórico:</strong> {formatMoney(item.totalHistorico)}
-                          </div>
-                          <div className="mt-1 font-semibold text-amber-700">
-                            Em aberto: {formatMoney(item.aberto)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 flex flex-wrap gap-3">
+                  <li key={item.id} data-tom={item.aberto > 0 ? 'aberto' : 'pago'} data-pede={pedeValidacao ? 'validar' : undefined}>
+                    <details name="pagamentos" onToggle={mostrarLinhaAberta}>
+                    <summary>
+                      <b>{item.client_name || 'Evento sem cliente'}</b><i aria-hidden="true" /><strong>{formatMoney(item.aberto > 0 ? item.aberto : item.quitado)}</strong>
+                      <small>{[formatDateBR(item.event_date), item.location_name].filter(Boolean).join(', ')}</small>
+                      <em className={pedeValidacao ? 'hx-selo-amb' : undefined}>{pedeValidacao ? 'Validar comprovante' : item.aberto > 0 ? 'em aberto' : 'recebido'}</em>
+                    </summary>
+                    <div className="hx-fita-corpo">
+                    {/* A ação que a situação pede vem primeiro; o resto fica resumido logo abaixo. */}
+                    {pedeValidacao ? (
                       <button
                         type="button"
+                        className="hx-laca hx-bt"
+                        onClick={() => {
+                          setHistoricoAbertoId(String(item.id));
+                          setHistoricoSelecionadoId(String(item.pendenciaMaisAntiga.id));
+                        }}
+                      >
+                        Validar comprovante
+                      </button>
+                    ) : item.aberto > 0 ? (
+                      <button type="button" className="hx-laca hx-bt" onClick={() => abrirModalPagamentoManual(item.primaryEventId)}>Inserir pagamento</button>
+                    ) : null}
+                    {pedeValidacao ? (
+                      <p className="hx-fita-pendencia">
+                        A validar: {formatMoney(item.pendenciaMaisAntiga.amount)}{item.pendenciaMaisAntiga.payment_date ? ` de ${formatDateBR(item.pendenciaMaisAntiga.payment_date)}` : ''}{item.pendenciasValidacaoCount > 1 ? ` e mais ${item.pendenciasValidacaoCount - 1}` : ''}.
+                      </p>
+                    ) : null}
+                    <dl className="hx-dados">
+                      {[['Contratado', item.bruto], ['Recebido', item.quitado], ['Em aberto', item.aberto], ['Custos', item.custos]].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{formatMoney(valor)}</dd></div>)}
+                    </dl>
+
+                    <div className="hx-acoes">
+                      {pedeValidacao || !(item.aberto > 0) ? <button type="button" className="hx-liga" onClick={() => abrirModalPagamentoManual(item.primaryEventId)}>Inserir pagamento</button> : null}
+                      <button
+                        type="button"
+                        className="hx-liga"
+                        aria-expanded={historicoAberto}
                         onClick={() =>
                           setHistoricoAbertoId((prev) =>
                             String(prev) === String(item.id) ? null : String(item.id)
                           )
                         }
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
                       >
-                        {historicoAberto ? 'Ocultar histórico' : 'Ver histórico'}
+                        Histórico
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => abrirModalPagamentoManual(item.primaryEventId)}
-                        className="rounded-[16px] bg-violet-600 px-4 py-3 text-[14px] font-black text-white"
-                      >
-                        Adicionar pagamento
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => abrirModalCustos(item)}
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Editar custos
-                      </button>
-
-                      {Array.isArray(item.cost_breakdown) && item.cost_breakdown.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCostBreakdownModal({
-                              open: true,
-                              eventId: String(item.primaryEventId || item.id || ''),
-                              clientName: item.client_name || 'Evento',
-                              breakdown: item.cost_breakdown,
-                            })
-                          }
-                          className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                        >
-                          Ver detalhamento de custos
-                        </button>
-                      ) : null}
-
-                      <Link
-                        href="/eventos"
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Ir para eventos
-                      </Link>
-
-                      <Link
-                        href={`/eventos/${item.primaryEventId}`}
-                        className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[14px] font-black text-[#0f172a]"
-                      >
-                        Ver detalhe
-                      </Link>
-
-                      {item.pendenciaMaisAntiga ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHistoricoAbertoId(String(item.id));
-                            setHistoricoSelecionadoId(String(item.pendenciaMaisAntiga.id));
-                          }}
-                          className="rounded-[16px] bg-amber-500 px-4 py-3 text-[14px] font-black text-white"
-                        >
-                          Validar pagamento
-                        </button>
-                      ) : null}
+                      <button type="button" className="hx-liga" onClick={() => abrirModalCustos(item)}>Editar custos</button>
                     </div>
 
-                    {historicoAberto ? (
-                      <div className="mt-5 rounded-[20px] border border-[#e8edf5] bg-[#fcfdff] p-4">
-                        {item.paymentEntries.length === 0 ? (
-                          <div className="text-[14px] font-semibold text-[#64748b]">
-                            Nenhum lançamento encontrado em payments para este evento.
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {item.paymentEntries.map((entry) => {
-                              const entryStatus = normalizeEntryStatus(entry.status);
-                              const entryTone = getEntryTone(entryStatus);
-                              const isSelected = selectedSet.has(String(entry.id));
-
-                              return (
-                                <div
-                                  key={entry.id}
-                                  className="rounded-[18px] border border-[#eef2f7] bg-white px-4 py-4"
-                                >
-                                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                                    <div className="min-w-0">
-                                      <div className="text-[16px] font-black text-[#0f172a]">
-                                        {formatMoney(entry.amount)}
-                                      </div>
-
-                                      <div className="mt-1 text-[13px] font-semibold text-[#64748b]">
-                                        {entry.payment_date
-                                          ? formatDateBR(entry.payment_date)
-                                          : 'Data não informada'}{' '}
-                                        • {formatPaymentMethod(entry.payment_method)}
-                                      </div>
-
-                                      {entry.notes ? (
-                                        <div className="mt-2 text-[14px] text-[#475569]">
-                                          {entry.notes}
-                                        </div>
-                                      ) : null}
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                      <label className="inline-flex items-center gap-2 rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a]">
-                                        <input
-                                          type="checkbox"
-                                          checked={isSelected}
-                                          onChange={() => toggle(entry.id)}
-                                          disabled={deleting}
-                                          className="h-3.5 w-3.5"
-                                        />
-                                        Selecionar
-                                      </label>
-
-                                      <PaymentPill tone={entryTone}>
-                                        {entryStatus}
-                                      </PaymentPill>
-
-                                      {entry.proof_file_url ? (
-                                        <PaymentProofSignedButton
-                                          paymentId={entry.id}
-                                          hasProof={!!entry.proof_file_url}
-                                          onError={(error) => toast.error(error?.message || 'Não foi possível abrir o comprovante.')}
-                                          className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-60"
-                                        >
-                                          Abrir comprovante
-                                        </PaymentProofSignedButton>
-                                      ) : null}
-
-                                      <button
-                                        type="button"
-                                        onClick={() => setHistoricoSelecionadoId(String(entry.id))}
-                                        className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-[#0f172a]"
-                                      >
-                                        Validar comprovante
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => abrirExclusaoIndividual(entry)}
-                                        disabled={deleting}
-                                        className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.08em] text-red-700 disabled:opacity-60"
-                                      >
-                                        Excluir
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
+                    <details className="hx-busca hx-fita-mais">
+                      <summary>Mais dados</summary>
+                      <dl className="hx-dados">
+                        {[
+                          ['Líquido', formatMoney(item.liquido)],
+                          ['Situação', [visualState.label, item.paymentStatus].filter((v, k, l) => v && l.indexOf(v) === k).join(', ')],
+                          item.formation ? ['Formação', item.formation] : null,
+                          Math.abs(item.totalHistorico - item.quitado) > 0.004 ? ['Lançado no histórico', formatMoney(item.totalHistorico)] : null,
+                          item.ultimoPagamento?.payment_date ? ['Último pagamento', [formatDateBR(item.ultimoPagamento.payment_date), item.ultimoPagamento.payment_method ? formatPaymentMethod(item.ultimoPagamento.payment_method) : ''].filter(Boolean).join(', ')] : null,
+                          ['Origem dos custos', resolveCostsSourceLabel(item.costsSource)],
+                          item.updated_at ? ['Atualizado em', new Date(item.updated_at).toLocaleDateString('pt-BR')] : null,
+                        ].filter(Boolean).map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}
+                      </dl>
+                      <div className="hx-acoes">
+                        {Array.isArray(item.cost_breakdown) && item.cost_breakdown.length > 0 ? (
+                          <button
+                            type="button"
+                            className="hx-liga"
+                            onClick={() =>
+                              setCostBreakdownModal({
+                                open: true,
+                                eventId: String(item.primaryEventId || item.id || ''),
+                                clientName: item.client_name || 'Evento',
+                                breakdown: item.cost_breakdown,
+                              })
+                            }
+                          >
+                            Detalhar custos
+                          </button>
+                        ) : null}
+                        <Link href={`/eventos/${item.primaryEventId}`} className="hx-liga">Abrir o evento</Link>
+                        <Link href="/eventos" className="hx-liga">Abrir a Agenda</Link>
                       </div>
+                    </details>
+
+                    {/* Histórico: linhas simples dentro do recibo; validar fica só na tecla da linha. */}
+                    {historicoAberto ? (
+                      item.paymentEntries.length === 0 ? (
+                        <p className="hx-fita-pendencia">Nenhum lançamento neste evento.</p>
+                      ) : (
+                        <ul className="hx-fita-historico" aria-label="Lançamentos deste evento">
+                          {item.paymentEntries.map((entry) => {
+                            const entryStatus = normalizeEntryStatus(entry.status);
+                            const isSelected = selectedSet.has(String(entry.id));
+
+                            return (
+                              <li key={entry.id}>
+                                <label title="Marcar para excluir vários de uma vez">
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggle(entry.id)}
+                                    disabled={deleting}
+                                  />
+                                  <span className="sr-only">Marcar o lançamento de {formatMoney(entry.amount)} para excluir vários de uma vez</span>
+                                </label>
+                                <b>{formatMoney(entry.amount)}</b>
+                                <span className="hx-sit" data-tom={getEntryTone(entryStatus)}>{entryStatus}</span>
+                                <small>
+                                  {entry.payment_date ? formatDateBR(entry.payment_date) : 'Data não informada'}
+                                  {entry.payment_method ? `, ${formatPaymentMethod(entry.payment_method)}` : ''}
+                                </small>
+                                {entry.notes ? <p>{entry.notes}</p> : null}
+                                <div className="hx-acoes">
+                                  <button type="button" className="hx-liga" onClick={() => setHistoricoSelecionadoId(String(entry.id))}>Ver lançamento</button>
+                                  {entry.proof_file_url ? (
+                                    <PaymentProofSignedButton
+                                      paymentId={entry.id}
+                                      hasProof={!!entry.proof_file_url}
+                                      onError={(error) => toast.error(error?.message || 'Não foi possível abrir o comprovante.')}
+                                      className="hx-liga disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                      Abrir comprovante
+                                    </PaymentProofSignedButton>
+                                  ) : null}
+                                  <button type="button" className="hx-liga perigo disabled:opacity-60" onClick={() => abrirExclusaoIndividual(entry)} disabled={deleting}>Excluir</button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )
                     ) : null}
-                  </div>
+                    </div>
+                    </details>
+                  </li>
                 );
-              })
-            )}
+              })}
+              </ol>
+              {lista.length > limite ? <button type="button" className="hx-liga hx-fita-mais-linhas" onClick={() => setLimite(limite + 20)}>Carregar mais {Math.min(20, lista.length - limite)} de {lista.length - limite}</button> : null}
+              </>
+              );
+              const alvoQuitado = quitados.some((item) => String(item.id) === String(historicoAbertoId));
+              return <>
+                {abertos.length ? fita(abertos) : <p className="hx-vazio">Nada em aberto neste filtro.</p>}
+                {quitados.length ? <details className="hx-indice" open={!abertos.length || alvoQuitado || undefined}><summary>Já recebidos ({quitados.length})</summary>{fita(quitados)}</details> : null}
+              </>;
+            })()}
           </div>
         </section>
+        </div>
 
         <BulkActionBar
           selectedCount={selectedIds.length}
@@ -1893,18 +1580,24 @@ function PagamentosPageContent() {
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <input
+                aria-label="Custo músicos"
+                inputMode="decimal"
                 value={costForm.musician_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, musician_cost: e.target.value }))}
                 placeholder="Custo músicos"
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Custo som"
+                inputMode="decimal"
                 value={costForm.sound_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, sound_cost: e.target.value }))}
                 placeholder="Custo som"
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Custo transporte"
+                inputMode="decimal"
                 value={costForm.extra_transport_cost}
                 onChange={(e) =>
                   setCostForm((prev) => ({ ...prev, extra_transport_cost: e.target.value }))
@@ -1913,6 +1606,8 @@ function PagamentosPageContent() {
                 className="rounded-[12px] border border-[#e4e7ec] px-3 py-2 text-sm"
               />
               <input
+                aria-label="Outros custos"
+                inputMode="decimal"
                 value={costForm.other_cost}
                 onChange={(e) => setCostForm((prev) => ({ ...prev, other_cost: e.target.value }))}
                 placeholder="Outros custos"

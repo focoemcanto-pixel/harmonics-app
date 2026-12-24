@@ -1,12 +1,16 @@
 'use client';
 
-import { forwardRef } from 'react';
+import { cloneElement, forwardRef, isValidElement, useId } from 'react';
 
 export function Field({ label, children, helper }) {
+  const gerado = useId();
+  // Liga o rótulo ao campo quando o filho é um controle simples.
+  const controle = isValidElement(children) && [Input, Select, Textarea, 'input', 'select', 'textarea'].includes(children.type);
+  const id = controle ? children.props.id || gerado : undefined;
   return (
     <div className="min-w-0 space-y-2">
-      <label className="block text-[13px] font-medium text-[var(--hx-text-2,#586174)]">{label}</label>
-      {children}
+      <label htmlFor={id} className="block text-[13px] font-medium text-[var(--hx-text-2,#586174)]">{label}</label>
+      {controle ? cloneElement(children, { id }) : children}
       {helper && <p className="break-words text-[11px] text-[#94a3b8]">{helper}</p>}
     </div>
   );
@@ -47,9 +51,10 @@ export function Select({ value, onChange, children, disabled = false, ...props }
   );
 }
 
-export function Textarea({ value, onChange, placeholder = '', rows = 3, disabled = false }) {
+export function Textarea({ value, onChange, placeholder = '', rows = 3, disabled = false, id }) {
   return (
     <textarea
+      id={id}
       value={value}
       onChange={onChange}
       placeholder={placeholder}

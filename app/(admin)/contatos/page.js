@@ -3,9 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
-import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 
 import { cleanPhone } from '@/lib/contatos/contatos-format';
 import {
@@ -36,10 +33,6 @@ function getInitialForm() {
   };
 }
 
-const DESKTOP_TABS = [
-  { key: 'lista', label: 'Lista' },
-  { key: 'novo', label: 'Novo / Editar' },
-];
 const CONTACTS_SELECT_FIELDS =
   'id, created_at, name, email, phone, tag, notes, contact_type, is_active, can_view_all_events, can_manage_schedules';
 let contatosCache = [];
@@ -82,6 +75,7 @@ export default function ContatosPage() {
   const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
     };
@@ -384,33 +378,13 @@ export default function ContatosPage() {
     }
   }
 
-  const mobileTabs = [
-    { key: 'lista', label: 'Lista' },
-    { key: 'novo', label: editandoId ? 'Editar' : 'Novo' },
-  ];
-
   useEffect(() => {
     setSelectedIds(new Set());
   }, [segment, busca, activeFilter, sortMode, typeFilter]);
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={() => {
-        setErrorMessage('');
-        setEditandoId(null);
-        setForm(getInitialForm());
-        setMobileTab('novo');
-      }}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white"
-    >
-      Novo
-    </button>
-  );
-
   if (carregando) {
     return (
-      <AdminShell pageTitle="Contatos" activeItem="contatos" mobileActions={mobileActions}>
+      <AdminShell pageTitle="Contatos" activeItem="contatos">
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <p className="text-center text-[#64748b]">Carregando contatos...</p>
         </section>
@@ -419,7 +393,7 @@ export default function ContatosPage() {
   }
 
   return (
-    <AdminShell pageTitle="Contatos" activeItem="contatos" mobileActions={mobileActions}>
+    <AdminShell pageTitle="Contatos" activeItem="contatos">
       <div className="space-y-5">
         {errorMessage && (
           <div className="rounded-[18px] border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -427,58 +401,14 @@ export default function ContatosPage() {
           </div>
         )}
 
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Contatos"
-          subtitle="Separe claramente equipe operacional e clientes comerciais em uma única visão premium."
-          actions={
-            <button
-              type="button"
-              onClick={() => {
-                setErrorMessage('');
-                setEditandoId(null);
-                setForm(getInitialForm());
-                setDesktopTab('novo');
-                setMobileTab('novo');
-              }}
-              className="rounded-[18px] bg-violet-600 px-5 py-4 text-[14px] font-black text-white shadow-[0_12px_28px_rgba(124,58,237,0.18)]"
-            >
-              Novo contato
-            </button>
-          }
-        />
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminSummaryCard label="Total de contatos" value={resumo.total} helper="Base geral" />
-          <AdminSummaryCard label="Membros ativos" value={resumo.membrosAtivos} helper="Escalas e convites" tone="success" />
-          <AdminSummaryCard label="Clientes" value={resumo.clientes} helper="Eventos e contratos" tone="warning" />
-          <AdminSummaryCard label="Novos contatos" value={resumo.novosContatos} helper="Últimos 30 dias" tone="accent" />
-        </div>
-
-        <div className="hidden md:block">
-          <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="flex flex-wrap gap-2">
-              {DESKTOP_TABS.map((tab) => {
-                const active = desktopTab === tab.key;
-
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setDesktopTab(tab.key)}
-                    className={`rounded-[18px] px-4 py-3 text-[14px] font-black transition ${
-                      active
-                        ? 'bg-[#0c0d12] text-white'
-                        : 'bg-transparent text-[#586174] hover:bg-[#f6f7f9]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="hx-titulo hidden md:block">Contatos</h1>
+            <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{errorMessage ? 'Confira o aviso acima.' : `${resumo.membrosAtivos} membros ativos e ${resumo.clientes} clientes, de ${resumo.total} contatos. ${resumo.novosContatos} novos em 30 dias.`}</p>
           </div>
-        </div>
+        </header>
+
+        <div className="hidden md:block">{desktopTab === 'lista' ? <button type="button" className="hx-tecla hx-bt" onClick={() => setDesktopTab('novo')}>Novo contato</button> : <button type="button" className="hx-liga" onClick={() => setDesktopTab('lista')}>‹ Voltar para a lista</button>}</div>
 
         <div className="hidden md:block space-y-5">
           {desktopTab === 'lista' && (
@@ -521,7 +451,7 @@ export default function ContatosPage() {
         </div>
 
         <div className="md:hidden">
-          <AdminSegmentTabs items={mobileTabs} active={mobileTab} onChange={setMobileTab} />
+          {mobileTab === 'lista' ? <button type="button" className="hx-tecla hx-bt" onClick={() => setMobileTab('novo')}>Novo contato</button> : <button type="button" className="hx-liga" onClick={() => setMobileTab('lista')}>‹ Voltar para a lista</button>}
         </div>
 
         <div className="space-y-5 md:hidden">

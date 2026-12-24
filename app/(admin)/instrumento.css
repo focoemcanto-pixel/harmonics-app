@@ -1,0 +1,152 @@
+/* Instrumento: identidade do Admin Harmonics. Vale só dentro de .hx-admin.
+   Laca roxa = casa. Folha = onde se lê. Marfim e laca = teclas. Latão = estrutura. Visor âmbar = leitura.
+   Lavanda = seleção. Coral = pede ação. Cada superfície redefine a tinta (--t1..3) de quem está dentro. */
+@font-face{font-family:Jost;src:url(./fontes/jost.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+.hx-admin{
+  /* sobre a laca */
+  --t1:#f6efe1;--t2:#d9d0ec;--t3:#bfb5da;--fio:rgba(190,170,255,.3);
+  --vio-t:#cbb9ff;--ver-t:#8fdcb0;--amb-t:#ffc568;--cor-t:#ffa791;--azu-t:#a2cdfb;
+  /* folha: dia */
+  --folha:#f8f0e0;--fundo:#efe5d0;--fundo2:#e7dbc3;--campo:#fffaf0;
+  --f1:#171019;--f2:#4c4053;--f3:#665867;--f-fio:#cdbd9e;
+  --f-vio:#4a2ea2;--f-ver:#1b5e3d;--f-amb:#734300;--f-cor:#982a0e;--f-azu:#1e4b86;
+  --vio-l:#e8def3;--ver-l:#dde7cf;--amb-l:#f7e2b6;--cor-l:#f7dbcb;--azu-l:#d8e3ea;
+  --vio-b:#b7a0e4;--ver-b:#9dbc92;--amb-b:#d6a955;--cor-b:#dc9a81;--azu-b:#98b4cf;
+  --vio-s:#4d359c;--ver-s:#1f6f48;--amb-s:#8f5500;--cor-s:#ad3418;--azu-s:#2a5d9f;
+  --tec-a:#fffdf7;--tec-b:#efe5d2;--tec-c:#b7a585;--tec-t:#171019;
+  --sombra:0 14px 26px rgba(2,3,12,.5);--papel:repeating-linear-gradient(90deg,rgba(120,90,50,.035) 0 1px,transparent 1px 3px);
+  /* tokens antigos do painel */
+  --hx-canvas:#0d0f22;--hx-surface:var(--folha);--hx-surface-2:var(--fundo);--hx-surface-3:var(--fundo2);
+  --hx-border:var(--fio);--hx-border-strong:var(--fio);--hx-text:var(--t1);--hx-text-2:var(--t2);--hx-text-3:var(--t3);
+  --hx-ink:#2d1e64;--hx-ink-contrast:#fff;--hx-accent:var(--vio-t);--hx-accent-strong:var(--vio-t);--hx-accent-soft:var(--vio-l);
+  --hx-shadow-sm:none;--hx-shadow-md:0 10px 20px rgba(2,3,12,.4);--hx-shadow-lg:0 30px 60px rgba(2,3,12,.7);
+  --hx-mobile-nav-h:84px;--radius-lg:7px;--radius-xl:8px;--radius-2xl:10px;--radius-3xl:12px;
+  color-scheme:light;color:var(--t1);background:none;font-family:Jost,Futura,system-ui,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;
+}
+/* folha: noite (baquelite) */
+html[data-hx-tema=noite] .hx-admin{
+  --folha:#231b2b;--fundo:#19121f;--fundo2:#30263a;--campo:#110b17;
+  --f1:#f6efe1;--f2:#d2c7d2;--f3:#b0a3b3;--f-fio:#4b3e55;
+  --f-vio:#c9b6ff;--f-ver:#8fdcb0;--f-amb:#ffc568;--f-cor:#ffa791;--f-azu:#a2cdfb;
+  --vio-l:#30245a;--ver-l:#1b3528;--amb-l:#3d2a10;--cor-l:#43201a;--azu-l:#1c3049;
+  --vio-b:#6a55b0;--ver-b:#3f7a5b;--amb-b:#8b6a35;--cor-b:#96503f;--azu-b:#4a74a3;
+  --tec-a:#4a3d55;--tec-b:#33283d;--tec-c:#110b17;--tec-t:#f6efe1;--papel:repeating-linear-gradient(0deg,rgba(255,240,215,.028) 0 1px,transparent 1px 3px);color-scheme:dark;
+}
+@media(prefers-color-scheme:dark){html:not([data-hx-tema=dia]) .hx-admin{
+  --folha:#231b2b;--fundo:#19121f;--fundo2:#30263a;--campo:#110b17;
+  --f1:#f6efe1;--f2:#d2c7d2;--f3:#b0a3b3;--f-fio:#4b3e55;
+  --f-vio:#c9b6ff;--f-ver:#8fdcb0;--f-amb:#ffc568;--f-cor:#ffa791;--f-azu:#a2cdfb;
+  --vio-l:#30245a;--ver-l:#1b3528;--amb-l:#3d2a10;--cor-l:#43201a;--azu-l:#1c3049;
+  --vio-b:#6a55b0;--ver-b:#3f7a5b;--amb-b:#8b6a35;--cor-b:#96503f;--azu-b:#4a74a3;
+  --tec-a:#4a3d55;--tec-b:#33283d;--tec-c:#110b17;--tec-t:#f6efe1;--papel:repeating-linear-gradient(0deg,rgba(255,240,215,.028) 0 1px,transparent 1px 3px);color-scheme:dark;
+}}
+
+/* laca: fundo fixo, luz quente à esquerda e contraluz violeta à direita */
+.hx-admin::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;pointer-events:none;
+  background:radial-gradient(60% 34% at 34% 0,rgba(255,190,150,.26),transparent),radial-gradient(75% 42% at 92% 46%,rgba(57,32,120,.75),transparent),linear-gradient(104deg,transparent 30%,rgba(255,214,178,.1) 41%,rgba(255,214,178,.02) 46%,transparent 47%),linear-gradient(172deg,#392078 0,#21143f 26%,#0d0f22 58%,#080b18 80%)}
+.hx-admin ::selection{background:#a78bfa;color:#171019}
+.hx-admin :focus-visible:not([data-instrumento] *){outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 7px #7c55e6}
+
+/* tipografia: sem rótulos em caixa alta, pesos de Jost, mínimo de 13px */
+.hx-admin :is(.font-black,.font-extrabold){font-weight:600}
+.hx-admin .font-bold{font-weight:600}
+.hx-admin .uppercase:not(.hx-doc *){text-transform:none;letter-spacing:0}
+.hx-admin :is([class*="text-[9px]"],[class*="text-[10px]"],[class*="text-[11px]"],[class*="text-[12px]"],.text-xs){font-size:13px;line-height:1.35}
+.hx-admin main :is(h1,h2,h3){letter-spacing:-.015em}
+.hx-admin main h1{font-weight:500}
+.hx-admin main :is(h1,h2)[class*="font-"]{font-weight:500}
+
+/* raios do instrumento: usinados, não bolhas */
+.hx-admin :is([class*=" rounded-[2"],[class^="rounded-[2"],[class*=" rounded-[3"],[class^="rounded-[3"],[class*=":rounded-[2"]){border-radius:12px}
+.hx-admin :is([class*=" rounded-[1"],[class^="rounded-[1"]){border-radius:9px}
+.hx-admin :is(button,a)[class*="px-"].rounded-full{border-radius:8px}
+
+/* folha de papel presa por latão: seção principal de cada tela */
+.hx-admin main section.bg-white{background-image:var(--papel);box-shadow:var(--sombra),0 3px 0 color-mix(in srgb,var(--folha) 80%,#000);border-color:transparent;border-radius:6px 6px 8px 8px;position:relative}
+.hx-admin main section.bg-white:not(section.bg-white *,.sticky,.fixed)::before{content:"";position:absolute;inset:-1px -1px auto;height:6px;border-radius:5px 5px 2px 2px;background:linear-gradient(#f6dfa6,#b58a45 45%,#6e4d1f);pointer-events:none}
+.hx-admin main div[class*="rounded-[2"].bg-white:not(section.bg-white *,.bg-white *){background-image:var(--papel);box-shadow:var(--sombra)}
+.hx-admin :is([class*="bg-[linear-gradient(180deg,#f"],[class*="bg-[linear-gradient(135deg,#f"],[class*="bg-[linear-gradient(90deg,#f"]){background:var(--folha)}
+.hx-admin :is([class*="bg-[linear-gradient(180deg,#f"],[class*="bg-[linear-gradient(135deg,#f"],[class*="bg-[linear-gradient(90deg,#f"],[class~="bg-[var(--hx-surface)]"],[class~="bg-[var(--hx-surface-2)]"],[class~="bg-[var(--hx-surface-3)]"]){color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
+
+/* teclas: laca = ação principal; marfim (ou baquelite, à noite) = secundária */
+.hx-admin :is(button,a):is(.bg-violet-600,.bg-violet-700,.bg-slate-900,.bg-slate-950,.workspace-primary-bg,[class~="bg-[#0c0d12]"],[class~="bg-[#0f172a]"],[class~="bg-[#241a14]"],[class*="bg-[var(--hx-ink)]"]):not([class*="h-7"]){background:linear-gradient(#5a40b2,#2f2069)!important;color:#fff;border-color:transparent;box-shadow:0 1px 0 rgba(200,182,255,.55) inset,0 4px 0 #0d0a24,0 9px 12px rgba(2,3,12,.4);transition:transform .09s,box-shadow .09s}
+.hx-admin :is(button,a):is(.bg-emerald-600,.bg-red-600,.bg-rose-600,.bg-amber-600,.bg-amber-500,.bg-emerald-500){color:#fff;border-color:transparent;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 4px 0 #1a0c08,0 9px 12px rgba(2,3,12,.35);transition:transform .09s,box-shadow .09s}
+.hx-admin :is(button,a).bg-white[class*="px-"][class*="py-"]:not(.block,.w-full.text-left,[class*="text-left"],[class*="p-4"]),
+.hx-admin button.bg-white[class*="h-1"]{background:linear-gradient(var(--tec-a),var(--tec-b));color:var(--tec-t);border-color:transparent;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 4px 0 var(--tec-c),0 8px 10px rgba(2,3,12,.28);transition:transform .09s,box-shadow .09s}
+.hx-admin :is(button,a):is(.bg-violet-50,.bg-red-50,.bg-amber-50,.bg-emerald-50,.bg-sky-50)[class*="px-"]{box-shadow:0 3px 0 color-mix(in srgb,var(--f-fio) 75%,#000);transition:transform .09s,box-shadow .09s}
+.hx-admin :is(button,a):is(.bg-violet-600,.bg-violet-700,.bg-slate-900,.workspace-primary-bg,.bg-white,.bg-emerald-600,.bg-red-600,[class~="bg-[#0c0d12]"],[class~="bg-[#0f172a]"])[class*="px-"]:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 1px 0 #0d0a24}
+.hx-admin :is(button,a):disabled{cursor:not-allowed}
+
+/* campos: rasgo no painel */
+.hx-admin :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not([class*="bg-transparent"],[data-instrumento] *){background-color:var(--campo);color:var(--f1);border-color:var(--f-fio);box-shadow:0 2px 4px rgba(60,35,10,.2) inset;border-radius:8px}
+.hx-admin :is(input,textarea):not([data-instrumento] *)::placeholder{color:var(--f3);opacity:1}
+.hx-admin :is(input,select,textarea):not([data-instrumento] *):focus{outline:3px solid #8a6cf0;outline-offset:1px;border-color:transparent}
+.hx-admin :is(input[type=checkbox],input[type=radio]){accent-color:#5b3fc0;width:20px;height:20px;flex:none}
+.hx-admin input[type=range]{accent-color:#8a6cf0}
+
+/* modais: peça com barra de latão */
+.hx-admin [class*="fixed"][class*="inset-0"]>.bg-white{border-top:5px solid #b58a45;box-shadow:0 30px 60px rgba(2,3,12,.7)}
+
+/* documento de contrato continua papel branco nos dois temas */
+.hx-admin .hx-doc{background:#fffdf8;color:#171019;padding:14px;border-radius:4px}
+
+.hx-skeleton{background:linear-gradient(90deg,rgba(190,170,255,.12) 0,rgba(190,170,255,.24) 160px,rgba(190,170,255,.12) 320px);background-size:640px 100%}
+.hx-admin table thead{background:none}
+
+/* ---------- casco: menu, topo, dock ---------- */
+.hx-casco{background:linear-gradient(#251a4b,#0e0d22);box-shadow:0 1px 0 rgba(190,170,255,.4) inset,0 14px 30px rgba(2,3,12,.55);--t1:#f6efe1;--t2:#d9d0ec;--t3:#bfb5da;--fio:rgba(190,170,255,.26);--hx-text:var(--t1);--hx-text-2:var(--t2);--hx-text-3:var(--t3);--hx-border:var(--fio);color:var(--t2)}
+.hx-placa{background:linear-gradient(135deg,#f6dfa6,#b58a45 55%,#7c5a26);color:#1d1208;box-shadow:0 1px 0 rgba(255,250,230,.8) inset,0 3px 6px rgba(2,3,12,.5)}
+.hx-tecla{color:var(--tec-t);background:linear-gradient(#fffdf7,#efe5d2 78%,#dfd2b9);--al:5px;--tec-t:#171019;box-shadow:0 1px 0 #fff inset,0 var(--al) 0 #b7a585,0 calc(var(--al) + 1px) 0 #7c6b4c,0 calc(var(--al) + 8px) 14px rgba(2,3,12,.5);border-radius:8px;transition:transform .09s,box-shadow .09s;font-weight:600;touch-action:manipulation}
+.hx-tecla:active{--al:1px;transform:translateY(4px)}
+/* a tecla é sempre marfim (tinta --tec-t fixa): os tokens de texto herdados da laca (claros) viram tinta escura, senão o mapa de cores (ex.: .text-[#4c4053] → --vio-t) pinta lavanda clara sobre marfim (~1,3:1) */
+.hx-tecla{--t1:#171019;--t2:#4c4053;--t3:#665867;--hx-text:#171019;--hx-text-2:#4c4053;--hx-text-3:#665867;--vio-t:#4a2ea2;--ver-t:#1b5e3d;--amb-t:#734300;--cor-t:#982a0e;--azu-t:#1e4b86}
+.hx-tecla svg{color:#5b32c9}
+.hx-laca{color:#fff;background:linear-gradient(#5a40b2,#2f2069);border-radius:8px;font-weight:500;box-shadow:0 1px 0 rgba(200,182,255,.55) inset,0 4px 0 #0d0a24,0 9px 12px rgba(2,3,12,.4);transition:transform .09s,box-shadow .09s;touch-action:manipulation}
+.hx-laca:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(200,182,255,.4) inset,0 1px 0 #0d0a24}
+.hx-redondo{border-radius:50%;background:linear-gradient(#3f2b80,#1c1440);color:#f6efe1;box-shadow:0 1px 0 rgba(190,170,255,.4) inset,0 5px 8px rgba(2,3,12,.4)}
+.hx-dock{border-radius:16px}
+.hx-dock [aria-current]{color:#fff}
+.hx-dock [aria-current]::after,.hx-dock [data-ativo=true]::after{content:"";position:absolute;bottom:5px;width:18px;height:3px;border-radius:2px;background:#a78bfa;box-shadow:0 0 8px #a78bfa}
+
+/* telas pequenas: alvos de toque de 44px */
+@media(max-width:767px){
+  .hx-admin main :is(button,select,input:not([type=checkbox],[type=radio],[type=range]),a[class*="px-"][class*="py-"]):not([role=switch],.hx-livre){min-height:44px}
+  .hx-admin main button:not([role=switch],.hx-livre){min-width:44px}
+  .hx-admin main a[class*="px-"][class*="py-"]:not(.block,.flex,.grid){display:inline-flex;align-items:center}
+}
+@media(prefers-reduced-motion:reduce){.hx-admin *,.hx-admin *::before,.hx-admin *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* abas: teclas de marfim em trilho de baquelite; a escolhida desce e acende em lavanda */
+.hx-abas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:4px;padding:5px 5px 10px;border-radius:12px;background:#0c0a17;box-shadow:0 6px 12px #000 inset,0 1px 0 rgba(190,170,255,.35)}
+.hx-abas button{position:relative;min-height:48px;padding:9px 12px 2px;border-radius:7px;color:#171019;background:linear-gradient(#fffaf0,#e4d8c1);font-size:15px;font-weight:600;white-space:nowrap;box-shadow:0 1px 0 #fff inset,0 5px 0 #a8967a,0 8px 8px #000;transition:transform .1s,box-shadow .1s;touch-action:manipulation}
+.hx-abas button::before{content:"";position:absolute;top:6px;left:50%;width:20px;height:3px;margin-left:-10px;border-radius:2px;background:#a8967a}
+.hx-abas button:is([aria-pressed=true],[aria-selected=true]){transform:translateY(4px);background:linear-gradient(#efe6d3,#e0d3ba);box-shadow:0 1px 0 #fff inset,0 1px 0 #a8967a,0 2px 3px #000}
+.hx-abas button:is([aria-pressed=true],[aria-selected=true])::before{background:#7c55e6;box-shadow:0 0 8px 1px #a78bfa}
+.hx-abas button b{font-weight:700;margin-left:4px}
+.hx-folha-laca{background:linear-gradient(#2f2061,#110f29);border-top:5px solid #b58a45;--t1:#f6efe1;--t2:#d9d0ec;--t3:#bfb5da;--fio:rgba(190,170,255,.3);--hx-text:var(--t1);--hx-text-2:var(--t2);--hx-text-3:var(--t3);--hx-border:var(--fio);color:var(--t1)}
+
+/* medidores: um visor só, com latão em volta e leitura em âmbar */
+.hx-medidor{min-width:0;display:flex;flex-direction:column;gap:3px;padding:13px 14px 12px;color:#ffbe55;background:linear-gradient(105deg,rgba(255,255,255,.06) 0 34%,transparent 34.5%),radial-gradient(120% 110% at 50% 115%,#40200a,#170c04 72%)}
+.hx-medidor strong{font-size:27px;line-height:1.08;font-weight:500;letter-spacing:-.02em;overflow-wrap:anywhere}
+.hx-medidor-destaque strong{font-size:34px}
+.hx-medidor-nome{display:flex;align-items:baseline;gap:7px;font-size:14px;line-height:1.25;color:#f6e6c8}
+.hx-medidor-nome::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#7a6238;translate:0 -1px}
+.hx-medidor small{font-size:13px;line-height:1.3;color:#d9b98a}
+.hx-medidor[data-tom=success] .hx-medidor-nome::before,.hx-medidor[data-tom=emerald] .hx-medidor-nome::before{background:#4fc48a;box-shadow:0 0 7px #4fc48a}
+.hx-medidor[data-tom=warning] .hx-medidor-nome::before,.hx-medidor[data-tom=amber] .hx-medidor-nome::before{background:#ffbe55;box-shadow:0 0 7px #ffbe55}
+.hx-medidor[data-tom=red] .hx-medidor-nome::before,.hx-medidor[data-tom=danger] .hx-medidor-nome::before{background:#ff7a5c;box-shadow:0 0 7px #ff7a5c}
+.hx-medidor[data-tom=accent] .hx-medidor-nome::before,.hx-medidor[data-tom=violet] .hx-medidor-nome::before{background:#a78bfa;box-shadow:0 0 7px #a78bfa}
+.hx-medidor[data-tom=sky] .hx-medidor-nome::before{background:#6fb1ff;box-shadow:0 0 7px #6fb1ff}
+.hx-admin .grid:has(>.hx-medidor){gap:2px;padding:2px;background:#05070f;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #17100a,0 0 0 4px #8b6a35,0 -1px 0 4px #f0d496,0 2px 0 4px #5b4119,var(--sombra);margin-inline:4px}
+@media(max-width:767px){.hx-admin .grid:has(>.hx-medidor){grid-template-columns:1fr 1fr}.hx-admin .grid>.hx-medidor:last-child:nth-child(odd){grid-column:1/-1}}
+@media(min-width:768px){.hx-admin{--hx-mobile-nav-h:0px}}
+/* janelas e avisos montados fora do painel, abertos por ele */
+.hx-solto{display:contents}.hx-solto::before{display:none!important}
+@media(max-width:480px){.hx-abas button{padding-inline:8px;font-size:14.5px}}
+.hx-admin :is(div,section):has(>nav>.hx-abas):not(main,.space-y-4,.space-y-5,.space-y-6){background:none!important;border:0;box-shadow:none;padding:0}
+.hx-medidor{container-type:inline-size}.hx-medidor strong{white-space:nowrap;font-size:clamp(17px,15.5cqw,27px)}.hx-medidor-destaque strong{font-size:clamp(18px,16cqw,34px)}
+/* paleta de busca: o anel de foco abraça a faixa inteira, sem vazar dos cantos */
+.hx-admin .hx-paleta-campo:focus-visible{outline:0;box-shadow:none}
+.hx-admin .hx-paleta-busca:focus-within{box-shadow:inset 0 0 0 2px #a78bfa;border-radius:var(--hx-radius-xl) var(--hx-radius-xl) 0 0}
+.hx-admin input.hx-paleta-campo:is(:focus,:focus-visible){outline:0;box-shadow:none}

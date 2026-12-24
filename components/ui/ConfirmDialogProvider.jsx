@@ -42,7 +42,7 @@ export default function ConfirmDialogProvider({ children }) {
     <ConfirmDialogContext.Provider value={value}>
       {children}
       {state && (
-        <ConfirmModal
+        <div className={document.querySelector('.hx-admin') ? 'hx-admin hx-solto' : undefined}><ConfirmModal
           open
           title={state.title}
           description={state.description}
@@ -52,7 +52,7 @@ export default function ConfirmDialogProvider({ children }) {
           closeOnOverlay={!state.disableBackdropClose}
           onConfirm={() => closeWithResult(true)}
           onClose={() => closeWithResult(false)}
-        />
+        /></div>
       )}
     </ConfirmDialogContext.Provider>
   );

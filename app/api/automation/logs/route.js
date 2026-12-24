@@ -212,6 +212,12 @@ function normalizeLogForResponse(log) {
 export async function GET(request) {
   try {
     const supabaseAdmin = getSupabaseAdmin();
+    // Os registros trazem telefone e texto das mensagens: só administradores do workspace.
+    const auth = await requireAdmin({ supabase: supabaseAdmin, request, logPrefix: '[AUTOMATION_LOGS_GET]' });
+    if (!auth.ok) {
+      return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status || 401 });
+    }
+
     const { workspaceIds, workspaceDebug } = await resolveWorkspaceForLogs({ supabaseAdmin, request });
 
     if (workspaceIds.length === 0) {

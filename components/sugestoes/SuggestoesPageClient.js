@@ -1,5 +1,7 @@
 'use client';
 
+import Disco, { Ficha } from './Disco';
+import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -93,52 +95,20 @@ function EmptyState({ title, text, actionLabel, onAction }) {
 }
 
 function SummaryCard({ label, value, helper, tone = 'default' }) {
-  const tones = {
-    default: 'border-[#e4e7ec] bg-white text-[#0f172a]',
-    violet: 'border-violet-200 bg-violet-50 text-violet-800',
-    amber: 'border-amber-200 bg-amber-50 text-amber-800',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    red: 'border-red-200 bg-red-50 text-red-800',
-    sky: 'border-sky-200 bg-sky-50 text-sky-800',
-  };
-
-  return (
-    <div className={`rounded-[24px] border p-4 ${tones[tone] || tones.default}`}>
-      <div className="text-[11px] font-black uppercase tracking-[0.1em] opacity-75">
-        {label}
-      </div>
-      <div className="mt-2 text-[30px] font-black tracking-[-0.04em]">{value}</div>
-      {helper ? (
-        <div className="mt-1 text-[13px] font-semibold opacity-80">{helper}</div>
-      ) : null}
-    </div>
-  );
+  return <AdminSummaryCard label={label} value={value} helper={helper} tone={tone} />;
 }
 
-function SectionCard({ eyebrow, title, subtitle, right, children }) {
+function SectionCard({ title, subtitle, right, children }) {
   return (
-    <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          {eyebrow ? (
-            <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b93a3]">
-              {eyebrow}
-            </div>
-          ) : null}
-          <h2 className="mt-1 text-[24px] font-black tracking-[-0.03em] text-[#0f172a] md:text-[28px]">
-            {title}
-          </h2>
-          {subtitle ? (
-            <p className="mt-2 max-w-3xl text-[15px] leading-7 text-[#64748b]">
-              {subtitle}
-            </p>
-          ) : null}
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[23px] font-semibold leading-tight text-slate-900">{title}</h2>
+          {subtitle ? <p className="mt-1 max-w-2xl text-[16px] leading-snug text-slate-500">{subtitle}</p> : null}
         </div>
-
-        {right ? <div className="shrink-0">{right}</div> : null}
+        {right || null}
       </div>
-
-      <div className="mt-5">{children}</div>
+      {children ? <div className="mt-4">{children}</div> : null}
     </section>
   );
 }
@@ -159,23 +129,6 @@ function Pill({ children, tone = 'default' }) {
     >
       {children}
     </span>
-  );
-}
-
-function TabButton({ active, children, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={classNames(
-        'rounded-[18px] px-4 py-3 text-[14px] font-black transition',
-        active
-          ? 'bg-[#0c0d12] text-white'
-          : 'bg-transparent text-[#586174] hover:bg-[#f6f7f9]'
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -739,52 +692,7 @@ function SuggestoesResumoTab({ songs }) {
   ).size;
 
   return (
-    <div className="space-y-5">
-      <SectionCard
-        eyebrow="Saúde do catálogo"
-        title="Resumo editorial"
-        subtitle="Acompanhe rapidamente o estado geral da curadoria musical do cliente."
-      >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <SummaryCard
-            label="Músicas ativas"
-            value={ativos}
-            helper="disponíveis no catálogo"
-            tone="emerald"
-          />
-          <SummaryCard
-            label="Destaques"
-            value={destaques}
-            helper="marcadas como featured"
-            tone="violet"
-          />
-          <SummaryCard
-            label="Coleções"
-            value={colecoesAtivas}
-            helper="coleções em uso"
-            tone="sky"
-          />
-          <SummaryCard
-            label="Com YouTube"
-            value={comYoutube}
-            helper="com vídeo vinculado"
-            tone="default"
-          />
-          <SummaryCard
-            label="Com thumbnail"
-            value={comThumb}
-            helper="imagem carregada"
-            tone="default"
-          />
-          <SummaryCard
-            label="Pendências"
-            value={incompletas}
-            helper="músicas com cadastro incompleto"
-            tone="amber"
-          />
-        </div>
-      </SectionCard>
-    </div>
+    <Ficha dados={[['Ativas', ativos], ['Destaques', destaques], ['Com vídeo', comYoutube], ['Com capa', comThumb], ['Coleções em uso', colecoesAtivas], ['Cadastro incompleto', incompletas]]} />
   );
 }
 
@@ -800,6 +708,7 @@ function SuggestoesBibliotecaTab({
   onToggleActive,
 }) {
   const [search, setSearch] = useState('');
+  const [limite, setLimite] = useState(12);
   const [statusFilter, setStatusFilter] = useState('todos');
   const [genreFilter, setGenreFilter] = useState('todos');
   const [featuredFilter, setFeaturedFilter] = useState('todos');
@@ -859,7 +768,6 @@ function SuggestoesBibliotecaTab({
         onStatusChange={setStatusFilter}
         onGenreChange={setGenreFilter}
         onFeaturedChange={setFeaturedFilter}
-        onCreate={onCreate}
         total={filteredSongs.length}
         sourceFilter={sourceFilter}
         onSourceChange={setSourceFilter}
@@ -898,8 +806,8 @@ function SuggestoesBibliotecaTab({
           onAction={onCreate}
         />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {filteredSongs.map((song) => (
+        <ul className="hx-discoteca hx-caixote">
+          {filteredSongs.slice(0, limite).map((song) => (
             <SugestaoCard
               key={song.id}
               song={song}
@@ -909,8 +817,9 @@ function SuggestoesBibliotecaTab({
               onToggleActive={onToggleActive}
             />
           ))}
-        </div>
+        </ul>
       )}
+      {!loading && filteredSongs.length > limite ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setLimite(limite + 30)}>Mostrar mais {Math.min(30, filteredSongs.length - limite)}</button> : null}
     </div>
   );
 }
@@ -930,6 +839,7 @@ function SuggestoesRepertoriosTab({
   searchByClient = true,
 }) {
   const [search, setSearch] = useState('');
+  const [limite, setLimite] = useState(15);
 
   const filteredSongs = useMemo(() => {
     const q = String(search || '').trim().toLowerCase();
@@ -953,27 +863,10 @@ function SuggestoesRepertoriosTab({
         title={title}
         subtitle={subtitle}
       >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="Músicas únicas" value={songs.length} helper="sem duplicação por título/chave" tone="default" />
-          <SummaryCard label="Já no catálogo" value={alreadyCatalogCount} helper="já disponíveis na biblioteca editorial" tone="emerald" />
-          <SummaryCard label="Importadas" value={importedCount} helper="já aproveitadas na curadoria" tone="violet" />
-          <SummaryCard
-            label="Pendentes de curadoria"
-            value={Math.max(songs.length - alreadyCatalogCount, 0)}
-            helper="disponíveis para importar"
-            tone="amber"
-          />
-        </div>
+        <Ficha dados={[['Músicas únicas', songs.length], ['Já no catálogo', alreadyCatalogCount], ['Importadas', importedCount], ['Para importar', Math.max(songs.length - alreadyCatalogCount, 0)]]} />
       </SectionCard>
 
-      <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={searchPlaceholder}
-          className="w-full rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[15px] font-semibold text-[#0f172a] outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-        />
-      </div>
+      <label className="hx-campo">Buscar<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={searchPlaceholder} autoComplete="off" /></label>
 
       {loading ? (
         <section className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-6">
@@ -989,111 +882,33 @@ function SuggestoesRepertoriosTab({
           text={emptyText}
         />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {filteredSongs.map((song) => {
+        <ul className="hx-discoteca">
+          {filteredSongs.slice(0, limite).map((song) => {
             const isBusy = importingKey === song.key;
             const wasImportedNow = song.already_in_catalog && recentlyImportedKeys.has(song.key);
             return (
-              <article key={song.key} className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[20px] font-black tracking-[-0.03em] text-[#0f172a]">{song.title}</h3>
-                    <p className="mt-1 truncate text-[14px] font-semibold text-[#64748b]">{song.artist || 'Artista não informado'}</p>
-                  </div>
-                  <Pill tone={wasImportedNow ? 'violet' : song.already_in_catalog ? 'emerald' : 'amber'}>
-                    {wasImportedNow ? 'Importado com sucesso' : song.already_in_catalog ? 'Já está no catálogo' : 'Disponível para importar'}
-                  </Pill>
+              <Disco key={song.key} grupo="historico" titulo={song.title} linha={[song.artist || 'Sem artista', `${song.usage_count} ${song.usage_count === 1 ? 'uso' : 'usos'}`].join(', ')} situacao={wasImportedNow ? 'Importada agora' : song.already_in_catalog ? 'No catálogo' : 'Disponível'} tom={song.already_in_catalog ? 'ativa' : 'pendente'}>
+                <Ficha dados={[['Último uso', formatDateOnlyBR(song.last_used_at)], ['Último cliente', song.last_event_client || 'Não identificado'], ...(song.catalog_source_type ? [['Origem', song.catalog_source_type]] : [])]} />
+                <div className="hx-acoes">
+                  <button type="button" className="hx-laca" disabled={isBusy || song.already_in_catalog || !song.repertoire_item_id} onClick={() => onImport(song)}>{song.already_in_catalog ? 'Já está no catálogo' : isBusy ? 'Importando…' : 'Importar para o catálogo'}</button>
+                  {song.youtube_url ? <a href={song.youtube_url} target="_blank" rel="noreferrer" className="hx-liga">Abrir referência</a> : <span className="text-slate-500">Sem referência externa</span>}
                 </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Pill tone="sky">{song.usage_count} uso(s)</Pill>
-                  <Pill>Último uso: {formatDateOnlyBR(song.last_used_at)}</Pill>
-                  {song.catalog_source_type ? <Pill tone="violet">Origem: {song.catalog_source_type}</Pill> : null}
-                </div>
-
-                <div className="mt-4 rounded-[18px] bg-[#f8fafc] px-4 py-3 text-[13px] font-semibold text-[#475569]">
-                  Último cliente/evento: {song.last_event_client || 'Não identificado'}
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-2 md:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={isBusy || song.already_in_catalog || !song.repertoire_item_id}
-                    onClick={() => onImport(song)}
-                    className="rounded-[16px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] font-black text-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {song.already_in_catalog ? 'Já está no catálogo' : isBusy ? 'Importando…' : '➕ Importar para catálogo'}
-                  </button>
-
-                  {song.youtube_url ? (
-                    <a
-                      href={song.youtube_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-center text-[13px] font-black text-[#0f172a]"
-                    >
-                      Abrir referência
-                    </a>
-                  ) : (
-                    <div className="rounded-[16px] border border-dashed border-[#e4e7ec] px-4 py-3 text-center text-[12px] font-bold text-[#94a3b8]">
-                      Sem referência externa
-                    </div>
-                  )}
-                </div>
-              </article>
+              </Disco>
             );
           })}
-        </div>
+        </ul>
       )}
+      {!loading && filteredSongs.length > limite ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setLimite(limite + 30)}>Mostrar mais {Math.min(30, filteredSongs.length - limite)}</button> : null}
     </div>
   );
 }
 
 function TaxonomyCard({ item, typeLabel, usageCount = 0, onEdit, onToggleActive }) {
   return (
-    <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[20px] font-black tracking-[-0.03em] text-[#0f172a]">
-            {item?.name || 'Sem nome'}
-          </div>
-          <div className="mt-1 text-[13px] font-semibold text-[#64748b]">
-            slug: {item?.slug || '—'}
-          </div>
-        </div>
-
-        <Pill tone={item?.is_active ? 'emerald' : 'red'}>
-          {item?.is_active ? 'Ativo' : 'Oculto'}
-        </Pill>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Pill tone="sky">{typeLabel}</Pill>
-        <Pill>Ordem {item?.sort_order ?? 0}</Pill>
-        <Pill>{usageCount} uso(s)</Pill>
-      </div>
-
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => onEdit(item)}
-          className="rounded-[16px] border border-[#e4e7ec] bg-white px-4 py-3 text-[13px] font-black text-[#0f172a]"
-        >
-          Editar
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onToggleActive(item)}
-          className="rounded-[16px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-black text-amber-700"
-        >
-          {item?.is_active ? 'Ocultar' : 'Ativar'}
-        </button>
-      </div>
-
-      <div className="mt-4 text-[12px] font-semibold text-[#94a3b8]">
-        Atualizado em {formatDateBR(item?.updated_at)}
-      </div>
+    <div className="hx-verbete">
+      <span className="min-w-0"><b>{item?.name || 'Sem nome'}</b><small title={`${typeLabel}, slug ${item?.slug || '—'}, atualizado em ${formatDateBR(item?.updated_at)}`}>{usageCount} {usageCount === 1 ? 'uso' : 'usos'}, ordem {item?.sort_order ?? 0}{item?.is_active ? '' : ', oculto'}</small></span>
+      <button type="button" className="hx-liga" onClick={() => onToggleActive(item)} aria-label={`${item?.is_active ? 'Ocultar' : 'Ativar'} ${item?.name || ''}`}>{item?.is_active ? 'Ocultar' : 'Ativar'}</button>
+      <button type="button" className="hx-liga" onClick={() => onEdit(item)} aria-label={`Editar ${item?.name || ''}`}>Editar</button>
     </div>
   );
 }
@@ -1436,50 +1251,11 @@ function AutomaticCollectionCard({ collection }) {
   const items = Array.isArray(collection?.items) ? collection.items : [];
   const previewItems = items.slice(0, 3);
   const cover = previewItems.find((item) => item?.thumbnail_url)?.thumbnail_url || '';
-
   return (
-    <article className="overflow-hidden rounded-[22px] border border-violet-100 bg-[linear-gradient(160deg,#ffffff_0%,#f8f5ff_100%)] shadow-[0_10px_24px_rgba(76,29,149,0.06)]">
-      <div className="relative h-36 bg-[#ede9fe]">
-        {cover ? (
-          <Image
-            src={cover}
-            alt={collection?.name || 'Coleção automática'}
-            fill
-            sizes="(max-width: 1024px) 100vw, 33vw"
-            className="object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-[12px] font-black uppercase tracking-[0.08em] text-violet-700">
-            Sem thumb disponível
-          </div>
-        )}
-
-        <div className="absolute left-3 top-3">
-          <Pill tone="violet">Automática</Pill>
-        </div>
-      </div>
-
-      <div className="space-y-3 p-4">
-        <header>
-          <h3 className="text-[17px] font-black text-[#0f172a]">{collection?.name || 'Coleção'}</h3>
-          <p className="mt-1 text-[13px] font-semibold text-[#64748b]">{collection?.total || 0} música(s)</p>
-        </header>
-
-        {previewItems.length ? (
-          <ul className="space-y-1.5">
-            {previewItems.map((item) => (
-              <li key={`${collection?.id}-${item?.id}`} className="line-clamp-1 text-[13px] font-semibold text-[#334155]">
-                {item?.title || 'Sem título'} · {item?.artist || 'Artista não informado'}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-[14px] border border-dashed border-violet-200 bg-violet-50 px-3 py-2 text-[12px] font-semibold text-violet-700">
-            Sem músicas suficientes para esta coleção no catálogo válido.
-          </p>
-        )}
-      </div>
-    </article>
+    <li>
+      <div className="hx-capa">{cover ? <Image src={cover} alt="" fill sizes="190px" /> : null}<strong>{collection?.name || 'Coleção'}</strong><small>{collection?.total || 0} {collection?.total === 1 ? 'música' : 'músicas'}</small></div>
+      {previewItems.length ? <p>{previewItems.map((item) => item?.title || 'Sem título').join(', ')}</p> : <p>Ainda sem músicas suficientes.</p>}
+    </li>
   );
 }
 
@@ -1521,11 +1297,11 @@ function SuggestoesAutomaticCollectionsSection({ collections, loading }) {
       title="Coleções automáticas"
       subtitle="Vitrines inteligentes criadas por regra com preview das músicas."
     >
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="hx-capas" tabIndex={0} aria-label="Coleções automáticas">
         {collections.map((collection) => (
           <AutomaticCollectionCard key={collection.id} collection={collection} />
         ))}
-      </div>
+      </ul>
     </SectionCard>
   );
 }
@@ -2136,65 +1912,17 @@ const [savingMoment, setSavingMoment] = useState(false);
 
   return (
     <div className="space-y-5">
-      <SectionCard
-        eyebrow="Curadoria musical"
-        title="Sugestões"
-        subtitle="Gerencie a curadoria musical do painel do cliente com controle editorial, visão de catálogo e ações rápidas."
-        right={
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleEnrichCatalog}
-              disabled={enrichingCatalog}
-              className="rounded-[18px] border border-sky-200 bg-sky-50 px-5 py-4 text-[14px] font-black text-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {enrichingCatalog ? 'Enriquecendo…' : 'Enriquecer catálogo'}
-            </button>
-
-            <button
-              type="button"
-              onClick={openCreate}
-              className="rounded-[18px] border border-violet-200 bg-violet-50 px-5 py-4 text-[14px] font-black text-violet-700"
-            >
-              Nova música
-            </button>
-
-            <Link
-              href="/cliente/demo"
-              className="rounded-[18px] border border-[#e4e7ec] bg-white px-5 py-4 text-[14px] font-black text-[#0f172a]"
-            >
-              Ver painel do cliente
-            </Link>
-          </div>
-        }
-      >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard
-            label="Músicas cadastradas"
-            value={songsKpis.cadastradas}
-            helper={`catálogo editorial (${repertoireKpis.alreadyInCatalog} também em repertórios)`}
-            tone="default"
-          />
-          <SummaryCard
-            label="Ativas"
-            value={songsKpis.ativas}
-            helper="visíveis para o cliente"
-            tone="emerald"
-          />
-          <SummaryCard
-            label="Pendentes"
-            value={songsKpis.pendentes}
-            helper="faltam dados editoriais"
-            tone="amber"
-          />
-          <SummaryCard
-            label="Com erro"
-            value={songsKpis.comErro}
-            helper="faltam título ou artista"
-            tone="red"
-          />
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="hx-titulo hidden md:block">Sugestões</h1>
+          <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{songsKpis.cadastradas} músicas no catálogo, {songsKpis.ativas} visíveis para o cliente. {songsKpis.pendentes} incompletas e {songsKpis.comErro} com erro; {repertoireKpis.alreadyInCatalog} também em repertórios.</p>
         </div>
-      </SectionCard>
+        <div className="hx-acoes">
+          <button type="button" className="hx-laca" onClick={openCreate}>Nova música</button>
+          <button type="button" className="hx-liga" onClick={handleEnrichCatalog} disabled={enrichingCatalog}>{enrichingCatalog ? 'Enriquecendo…' : 'Enriquecer catálogo'}</button>
+          <Link href="/cliente/demo" className="hx-liga">Ver como o cliente</Link>
+        </div>
+      </header>
 
       {error ? (
         <div className="rounded-[24px] border border-red-200 bg-red-50 px-5 py-5 text-[15px] font-bold text-red-700">
@@ -2207,18 +1935,8 @@ const [savingMoment, setSavingMoment] = useState(false);
         </div>
       ) : null}
 
-      <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((tab) => (
-            <TabButton
-              key={tab.key}
-              active={activeTab === tab.key}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              {tab.label}
-            </TabButton>
-          ))}
-        </div>
+      <div className="hx-chave" role="group" aria-label="Seções da curadoria">
+        {tabs.map((tab) => <button key={tab.key} type="button" aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}>{tab.label}</button>)}
       </div>
 
       {activeTab === 'resumo' && (

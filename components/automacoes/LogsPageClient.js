@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import AdminSummaryCard from '@/components/admin/AdminSummaryCard';
 import AutomationBackLink from '@/components/automacoes/AutomationBackLink';
 import { invalidateCache } from '@/lib/client/light-cache';
 import { useConfirm } from '@/hooks/useConfirm';
+import useDialogo from '@/components/instrumento/useDialogo';
+import { PARA_QUEM, nomeDoEnvio, formatarTelefone, dataCurta, dataCompleta } from '@/components/automacoes/rotulos-envio';
 
-const MESSAGE_PREVIEW_LENGTH = 120;
 const PAGE_SIZE = 50;
 const LOGS_REFRESH_INTERVAL_MS = 5_000;
 const VALID_STATUS_FILTERS = new Set(['sent', 'failed', 'skipped']);
@@ -19,30 +19,6 @@ function normalizeStatusParam(rawStatus) {
   if (value === 'error' || value === 'failure') return 'failed';
   if (value === 'ignored') return 'skipped';
   return VALID_STATUS_FILTERS.has(value) ? value : '';
-}
-
-function formatarData(isoString) {
-  if (!isoString) return '-';
-  const date = new Date(isoString);
-  return date.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function formatarTelefone(numero) {
-  if (!numero) return '-';
-  const digits = numero.replace(/\D/g, '');
-  if (digits.length === 13) {
-    return `+${digits.slice(0, 2)} (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`;
-  }
-  if (digits.length === 11) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  return numero;
 }
 
 function getRecipientNumber(log) {
@@ -78,52 +54,6 @@ function getLogEndpoint(log) {
   );
 }
 
-function StatusBadge({ status }) {
-  if (status === 'sent') {
-    return (
-      <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-700">
-        Enviado
-      </span>
-    );
-  }
-  if (status === 'failed') {
-    return (
-      <span className="rounded-full bg-red-100 px-3 py-1 text-[11px] font-bold text-red-700">
-        Falha
-      </span>
-    );
-  }
-  if (status === 'skipped') {
-    return (
-      <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-700">
-        Ignorado
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700">
-      Pendente
-    </span>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-      <path d="M7 3.5A1.5 1.5 0 018.5 2h3.879a1.5 1.5 0 011.06.44l3.122 3.12A1.5 1.5 0 0117 6.622V12.5a1.5 1.5 0 01-1.5 1.5h-1v-3.379a3 3 0 00-.879-2.121L10.5 5.379A3 3 0 008.379 4.5H7v-1z" />
-      <path d="M4.5 6A1.5 1.5 0 003 7.5v9A1.5 1.5 0 004.5 18h7a1.5 1.5 0 001.5-1.5v-5.879a1.5 1.5 0 00-.44-1.06L9.44 6.439A1.5 1.5 0 008.378 6H4.5z" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-    </svg>
-  );
-}
-
 // ---------- Toast simples ----------
 function Toast({ message, type, onClose }) {
   useEffect(() => {
@@ -145,11 +75,15 @@ function Toast({ message, type, onClose }) {
   );
 }
 
-// ---------- Modal de detalhes do log ----------
+const SITUACAO = { sent: 'Enviado', failed: 'Falhou', skipped: 'Pulado' };
+
+// ---------- Diálogo de detalhes do envio ----------
 function LogDetailModal({ log, onClose, onRetrySuccess }) {
   const [copied, setCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [toast, setToast] = useState(null);
+  // Prende o foco, fecha com Esc e devolve o foco ao "Ver detalhes" de origem (mesmo padrão da montagem de Escalas).
+  const dialogo = useDialogo(true, onClose);
 
   function handleCopy() {
     if (!log.rendered_message) return;
@@ -168,8 +102,8 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
         body: JSON.stringify({ logId: log.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao fazer retry');
-      setToast({ message: 'Retry executado com sucesso!', type: 'success' });
+      if (!res.ok) throw new Error(data.error || 'Não foi possível reenviar');
+      setToast({ message: 'Reenvio feito.', type: 'success' });
       onRetrySuccess();
     } catch (err) {
       setToast({ message: err.message, type: 'error' });
@@ -178,147 +112,64 @@ function LogDetailModal({ log, onClose, onRetrySuccess }) {
     }
   }
 
+  const falhou = log.status === 'failed';
+  const telefone = formatarTelefone(getRecipientNumber(log));
+  const nome = log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || '';
+  const tipo = nomeDoEnvio(log);
+  // Só entra o que tem valor; identificadores ficam recolhidos em "Dados técnicos", com rótulo.
+  const dados = [
+    ['Para', nome ? `${nome}, ${telefone}` : telefone],
+    ['Tipo', [tipo, PARA_QUEM[log.recipient_type]].filter(Boolean).join(', ')],
+    ['Quando', dataCompleta(log.sent_at || log.created_at)],
+  ].filter(([, valor]) => valor && valor !== '-');
+  const tecnicos = [
+    ['Identificador do envio', log.id],
+    ['Provedor', getLogProvider(log)],
+    ['Endereço do provedor', getLogEndpoint(log)],
+    ['Identificador da regra', log.rule_id],
+    ['Identificador da mensagem', log.template_id],
+    ['Identificador do canal', log.channel_id],
+  ].filter(([, valor]) => valor);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+    <div className="hx-envio-detalhe" role="dialog" aria-modal="true" aria-labelledby="hx-envio-detalhe-titulo" ref={dialogo} tabIndex={-1}>
+      <div className="hx-envio-detalhe-fundo" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-2xl overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[24px] sm:m-4 max-h-[92vh]">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              Detalhes do log
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[#94a3b8] font-mono">{log.id}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusBadge status={log.status} />
-            <button
-              onClick={onClose}
-              className="rounded-full p-1.5 text-[#94a3b8] hover:bg-[#f1f5f9] hover:text-[#475569]"
-              aria-label="Fechar"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-              </svg>
-            </button>
-          </div>
-        </div>
+      <div className="hx-folha">
+        <header>
+          <h2 id="hx-envio-detalhe-titulo">Detalhes do envio</h2>
+          <em data-status={log.status}>{SITUACAO[log.status] || 'Pendente'}</em>
+          <button type="button" className="hx-liga" onClick={onClose} aria-label="Fechar" data-fechar>×</button>
+        </header>
 
-        <div className="mt-5 space-y-4">
-          {/* Meta info */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Destinatário</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{formatarTelefone(getRecipientNumber(log))}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Origem</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{log.source || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Provider</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{getLogProvider(log) || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Endpoint</div>
-              <div className="mt-1 truncate text-[13px] font-semibold text-[#0f172a]" title={getLogEndpoint(log) || ''}>{getLogEndpoint(log) || '-'}</div>
-            </div>
-            <div className="rounded-xl bg-[#f8fafc] p-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Criado em</div>
-              <div className="mt-1 text-[13px] font-semibold text-[#0f172a]">{formatarData(log.created_at)}</div>
-            </div>
-            {log.rule_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Rule ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.rule_id}</div>
-              </div>
-            )}
-            {log.template_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Template ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.template_id}</div>
-              </div>
-            )}
-            {log.channel_id && (
-              <div className="rounded-xl bg-[#f8fafc] p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#94a3b8]">Channel ID</div>
-                <div className="mt-1 truncate font-mono text-[12px] text-[#475569]">{log.channel_id}</div>
-              </div>
-            )}
-          </div>
+        <dl className="hx-dados">{dados.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
 
-          {/* Mensagem enviada */}
-          {log.rendered_message && (
-            <div>
-              <div className="flex items-center justify-between">
-                <label className="text-[13px] font-bold text-[#0f172a]">Mensagem enviada</label>
-                <button
-                  onClick={handleCopy}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-bold transition ${
-                    copied
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-[#e2e8f0] text-[#475569] hover:bg-[#f8fafc]'
-                  }`}
-                >
-                  {copied ? <CheckIcon /> : <CopyIcon />}
-                  {copied ? 'Copiado!' : 'Copiar mensagem'}
-                </button>
-              </div>
-              <div className="mt-1.5 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[13px] leading-relaxed text-[#475569] whitespace-pre-wrap">
-                {log.rendered_message}
-              </div>
-            </div>
-          )}
+        {log.error_message ? (
+          <section aria-label="Motivo da falha">
+            <h3>Motivo da falha</h3>
+            <p data-erro><SeverityDot severity={getFailureSeverity(log)} /> {log.error_message}</p>
+          </section>
+        ) : null}
 
-          {/* Erro */}
-          {log.error_message && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Mensagem de erro</label>
-              <div className="mt-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700 whitespace-pre-wrap">
-                {log.error_message}
-              </div>
-            </div>
-          )}
+        {log.rendered_message ? (
+          <section aria-label="Mensagem enviada">
+            <h3>Mensagem enviada <button type="button" className="hx-liga" onClick={handleCopy}>{copied ? 'Copiado' : 'Copiar mensagem'}</button></h3>
+            <p>{log.rendered_message}</p>
+          </section>
+        ) : null}
 
-          {/* Metadata */}
-          {log.metadata && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Metadata (payload)</label>
-              <pre className="mt-1.5 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[11px] leading-relaxed text-[#475569] max-h-36">
-                {JSON.stringify(log.metadata, null, 2)}
-              </pre>
-            </div>
-          )}
+        {tecnicos.length || log.metadata || log.provider_response ? (
+          <details className="hx-indice">
+            <summary>Dados técnicos</summary>
+            <dl className="hx-dados">{tecnicos.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
+            {log.metadata ? <><h3>Dados do envio</h3><pre tabIndex={0}>{JSON.stringify(log.metadata, null, 2)}</pre></> : null}
+            {log.provider_response ? <><h3>Resposta do provedor</h3><pre tabIndex={0}>{JSON.stringify(log.provider_response, null, 2)}</pre></> : null}
+          </details>
+        ) : null}
 
-          {/* Provider response */}
-          {log.provider_response && (
-            <div>
-              <label className="text-[13px] font-bold text-[#0f172a]">Resposta do provider</label>
-              <pre className="mt-1.5 overflow-auto rounded-xl border border-[#e2e8f0] bg-[#f8fafc] px-4 py-3 text-[11px] leading-relaxed text-[#475569] max-h-36">
-                {JSON.stringify(log.provider_response, null, 2)}
-              </pre>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-          {log.status === 'failed' && (
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="rounded-full bg-amber-500 px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {retrying ? 'Tentando...' : '🔄 Tentar novamente'}
-            </button>
-          )}
-          <button
-            onClick={onClose}
-            className="rounded-full border border-[#e2e8f0] px-5 py-2.5 text-[14px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-          >
-            Fechar
-          </button>
+        <div className="hx-acoes">
+          {falhou ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying}>{retrying ? 'Enviando…' : 'Reenviar'}</button> : null}
+          <button type="button" className="hx-liga" onClick={onClose}>Fechar</button>
         </div>
       </div>
 
@@ -388,8 +239,8 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
         body: JSON.stringify({ logId: log.id }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao fazer retry');
-      setToast({ message: 'Retry executado com sucesso!', type: 'success' });
+      if (!res.ok) throw new Error(data.error || 'Não foi possível reenviar');
+      setToast({ message: 'Reenvio feito.', type: 'success' });
       onRetrySuccess();
     } catch (err) {
       setToast({ message: err.message, type: 'error' });
@@ -398,101 +249,31 @@ function LogCard({ log, onVerDetalhes, onRetrySuccess, isSelected, onToggle }) {
     }
   }
 
-  const preview =
-    log.rendered_message && log.rendered_message.length > MESSAGE_PREVIEW_LENGTH
-      ? log.rendered_message.substring(0, MESSAGE_PREVIEW_LENGTH) + '...'
-      : log.rendered_message || '';
-
-  const severity = log.status === 'failed' ? getFailureSeverity(log) : null;
+  const falhou = log.status === 'failed';
+  const telefone = formatarTelefone(getRecipientNumber(log));
+  const tipo = nomeDoEnvio(log);
+  const quando = log.sent_at || log.created_at;
 
   return (
-    <div className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        {/* Checkbox de seleção */}
-        <div className="flex shrink-0 items-start pt-0.5">
-          <input
-            type="checkbox"
-            checked={isSelected}
-            onChange={() => onToggle(log.id)}
-            onClick={(e) => e.stopPropagation()}
-            className="h-4 w-4 rounded border-slate-300 accent-violet-600"
-            aria-label="Selecionar log"
-          />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          {/* Status + source */}
-          <div className="flex flex-wrap items-center gap-2">
-            {severity && <SeverityDot severity={severity} />}
-            <StatusBadge status={log.status} />
-            {log.source && (
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                {log.source}
-              </span>
-            )}
-            {log.recipient_type && (
-              <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-                {log.recipient_type}
-              </span>
-            )}
-          </div>
-
-          {/* Número destinatário */}
-          <div className="mt-1.5 text-[14px] font-bold text-[#0f172a]">
-            {formatarTelefone(getRecipientNumber(log))}
-          </div>
-
-          <div className="mt-2 grid gap-1 text-[12px] text-[#64748b] sm:grid-cols-2">
-            <div><span className="font-bold text-[#475569]">Provider:</span> {getLogProvider(log) || '-'}</div>
-            <div className="truncate" title={getLogEndpoint(log) || ''}>
-              <span className="font-bold text-[#475569]">Endpoint:</span> {getLogEndpoint(log) || '-'}
-            </div>
-            <div><span className="font-bold text-[#475569]">Source:</span> {log.source || '-'}</div>
-            <div><span className="font-bold text-[#475569]">Criado em:</span> {formatarData(log.created_at)}</div>
-          </div>
-
-          {/* Mensagem */}
-          {log.rendered_message && (
-            <p className="mt-2 text-[13px] leading-relaxed text-[#475569]">{preview}</p>
-          )}
-
-          {/* Erro */}
-          {log.error_message && (
-            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
-              <span className="font-bold">Erro:</span> {log.error_message}
-            </div>
-          )}
-
-          {/* Data */}
-          <div className="mt-2 text-[12px] text-[#94a3b8]">
-            {formatarData(log.sent_at || log.created_at)}
+    <li className="hx-telex" data-status={log.status}>
+      <label className="hx-telex-marca"><input type="checkbox" checked={isSelected} onChange={() => onToggle(log.id)} aria-label={`Selecionar envio para ${telefone}`} /></label>
+      <details name="envios">
+        <summary>
+          <b>{log.recipient_name || log.metadata?.recipient_name || log.metadata?.recipientName || telefone}</b>
+          {falhou ? null : <em>{SITUACAO[log.status] || 'Pendente'}</em>}
+          <small>{[tipo, dataCurta(quando, !falhou)].filter(Boolean).join(' · ')}{falhou && log.error_message ? <span data-erro>{log.error_message}</span> : null}</small>
+        </summary>
+        <div className="hx-telex-corpo">
+          {log.rendered_message ? <p>{log.rendered_message}</p> : null}
+          <small>{[tipo, PARA_QUEM[log.recipient_type], dataCompleta(quando)].filter(Boolean).join(' · ')}</small>
+          <div className="hx-acoes">
+            <button type="button" className="hx-liga" onClick={() => onVerDetalhes(log)}>Ver detalhes</button>
           </div>
         </div>
-
-        {/* Actions */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {log.status === 'failed' && (
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[12px] font-bold text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {retrying ? 'Tentando...' : '🔄 Tentar novamente'}
-            </button>
-          )}
-          <button
-            onClick={() => onVerDetalhes(log)}
-            className="rounded-full border border-[#e2e8f0] px-3 py-1.5 text-[12px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-          >
-            Ver detalhes
-          </button>
-        </div>
-      </div>
-
-      {toast && (
-        <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
-      )}
-    </div>
+      </details>
+      {falhou ? <button type="button" className="hx-liga" onClick={handleRetry} disabled={retrying} aria-label={`Reenviar para ${telefone}`}>{retrying ? 'Enviando…' : 'Reenviar'}</button> : null}
+      {toast ? <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} /> : null}
+    </li>
   );
 }
 
@@ -552,7 +333,7 @@ export default function LogsPageClient() {
       });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error || 'Erro ao carregar logs');
+        throw new Error(payload.error || 'Erro ao carregar os envios');
       }
 
       const nextLogs = payload.logs || payload.data?.logs || [];
@@ -650,9 +431,9 @@ export default function LogsPageClient() {
   async function handleDeleteSelected() {
     if (selectedIds.length === 0 || isProcessing) return;
     const shouldDelete = await confirm({
-      title: 'Excluir logs selecionados?',
-      description: `Excluir ${selectedIds.length} log(s) selecionado(s)? Essa ação é definitiva.`,
-      confirmText: 'Excluir logs',
+      title: 'Excluir envios selecionados?',
+      description: `Excluir ${selectedIds.length} envio(s) selecionado(s) do histórico? Essa ação é definitiva.`,
+      confirmText: 'Excluir envios',
       variant: 'danger',
     });
     if (!shouldDelete) return;
@@ -665,14 +446,14 @@ export default function LogsPageClient() {
         body: JSON.stringify({ ids: selectedIds }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao excluir logs.');
+      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao excluir envios.');
 
-      setBulkToast({ type: 'success', message: `${payload.affected || 0} log(s) excluído(s) com sucesso.` });
+      setBulkToast({ type: 'success', message: `${payload.affected || 0} envio(s) excluído(s) do histórico.` });
       setSelectedIds([]);
       invalidateCache('automation:logs');
       carregarLogs();
     } catch (error) {
-      setBulkToast({ type: 'error', message: error?.message || 'Falha ao excluir logs selecionados.' });
+      setBulkToast({ type: 'error', message: error?.message || 'Falha ao excluir os envios selecionados.' });
     } finally {
       setIsProcessing(false);
     }
@@ -680,11 +461,11 @@ export default function LogsPageClient() {
 
   async function handleCleanupLogs(status = '') {
     if (isProcessing) return;
-    const statusLabel = status === 'failed' ? 'falhas' : status === 'sent' ? 'enviados' : 'logs';
+    const statusLabel = status === 'failed' ? 'falhas' : status === 'sent' ? 'enviados' : 'envios';
     const shouldCleanup = await confirm({
-      title: 'Limpar logs antigos?',
+      title: 'Limpar envios antigos?',
       description: `Limpar ${statusLabel} com mais de 30 dias?`,
-      confirmText: 'Limpar logs',
+      confirmText: 'Limpar envios',
       variant: 'danger',
     });
     if (!shouldCleanup) return;
@@ -697,14 +478,14 @@ export default function LogsPageClient() {
         body: JSON.stringify({ mode: 'cleanup', olderThanDays: 30, status }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao limpar logs antigos.');
+      if (!response.ok || !payload?.success) throw new Error(payload?.message || 'Erro ao limpar envios antigos.');
 
-      setBulkToast({ type: 'success', message: `${payload.affected || 0} log(s) antigo(s) removido(s).` });
+      setBulkToast({ type: 'success', message: `${payload.affected || 0} envio(s) antigo(s) removido(s).` });
       setSelectedIds([]);
       invalidateCache('automation:logs');
       carregarLogs();
     } catch (error) {
-      setBulkToast({ type: 'error', message: error?.message || 'Falha ao limpar logs antigos.' });
+      setBulkToast({ type: 'error', message: error?.message || 'Falha ao limpar envios antigos.' });
     } finally {
       setIsProcessing(false);
     }
@@ -766,263 +547,76 @@ export default function LogsPageClient() {
       acc.total += 1;
       if (l.status === 'sent') acc.enviados += 1;
       if (l.status === 'failed') acc.falhas += 1;
+      if (l.status === 'skipped') acc.pulados += 1;
       return acc;
     },
-    { total: 0, enviados: 0, falhas: 0 }
+    { total: 0, enviados: 0, falhas: 0, pulados: 0 }
   );
-  const { total, enviados, falhas } = stats;
+  const { total, enviados, falhas, pulados } = stats;
+  const pendentes = total - enviados - falhas - pulados;
   const summaryLabelSuffix = temFiltros ? ' (filtro atual)' : '';
+  // A frase soma todas as situações da lista: enviados + pulados + pendentes + com falha = total.
+  const resumo = [
+    `${enviados} ${enviados === 1 ? 'enviado' : 'enviados'}`,
+    `${pulados} ${pulados === 1 ? 'pulado' : 'pulados'}`,
+    pendentes > 0 ? `${pendentes} ${pendentes === 1 ? 'pendente' : 'pendentes'}` : null,
+    `${falhas} com falha`,
+  ].filter(Boolean).join(', ');
 
   return (
     <div className="space-y-6">
-      {/* Back Link */}
-      <div>
+      <header className="hx-envios-topo">
         <AutomationBackLink />
-      </div>
-
-      {/* Hero Section */}
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8b93a3]">
-          Logs
+        <details className="hx-busca" open={temFiltros || undefined}><summary>Buscar e filtrar</summary><div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <label className="hx-campo">Situação<select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option value="">Todas</option><option value="sent">Enviado</option><option value="failed">Falhou</option><option value="skipped">Pulado</option></select></label>
+          <label className="hx-campo">Telefone<input type="search" inputMode="tel" value={filtroRecipient} onChange={(e) => setFiltroRecipient(e.target.value)} placeholder="Ex: 5511…" /></label>
+          <label className="hx-campo col-span-2 md:col-span-1">Origem<select value={filtroSource} onChange={(e) => setFiltroSource(e.target.value)}><option value="">Todas</option><option value="automation_center">Central de automação</option><option value="invite_member">Convite de músico</option><option value="contract_signed_admin">Contrato assinado</option><option value="repertoire_review_released_client">Repertório liberado</option><option value="legacy_send_invite">Convite (antigo)</option><option value="legacy_contract_signed">Contrato assinado (antigo)</option></select></label>
         </div>
-        <h1 className="mt-1 text-[28px] font-black tracking-[-0.03em] text-[#0f172a]">
-          Logs de Automação
-        </h1>
-        <p className="mt-2 max-w-3xl text-[15px] leading-7 text-[#64748b]">
-          Acompanhe o histórico dos disparos, identifique falhas e monitore o comportamento das mensagens automáticas.
-        </p>
-      </section>
-
-      {/* Summary Cards */}
-      <section className="grid grid-cols-3 gap-4">
-        <AdminSummaryCard label={`Total${summaryLabelSuffix}`} value={carregando ? '–' : total} tone="default" />
-        <AdminSummaryCard label={`Enviados${summaryLabelSuffix}`} value={carregando ? '–' : enviados} tone="success" />
-        <AdminSummaryCard label={`Falhas${summaryLabelSuffix}`} value={carregando ? '–' : falhas} tone="warning" />
-      </section>
-
-      {/* Filtros */}
-      <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-wrap items-end gap-3">
-          {/* Status */}
-          <div className="min-w-[140px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Status</label>
-            <select
-              value={filtroStatus}
-              onChange={(e) => setFiltroStatus(e.target.value)}
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            >
-              <option value="">Todos</option>
-              <option value="sent">Enviado</option>
-              <option value="failed">Falha</option>
-              <option value="skipped">Ignorado</option>
-            </select>
-          </div>
-
-          {/* Telefone */}
-          <div className="min-w-[180px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Buscar telefone</label>
-            <input
-              type="text"
-              value={filtroRecipient}
-              onChange={(e) => setFiltroRecipient(e.target.value)}
-              placeholder="Ex: 5511..."
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] placeholder-[#94a3b8] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            />
-          </div>
-
-          {/* Origem */}
-          <div className="min-w-[160px] flex-1">
-            <label className="mb-1 block text-[12px] font-bold text-[#64748b]">Origem</label>
-            <select
-              value={filtroSource}
-              onChange={(e) => setFiltroSource(e.target.value)}
-              className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2 text-[13px] text-[#0f172a] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100"
-            >
-              <option value="">Todas</option>
-              <option value="automation_center">automation_center</option>
-              <option value="invite_member">invite_member</option>
-              <option value="contract_signed_admin">contract_signed_admin</option>
-              <option value="repertoire_review_released_client">repertoire_review_released_client</option>
-              <option value="legacy_send_invite">legacy_send_invite</option>
-              <option value="legacy_contract_signed">legacy_contract_signed</option>
-            </select>
-          </div>
-
-
-          <button
-            onClick={handleTestContractAutomation}
-            disabled={testingAutomation}
-            className="rounded-full bg-violet-600 px-4 py-2 text-white text-sm font-bold hover:bg-violet-700 disabled:opacity-60"
-          >
-            {testingAutomation ? 'Testando...' : '🧪 Testar contrato assinado'}
-          </button>
-
-          {/* Limpar filtros */}
-          {temFiltros && (
-            <button
-              onClick={limparFiltros}
-              className="rounded-xl border border-[#e2e8f0] px-4 py-2 text-[13px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-            >
-              Limpar filtros
-            </button>
-          )}
+        {temFiltros ? <button type="button" className="hx-liga" onClick={limparFiltros}>Limpar filtros</button> : null}</details>
+        <div>
+          <h1 className="hx-titulo hidden md:block">Envios</h1>
+          <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{carregando ? 'Lendo os envios…' : erro ? 'Não foi possível ler os envios.' : `${resumo}${summaryLabelSuffix}.`}</p>
         </div>
-      </section>
+      </header>
 
-      {/* Loading */}
-      {carregando && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="space-y-3 animate-pulse">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={index} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="h-3 w-20 rounded bg-slate-200" />
-                <div className="mt-3 h-4 w-48 rounded bg-slate-200" />
-                <div className="mt-2 h-3 w-full rounded bg-slate-200" />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {!carregando && erro ? <div role="alert" className="hx-aviso erro">{erro} <button type="button" className="hx-liga" onClick={() => carregarLogs()}>Tentar novamente</button></div> : null}
+      {!carregando && !erro && logs.length === 0 ? <p className="hx-vazio">{temFiltros ? 'Nenhum envio com esses filtros.' : 'Nenhum envio ainda. O histórico aparece aqui quando a automação começar.'}</p> : null}
 
-      {/* Error */}
-      {!carregando && erro && (
-        <section className="rounded-[24px] border border-red-200 bg-red-50 p-8 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mb-2 text-[32px]">⚠️</div>
-          <p className="text-[15px] font-bold text-red-700">{erro}</p>
-          <button
-            onClick={() => carregarLogs()}
-            className="mt-4 rounded-full border border-red-300 px-5 py-2 text-[13px] font-bold text-red-700 transition hover:bg-red-100"
-          >
-            Tentar novamente
-          </button>
-        </section>
-      )}
-
-      {/* Empty State */}
-      {!carregando && !erro && logs.length === 0 && (
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-12 text-center shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="mx-auto max-w-md">
-            <div className="mb-4 text-[48px]">📊</div>
-            <h2 className="text-[20px] font-black tracking-[-0.02em] text-[#0f172a]">
-              {temFiltros ? 'Nenhum log com esses filtros' : 'Nenhum disparo registrado'}
-            </h2>
-            <p className="mt-2 text-[14px] leading-6 text-[#64748b]">
-              {temFiltros
-                ? 'Tente ajustar ou limpar os filtros.'
-                : 'Os logs dos disparos automáticos aparecerão aqui assim que o sistema começar a enviar mensagens.'}
-            </p>
-            {temFiltros && (
-              <button
-                onClick={limparFiltros}
-                className="mt-4 rounded-full border border-[#e2e8f0] px-5 py-2 text-[13px] font-bold text-[#475569] transition hover:bg-[#f8fafc]"
-              >
-                Limpar filtros
-              </button>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Bulk action bar — aparece quando há seleção */}
-      {selectedIds.length > 0 && (
-        <section className="rounded-[20px] border border-violet-200 bg-violet-50 p-4 shadow-[0_4px_12px_rgba(109,40,217,0.08)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-[14px] font-bold text-violet-900">
-                {selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}
-              </span>
-              <button
-                onClick={() => setSelectedIds([])}
-                className="rounded-full border border-violet-300 px-3 py-1 text-[12px] font-bold text-violet-700 transition hover:bg-violet-100"
-              >
-                Limpar seleção
-              </button>
+      {!carregando && !erro && logs.length > 0 ? (
+        <section aria-label="Histórico de envios" className="hx-impressora">
+          <label className="hx-telex-todos"><input type="checkbox" checked={selectedIds.length === logs.length && logs.length > 0} onChange={handleSelectAll} />Selecionar todos ({logs.length})</label>
+          {selectedIds.length > 0 ? (
+            <div className="hx-telex-lote"><b>{selectedIds.length} selecionado{selectedIds.length > 1 ? 's' : ''}</b>
+              <button type="button" className="hx-liga" onClick={handleBulkRetry} disabled={isProcessing}>{isProcessing ? 'Reenviando…' : 'Reenviar'}</button>
+              <button type="button" className="hx-liga perigo" onClick={handleDeleteSelected} disabled={isProcessing}>Excluir</button>
+              <button type="button" className="hx-liga" onClick={() => setSelectedIds([])}>Limpar seleção</button>
             </div>
-
-            <button
-              onClick={handleBulkRetry}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2 text-[13px] font-bold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isProcessing ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Processando...
-                </>
-              ) : (
-                <>
-                  🔄 Tentar novamente selecionados
-                </>
-              )}
-            </button>
-            <button
-              onClick={handleDeleteSelected}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-2 rounded-full border border-red-300 bg-red-50 px-5 py-2 text-[13px] font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Excluir selecionados
-            </button>
-          </div>
+          ) : null}
+          {(() => {
+            const vistos = logs.slice(0, visibleCount);
+            const linha = (log) => <LogCard key={log.id} log={log} onVerDetalhes={setLogSelecionado} onRetrySuccess={() => { invalidateCache('automation:logs'); carregarLogs(); }} isSelected={selectedIds.includes(log.id)} onToggle={handleToggle} />;
+            const falhas = vistos.filter((log) => log.status === 'failed');
+            const demais = vistos.filter((log) => log.status !== 'failed');
+            return <>
+              {falhas.length ? <><h2 className="hx-telex-titulo">Falharam <span>{falhas.length}</span></h2><ol>{falhas.map(linha)}</ol></> : null}
+              {demais.length ? <details className="hx-telex-grupo" open={!falhas.length || selectedIds.length > 0 || undefined}><summary>Entregues e pulados <span>{demais.length}</span></summary><ol>{demais.map(linha)}</ol></details> : null}
+            </>;
+          })()}
         </section>
-      )}
+      ) : null}
+      {!carregando && !erro && logs.length > visibleCount ? <button type="button" className="hx-tecla hx-bt w-full" onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}>Mostrar mais {Math.min(PAGE_SIZE, logs.length - visibleCount)} de {logs.length - visibleCount}</button> : null}
 
-      {!carregando && !erro && logs.length > 0 && (
-        <section className="rounded-[20px] border border-[#e4e7ec] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <div className="text-[12px] font-black uppercase tracking-[0.08em] text-[#475569]">
-            Limpar logs antigos
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button onClick={() => handleCleanupLogs('failed')} className="rounded-full border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">Excluir falhas &gt; 30 dias</button>
-            <button onClick={() => handleCleanupLogs('sent')} className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Excluir enviados &gt; 30 dias</button>
-            <button onClick={() => handleCleanupLogs('')} className="rounded-full border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">Excluir todos filtrados &gt; 30 dias</button>
-          </div>
-        </section>
-      )}
-
-      {/* Checkbox "Selecionar todos" */}
-      {!carregando && !erro && logs.length > 0 && (
-        <div className="flex items-center gap-2 px-1">
-          <input
-            type="checkbox"
-            checked={selectedIds.length === logs.length && logs.length > 0}
-            onChange={handleSelectAll}
-            className="h-4 w-4 rounded border-slate-300 accent-violet-600"
-            aria-label="Selecionar todos os logs"
-          />
-          <span className="text-[13px] text-[#64748b]">
-            Selecionar todos ({logs.length})
-          </span>
+      <details className="hx-indice">
+        <summary>Teste e limpeza</summary>
+        <div className="hx-envios-limpeza">
+          <button type="button" className="hx-liga" onClick={handleTestContractAutomation} disabled={testingAutomation}>{testingAutomation ? 'Testando...' : 'Testar contrato assinado'}</button>
+          {!carregando && !erro && logs.length > 0 ? <ul aria-label="Limpeza de envios antigos">
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('failed')}>Excluir falhas &gt; 30 dias</button></li>
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('sent')}>Excluir enviados &gt; 30 dias</button></li>
+            <li><button type="button" className="hx-liga perigo" onClick={() => handleCleanupLogs('')}>Excluir todos filtrados &gt; 30 dias</button></li>
+          </ul> : null}
         </div>
-      )}
-
-      {/* Logs List */}
-      {!carregando && !erro && logs.length > 0 && (
-        <section className="space-y-4">
-          {logs.slice(0, visibleCount).map((log) => (
-            <LogCard
-              key={log.id}
-              log={log}
-              onVerDetalhes={setLogSelecionado}
-              onRetrySuccess={() => {
-                invalidateCache('automation:logs');
-                carregarLogs();
-              }}
-              isSelected={selectedIds.includes(log.id)}
-              onToggle={handleToggle}
-            />
-          ))}
-          {logs.length > visibleCount && (
-            <div className="flex justify-center pt-2">
-              <button
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="rounded-full border border-slate-300 px-4 py-2 text-[13px] font-bold text-slate-700 hover:bg-slate-50"
-              >
-                Carregar mais ({Math.min(PAGE_SIZE, logs.length - visibleCount)} de {logs.length - visibleCount})
-              </button>
-            </div>
-          )}
-        </section>
-      )}
+      </details>
 
       {/* Modal de detalhes */}
       {logSelecionado && (

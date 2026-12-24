@@ -1,0 +1,48 @@
+/* Integração do artefato Instrumento (hoje-instrumento.css) ao admin real. Só o que o artefato não tinha. */
+.hxi{position:relative;isolation:isolate;min-height:100dvh;text-align:left}
+.hxi .cabe .hxi-h1{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.2;text-shadow:0 -1px 0 rgba(0,0,0,.6)}.hxi .cabe .hxi-h1 span{display:block;font-weight:400;font-size:14px;color:var(--s)}
+.hxi .hxi-espera{opacity:.55}
+.hxi .dial.parado{cursor:default}
+.hxi .dial.parado .legd{bottom:-6%}
+/* aviso de leitura: placa âmbar do visor */
+.hxi .hxi-alerta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;margin:0 0 18px;padding:12px 14px;border-radius:10px;background:#170c04;color:var(--am);box-shadow:0 0 0 2px #0a0a18,0 1px 0 2px rgba(190,170,255,.4);font-size:15px}
+.hxi .hxi-mais{margin:14px 0 0}
+.hxi #ag .hxi-mais{margin-top:18px}
+/* números da operação: as peças reais (indicadores) numa folha creme, como a lista de decisões */
+.hxi .hxi-numeros{margin-top:26px;border-top:2px solid #05070f;box-shadow:0 1px 0 rgba(190,170,255,.26) inset;padding-top:18px}
+.hxi .hxi-numeros>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:20px;font-weight:500;list-style:none}
+.hxi .hxi-numeros>summary::-webkit-details-marker{display:none}
+.hxi .hxi-numeros>summary::after{content:"";width:9px;height:9px;margin-right:6px;border:solid var(--am);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.hxi .hxi-numeros[open]>summary::after{transform:rotate(-135deg)}
+/* Números da operação: é uma "folha" do design system do admin. Fundo E texto vêm dos mesmos tokens de folha
+   (dia = papel creme com tinta escura; noite/sistema escuro = baquelite com texto claro), como as seções-folha do admin.
+   Antes o fundo era creme fixo e o texto herdava --t1/--t2 da laca (claros): contraste ~1:1 no iPhone. */
+.hxi .hxi-numeros-miolo{margin-top:14px;padding:18px 16px;border-radius:8px;background:var(--papel),linear-gradient(var(--fundo2),var(--folha) 26px,var(--fundo));box-shadow:0 14px 26px rgba(2,3,12,.6),0 3px 0 var(--f-fio);
+  color:var(--f1);--t1:var(--f1);--t2:var(--f2);--t3:var(--f3);--hx-text:var(--f1);--hx-text-2:var(--f2);--hx-text-3:var(--f3);--fio:var(--f-fio);--hx-border:var(--f-fio);--vio-t:var(--f-vio);--ver-t:var(--f-ver);--amb-t:var(--f-amb);--cor-t:var(--f-cor);--azu-t:var(--f-azu)}
+/* AA: o coral do artefato (#b0300f / #a92f10) dá ~3:1 sobre a régua cinza e a borda da ficha; mesmo matiz, mais fundo */
+.hxi .face.ab em{color:#6e1a04}
+.hxi .pl .ab{color:#6e1a04}
+.hxi .hxi-numeros-miolo button{text-align:center}
+.hxi .folha .dado b a{color:inherit;text-decoration:underline;text-underline-offset:3px;min-height:24px;display:inline-block}
+.hxi .folha ul .it{padding:14px 0}
+/* tambor: o link fica reto (alvo de toque sem invadir a ficha vizinha); a ficha dentro dele gira em perspectiva */
+.hxi .tambor>.face-l{display:flex;flex:none;scroll-snap-align:center;color:inherit;text-decoration:none}
+.hxi .tambor>.face-l>.face{scroll-snap-align:none}
+.hxi .tambor>.face-l:focus-visible{outline:3px solid #6d3fe0;outline-offset:-5px}
+.hxi .tambor>.face-l:focus-visible>.face{box-shadow:inset 0 0 0 5px #fff}
+.hxi .rs span.ok{color:var(--s)}
+.hxi .rolo i{text-align:center}
+/* registro zerado: a tecla fica no chão do trilho, sem descer sobre o nome do mês */
+.hxi .regs i{min-height:16px}
+/* estados vazios fora do painel creme: o artefato aplicava a tinta do creme (#5d4f5e) também sobre a laca (2,6:1) */
+.hxi .dir>section:not(#decidir) .zero{color:var(--s)}
+/* Números no desktop: a coluna é estreita para 5 cartões lado a lado; os valores não podem ser cortados */
+.hxi .hxi-numeros-miolo [class*="xl:grid-cols-"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+/* data do cabeçalho: o lavanda do artefato (--s) dá 4,4:1 sobre o brilho do fundo; um tom bem claro do mesmo lavanda passa AA no pior pixel (≥4,74:1 em 375) */
+.hxi .cabe h1 span{color:#f4f1fa}
+/* desvio d1 (opção B, autorizado pelo dono em 23/12/2026, artefato 26bbe4a0 v1797990258-8186): nas faces giradas o véu de sombra
+   escurece o texto abaixo de AA; os detalhes pequenos (dia da semana, nome, situação) só aparecem na face da frente,
+   o numeral grande segue visível em todas (texto grande ≥3:1). A face focada pelo teclado mostra tudo. */
+.hxi .tambor .face>span,.hxi .tambor .face>strong,.hxi .tambor .face>em{opacity:clamp(0,calc((0.33 - var(--sb,0))*34),1);transition:opacity .15s}
+.hxi .tambor>.face-l:focus-visible>.face>:is(span,strong,em){opacity:1}
+@media (prefers-reduced-motion:reduce){.hxi .tambor .face>:is(span,strong,em){transition:none}}

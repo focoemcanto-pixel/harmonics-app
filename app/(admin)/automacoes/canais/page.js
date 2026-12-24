@@ -3,7 +3,7 @@ import CanaisPageClient from '@/components/automacoes/CanaisPageClient';
 
 export default function CanaisPage() {
   return (
-    <AdminShell pageTitle="Canais de Envio" activeItem="automacoes">
+    <AdminShell pageTitle="Canais" activeItem="automacoes">
       <CanaisPageClient />
     </AdminShell>
   );

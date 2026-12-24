@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { requireWorkspaceAccess } from '@/lib/api/require-workspace-access';
+import { requireWorkspaceAdmin } from '@/lib/api/require-workspace-access';
 import { executeAutomationEvent } from '@/lib/automation/execute-automation-event';
 import { sendInviteForWorkspace } from '@/lib/whatsapp/send-invite-service';
 
@@ -28,7 +28,7 @@ export async function POST(request) {
   const supabase = getSupabaseAdmin();
 
   try {
-    const auth = await requireWorkspaceAccess({
+    const auth = await requireWorkspaceAdmin({
       supabase,
       request,
       logPrefix: '[AUTOMATION_TEST_DISPATCH_API]',

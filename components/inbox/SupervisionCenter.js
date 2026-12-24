@@ -25,10 +25,10 @@ async function api(url, options = {}) {
 
 function Section({ title, count, children }) {
   return (
-    <section className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 text-slate-900">
-      <h2 className="text-base font-bold">{title} <span className="ml-1 rounded-full bg-slate-100 px-2 text-xs text-slate-700">{count}</span></h2>
-      {count ? children : <p className="text-sm text-slate-500">Nada pendente.</p>}
-    </section>
+    <details className="hx-indice" open={count > 0 || undefined}>
+      <summary>{title}<small>{count || 'Nada pendente'}</small></summary>
+      {count ? <div className="space-y-2 pb-4">{children}</div> : <p className="pb-3 text-[16px] text-slate-500">Nada pendente.</p>}
+    </details>
   );
 }
 
@@ -76,26 +76,29 @@ function AutonomyCard({ toast }) {
     load();
   }
   return (
-    <section className="space-y-2 rounded-3xl border border-slate-200 bg-white p-4 text-slate-900">
+    <details className="hx-indice" open={state.mode !== 'supervised' || undefined}>
+      <summary>Autonomia<small>{MODE_LABELS[state.mode]}</small></summary>
+      <div className="space-y-3 pb-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-bold">Autonomia</h2>
+        
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${state.mode === 'supervised' ? 'bg-slate-100 text-slate-700' : 'bg-violet-100 text-violet-800'}`}>{MODE_LABELS[state.mode]}</span>
         {state.mode !== 'supervised' ? <button type="button" onClick={() => save('supervised')} className={`${BTN} ml-auto bg-red-600 text-white`}>Voltar para supervisionado agora</button> : null}
       </div>
       <p className="text-xs text-slate-500">Supervisionado: todo link de pré-contrato passa pela sua aprovação. Assistido: só casos convencionais dentro das regras abaixo saem sozinhos. Autônomo: casos convencionais saem sozinhos. Exceções sempre vêm para você.</p>
       {state.is_owner ? (
         <div className="grid gap-2 sm:grid-cols-3 text-xs">
-          <label>Modo<select className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>{Object.entries(MODE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label>Tipos de evento (assistido)<input className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.allowed_event_types} onChange={(e) => setForm({ ...form, allowed_event_types: e.target.value })} placeholder="Casamento" /></label>
-          <label>Formações (assistido)<input className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.allowed_formations} onChange={(e) => setForm({ ...form, allowed_formations: e.target.value })} placeholder="Duo, Trio" /></label>
-          <label>Valor máximo (assistido)<input type="number" className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.max_total} onChange={(e) => setForm({ ...form, max_total: e.target.value })} /></label>
-          <label>Motivo<input className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
-          <label>Confirmação<input className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} placeholder="LIBERAR AUTONOMIA" /></label>
+          <label className="hx-campo">Modo<select  value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>{Object.entries(MODE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="hx-campo">Tipos de evento (assistido)<input  value={form.allowed_event_types} onChange={(e) => setForm({ ...form, allowed_event_types: e.target.value })} placeholder="Casamento" /></label>
+          <label className="hx-campo">Formações (assistido)<input  value={form.allowed_formations} onChange={(e) => setForm({ ...form, allowed_formations: e.target.value })} placeholder="Duo, Trio" /></label>
+          <label className="hx-campo">Valor máximo (assistido)<input type="number"  value={form.max_total} onChange={(e) => setForm({ ...form, max_total: e.target.value })} /></label>
+          <label className="hx-campo">Motivo<input  value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+          <label className="hx-campo">Confirmação<input  value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} placeholder="LIBERAR AUTONOMIA" /></label>
           <div className="sm:col-span-3"><button type="button" onClick={() => save()} className={`${BTN} bg-slate-900 text-white`}>Salvar modo</button></div>
         </div>
       ) : <p className="text-xs text-slate-500">Somente o Owner libera autonomia.</p>}
       {state.events?.length ? <div className="text-[11px] text-slate-500">Histórico: {state.events.slice(0, 5).map((e) => `${new Date(e.created_at).toLocaleDateString('pt-BR')} ${MODE_LABELS[e.from_mode] || '—'}→${MODE_LABELS[e.to_mode]}`).join(' · ')}</div> : null}
-    </section>
+      </div>
+    </details>
   );
 }
 

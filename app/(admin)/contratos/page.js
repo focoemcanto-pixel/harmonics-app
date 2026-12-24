@@ -5,8 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
-import AdminPageHero from '@/components/admin/AdminPageHero';
-import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 
 // Helpers
 import { mapStatus } from '@/lib/contratos/contratos-ui';
@@ -14,9 +12,7 @@ import { filterBySearch, filterByStatus } from '@/lib/contratos/contratos-filter
 import { getContratosSummary } from '@/lib/contratos/contratos-summary';
 
 // Components
-import ContratosResumoTab from '@/components/contratos/ContratosResumoTab';
 import ContratosListaTab from '@/components/contratos/ContratosListaTab';
-import ContratosFiltrosTab from '@/components/contratos/ContratosFiltrosTab';
 import DeleteConfirmModal from '@/components/ui/DeleteConfirmModal';
 import BulkActionBar from '@/components/ui/BulkActionBar';
 import { useMultiSelect } from '@/hooks/useMultiSelect';
@@ -70,7 +66,6 @@ export default function ContratosPage() {
   const router = useRouter();
   const toast = useAppToast();
 
-  const [mobileTab, setMobileTab] = useState('resumo');
   const [busca, setBusca] = useState('');
   const [statusFiltro, setStatusFiltro] = useState('todos');
   const [carregando, setCarregando] = useState(true);
@@ -82,11 +77,6 @@ export default function ContratosPage() {
   const { loading: deletingMany, run: runBulkDelete } = useBulkDelete();
   const [deletingSingle, setDeletingSingle] = useState(false);
 
-  const mobileTabs = [
-    { key: 'resumo', label: 'Resumo' },
-    { key: 'lista', label: 'Lista' },
-    { key: 'filtros', label: 'Filtros' },
-  ];
 
   const mergeContratos = (precontracts = [], contracts = []) => {
     const contractsByPreId = new Map(
@@ -163,7 +153,7 @@ export default function ContratosPage() {
         localEvento: contract.event?.location_name || '',
         whatsapp: contract.event?.whatsapp_phone || '',
         statusRaw: contract?.status || '',
-        statusKey: 'assinado',
+        statusKey: 'ASSINADO',
         statusLabel: 'Assinado',
         statusTone: 'emerald',
         visualizado: true,
@@ -419,21 +409,10 @@ export default function ContratosPage() {
     }
   }
 
-  const mobileActions = (
-    <button
-      type="button"
-      onClick={handleNovoContrato}
-      className="rounded-[16px] bg-[#0f172a] px-4 py-3 text-[13px] font-black text-white transition hover:opacity-95 active:scale-[0.99]"
-    >
-      Novo
-    </button>
-  );
-
   if (carregando) {
     return (
       <AdminShell
         pageTitle="Contratos"
-        mobileActions={mobileActions}
         activeItem="contratos"
       >
         <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -446,16 +425,15 @@ export default function ContratosPage() {
   return (
     <AdminShell
       pageTitle="Contratos"
-      mobileActions={mobileActions}
       activeItem="contratos"
     >
       <div className="space-y-5">
-        <AdminPageHero
-          badge="Harmonics Admin"
-          title="Contratos"
-          subtitle="Gerencie links, visualização, assinatura e andamento contratual."
-          actions={
-            <div className="flex flex-wrap gap-3">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="hx-titulo hidden md:block">Contratos</h1>
+            <p className="text-[17px] leading-snug text-slate-500 md:mt-1">{erro ? 'Sem leitura agora.' : `${resumo.pendentes} aguardando assinatura, ${resumo.assinados} assinados. ${resumo.naoVisualizados} ainda não vistos.`}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={handleExportar}
@@ -473,11 +451,8 @@ export default function ContratosPage() {
                 Novo contrato
               </button>
             </div>
-          }
-        />
+        </header>
 
-        <div className="hidden space-y-5 md:block">
-          <ContratosResumoTab resumo={resumo} setMobileTab={setMobileTab} />
           <ContratosListaTab
             contratosFiltrados={contratosFiltrados}
             busca={busca}
@@ -499,54 +474,6 @@ export default function ContratosPage() {
               )
             }
           />
-        </div>
-
-        <div className="md:hidden">
-          <AdminSegmentTabs
-            items={mobileTabs}
-            active={mobileTab}
-            onChange={setMobileTab}
-          />
-        </div>
-
-        <div className="space-y-5 md:hidden">
-          {mobileTab === 'resumo' && (
-            <ContratosResumoTab resumo={resumo} setMobileTab={setMobileTab} />
-          )}
-
-          {mobileTab === 'lista' && (
-            <ContratosListaTab
-              contratosFiltrados={contratosFiltrados}
-              busca={busca}
-              setBusca={setBusca}
-              statusFiltro={statusFiltro}
-              setStatusFiltro={setStatusFiltro}
-              carregando={carregando}
-              erro={erro}
-              onCopyLink={onCopyLink}
-              onDeleteContract={onDeleteContract}
-              selectedSet={selectedSet}
-              onToggleSelect={toggle}
-              onToggleAll={() =>
-              toggleAll(
-                contratosFiltrados
-                  .filter((item) => !(item?.isExternal === true && !item?.contractId))
-                  .map((item) => getContractStableId(item))
-                  .filter(Boolean)
-              )
-            }
-            />
-          )}
-
-          {mobileTab === 'filtros' && (
-            <ContratosFiltrosTab
-              busca={busca}
-              setBusca={setBusca}
-              statusFiltro={statusFiltro}
-              setStatusFiltro={setStatusFiltro}
-            />
-          )}
-        </div>
       </div>
       <BulkActionBar
         selectedCount={selectedIds.length}

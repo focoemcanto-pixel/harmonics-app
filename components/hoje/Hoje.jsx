@@ -223,7 +223,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
     const t = tam.current; if (!t) return; const c = t.scrollLeft + t.clientWidth / 2;
     t.querySelectorAll('.face').forEach((f) => {
       const q = Math.max(-1.6, Math.min(1.6, (f.offsetLeft + f.offsetWidth / 2 - c) / (t.clientWidth * 0.5)));
-      f.style.transform = `perspective(700px) translateX(${-q * 18}px) translateZ(${-Math.abs(q) * 70}px) rotateY(${q * 34}deg)`; f.style.setProperty('--sb', Math.min(0.75, Math.abs(q) * 0.6));
+      f.style.transform = `perspective(700px) translateX(${-q * 18}px) translateZ(${-Math.abs(q) * 70}px) rotateY(${q * 34}deg)`; f.style.setProperty('--sb', Math.min(0.55, Math.abs(q) * 0.6)); /* desvio d1 (opção B, autorizado pelo dono): sombra lateral até 55% (artefato: 75%) */
     });
   }, []);
   useEffect(() => { requestAnimationFrame(tambor); window.addEventListener('resize', tambor); return () => window.removeEventListener('resize', tambor); }, [tambor, n]);

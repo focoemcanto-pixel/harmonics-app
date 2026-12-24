@@ -40,3 +40,9 @@
 .hxi .hxi-numeros-miolo [class*="xl:grid-cols-"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 /* data do cabeçalho: o lavanda do artefato (--s) dá 4,4:1 sobre o brilho do fundo; um tom mais claro do mesmo lavanda passa AA (5,6:1) */
 .hxi .cabe h1 span{color:#dcd5ec}
+/* desvio d1 (opção B, autorizado pelo dono em 23/12/2026, artefato 26bbe4a0 v1797990258-8186): nas faces giradas o véu de sombra
+   escurece o texto abaixo de AA; os detalhes pequenos (dia da semana, nome, situação) só aparecem na face da frente,
+   o numeral grande segue visível em todas (texto grande ≥3:1). A face focada pelo teclado mostra tudo. */
+.hxi .tambor .face>span,.hxi .tambor .face>strong,.hxi .tambor .face>em{opacity:clamp(0,calc((0.33 - var(--sb,0))*34),1);transition:opacity .15s}
+.hxi .tambor>.face-l:focus-visible>.face>:is(span,strong,em){opacity:1}
+@media (prefers-reduced-motion:reduce){.hxi .tambor .face>:is(span,strong,em){transition:none}}

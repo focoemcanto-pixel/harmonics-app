@@ -7,7 +7,7 @@ import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 
 export const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
+export function AuthProvider({ children, initialUser = null }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -278,7 +278,8 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {initialized ? children : <AppShellSkeleton label="Restaurando sessão" />}
+      {/* Com usuário já validado no servidor, a tela renderiza no servidor; o cliente confirma a sessão em seguida. */}
+      {initialized || initialUser ? children : <AppShellSkeleton label="Restaurando sessão" />}
     </AuthContext.Provider>
   );
 }

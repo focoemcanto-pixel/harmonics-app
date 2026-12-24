@@ -3,6 +3,7 @@
 // Hoje = o artefato aprovado "Harmonics Hoje: Instrumento" (claude.ai, slug 26bbe4a0-6676-4951-931c-83af7faae6b0,
 // versão 1797990258-8186), portado com a mesma marcação, CSS (hoje-instrumento.css), física do dial, luz e gestos.
 // Só a origem dos dados mudou: tudo vem do Harmonics real; as ações levam às telas reais.
+import { getSaoPauloTodayISO } from '@/lib/dashboard/dashboard-data.mjs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +16,7 @@ import { buscarShows, colunasDaMesa, conflitoNaData, escalaDosMeses, INICIO, lin
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const quem = (nome, data) => [nome, data ? `${dia(data)} ${mes(data)}` : ''].filter(Boolean).join(', ');
+const meioDiaSP = () => new Date(`${getSaoPauloTodayISO()}T12:00:00`);
 const nomeMes = (chave) => new Date(`${chave}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
 const calmo = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const G = { sol: 'Solicitações', pen: 'Pendências', avi: 'Avisos' };
@@ -146,11 +148,13 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
   const [voz, setVoz] = useState('');
   const volta = useRef(null);
 
-  const shows = useMemo(() => montarShows(events, equipes.painel, agora || undefined), [events, equipes.painel, agora]);
+  // Antes do relógio do cliente (1ª pintura, também no servidor): meio-dia do dia de São Paulo, igual nos dois lados.
+  const referencia = agora || meioDiaSP();
+  const shows = useMemo(() => montarShows(events, equipes.painel, referencia), [events, equipes.painel, agora]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = shows.length;
   const i0 = Math.min(sel, Math.max(0, n - 1));
   const show = shows[i0];
-  const mesa = useMemo(() => colunasDaMesa(equipes.painel, agora || undefined), [equipes.painel, agora]);
+  const mesa = useMemo(() => colunasDaMesa(equipes.painel, referencia), [equipes.painel, agora]); // eslint-disable-line react-hooks/exhaustive-deps
   const meses = useMemo(() => escalaDosMeses(buildMonthlyFinancialSeries(events, 6)), [events]);
 
   const semLeitura = Boolean(erro) || !summary;
@@ -479,7 +483,7 @@ function Chips({ nome, opcoes, valor, onMuda }) {
 function FolhaNovo({ dados, events, onFecha, onConfere }) {
   const [f, setF] = useState({ nome: dados.nome || '', data: dados.data || '', valor: dados.valor ? String(dados.valor) : '', tipo: dados.tipo, form: dados.form });
   const [aviso, setAviso] = useState('');
-  const hojeISO = useMemo(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, []);
+  const hojeISO = useMemo(() => getSaoPauloTodayISO(), []);
   const c = conflitoNaData(events, f.data);
   const dica = !f.data ? '' : c ? `Já existe ${c.client_name || 'um show'} nesse dia${c.event_time ? `, às ${hora(c.event_time)}` : ''}.` : 'Data livre na agenda.';
   const envia = (e) => {

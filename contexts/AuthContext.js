@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { carregarSupabase } from '@/lib/supabase-sob-demanda';
 import { redirectToLogin } from '@/lib/auth/logoutRedirect';
 import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 
@@ -33,7 +33,7 @@ export function AuthProvider({ children, initialUser = null }) {
     const atual = profileInFlightRef.current;
     if (atual && atual.userId === userId) return atual.promise;
     // O builder do supabase é um thenable que refaz a requisição a cada then: vira promessa uma vez só.
-    const promise = Promise.resolve(supabase.from('profiles').select('*').eq('id', userId).single());
+    const promise = carregarSupabase().then((supabase) => supabase.from('profiles').select('*').eq('id', userId).single());
     const registro = { userId, promise };
     profileInFlightRef.current = registro;
     promise.finally(() => {
@@ -138,6 +138,15 @@ export function AuthProvider({ children, initialUser = null }) {
       setLoading(false);
     }, 8000);
 
+    let subscription = null;
+    (async () => {
+    let supabase = null;
+    try {
+      supabase = await carregarSupabase();
+    } catch (error) {
+      console.error('[Auth] falha ao carregar o cliente Supabase:', error);
+    }
+    if (!active) return;
     if (!supabase) {
       const errorMessage = 'Supabase client indisponível no browser';
       console.error('[Auth] erro crítico:', errorMessage);
@@ -145,13 +154,10 @@ export function AuthProvider({ children, initialUser = null }) {
       setLoading(false);
       setInitialized(true);
       clearTimeout(bootstrapWatchdog);
-      return () => {
-        active = false;
-        isMountedRef.current = false;
-      };
+      return;
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    ({ data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!active) return;
         console.info('[Auth] onAuthStateChange', {
@@ -172,7 +178,7 @@ export function AuthProvider({ children, initialUser = null }) {
 
         await runSessionFlow(session, `listener:${event}`);
       }
-    );
+    ));
 
     (async () => {
       try {
@@ -189,17 +195,19 @@ export function AuthProvider({ children, initialUser = null }) {
         setLoading(false);
       }
     })();
+    })();
 
     return () => {
       active = false;
       isMountedRef.current = false;
       clearTimeout(bootstrapWatchdog);
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [runSessionFlow]);
 
   async function signIn(email, password) {
     setAuthError(null);
+    const supabase = await carregarSupabase();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -240,6 +248,7 @@ export function AuthProvider({ children, initialUser = null }) {
           // Ignore storage errors
         }
       }
+      const supabase = await carregarSupabase();
       await supabase.auth.signOut();
       success = true;
     } catch (error) {

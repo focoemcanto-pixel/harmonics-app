@@ -57,3 +57,14 @@ test('SSR da Hoje: rota dinâmica, layout só passa o id, cliente lê só leitur
   assert.match(loader, /setAll: \(\) => \{\}/);
   assert.doesNotMatch(loader, /SERVICE_ROLE|supabase-admin/);
 });
+
+test('Hoje: o cliente Supabase não entra no caminho de hidratação (carga sob demanda)', () => {
+  const auth = readFileSync(new URL('../contexts/AuthContext.js', import.meta.url), 'utf8');
+  const dash = readFileSync(new URL('../app/(admin)/dashboard/DashboardClient.js', import.meta.url), 'utf8');
+  const lazy = readFileSync(new URL('../lib/supabase-sob-demanda.js', import.meta.url), 'utf8');
+  for (const s of [auth, dash]) {
+    assert.doesNotMatch(s, /^\s*import[^;]*from\s+['"]@\/lib\/supabase['"]/m);
+    assert.match(s, /carregarSupabase\(\)/);
+  }
+  assert.match(lazy, /import\(['"]@\/lib\/supabase['"]\)/);
+});

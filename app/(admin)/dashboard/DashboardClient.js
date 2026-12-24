@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import AdminShell from '@/components/layout/AdminShell';
 import DashboardPrimaryKpis from '@/components/dashboard/DashboardPrimaryKpis';
 import DashboardSecondaryKpis from '@/components/dashboard/DashboardSecondaryKpis';
-import { supabase } from '@/lib/supabase';
+import { carregarSupabase } from '@/lib/supabase-sob-demanda';
 import { buildDashboardSummary } from '@/lib/dashboard/dashboard-summary';
 import {
   DASHBOARD_EVENTS_SELECT,
@@ -302,6 +302,7 @@ export default function DashboardPage({ inicial = null }) {
  useEffect(() => {
   async function carregarDashboard() {
     try {
+      const supabase = await carregarSupabase();
       setErro('');
       setPartialDataWarning('');
       if (!jaMostrou.current) {

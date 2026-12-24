@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { chaveDaSessao, criarCacheDeTela } from '@/lib/cache-sessao';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import EquipeDoShow from '@/components/escalas/EquipeDoShow';
@@ -77,6 +78,9 @@ function ShowEmFoco({ card, posicao, total, onAndar, onExcluir, onAbrir }) {
   );
 }
 
+
+const cacheEscalas = criarCacheDeTela({ validadeMs: 30_000 });
+
 export default function EscalasPage() {
   const toast = useAppToast();
   const { confirm } = useConfirm();
@@ -85,9 +89,11 @@ export default function EscalasPage() {
   const [focoId, setFocoId] = useState(null);
   const [funcaoInicial, setFuncaoInicial] = useState('');
   const [selecionando, setSelecionando] = useState(false);
-  const [carregando, setCarregando] = useState(true);
+  // Volta à aba: a última leitura desta sessão aparece na hora; a revalidação é silenciosa.
+  const [leituraAnterior] = useState(() => cacheEscalas.ler(chaveDaSessao('escalas')));
+  const [carregando, setCarregando] = useState(!leituraAnterior);
   const [erro, setErro] = useState('');
-  const [dados, setDados] = useState({ eventos: [], escalas: [], invites: [] });
+  const [dados, setDados] = useState(() => leituraAnterior || { eventos: [], escalas: [], invites: [] });
   const [excluir, setExcluir] = useState({ open: false, eventId: null });
   const [abertoId, setAbertoId] = useState(null);
   const { selectedIds, selectedSet, clear, toggle, toggleAll } = useMultiSelect();
@@ -99,12 +105,18 @@ export default function EscalasPage() {
     if (lendo.current) return;
     try {
       lendo.current = true;
-      if (!silencioso) setCarregando(true);
+      const chave = chaveDaSessao('escalas');
+      const temLeitura = Boolean(cacheEscalas.ler(chave));
+      if (!silencioso && !temLeitura) setCarregando(true);
       setErro('');
-      const res = await fetch('/api/scales');
-      const json = await res.json();
-      if (!res.ok || !json?.ok) throw new Error(json?.message || 'Erro ao carregar escalas');
-      setDados({ eventos: json.eventos || [], escalas: json.escalas || [], invites: json.invites || [] });
+      const proximo = await cacheEscalas.buscar(chave, async () => {
+        const res = await fetch('/api/scales');
+        const json = await res.json();
+        if (!res.ok || !json?.ok) throw new Error(json?.message || 'Erro ao carregar escalas');
+        return { eventos: json.eventos || [], escalas: json.escalas || [], invites: json.invites || [] };
+      });
+      cacheEscalas.gravar(chave, proximo);
+      setDados(proximo);
     } catch (e) {
       console.error('Erro ao carregar painel de escalas:', e);
       setErro(`Não foi possível carregar o painel de escalas.${e?.message ? ` ${e.message}` : ''}`);
@@ -114,7 +126,11 @@ export default function EscalasPage() {
     }
   }, []);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  // Leitura recente (menos de 30 s) não vai à rede de novo ao voltar para a aba.
+  useEffect(() => {
+    if (cacheEscalas.fresco(chaveDaSessao('escalas'))) return;
+    carregar({ silencioso: Boolean(leituraAnterior) });
+  }, [carregar, leituraAnterior]);
 
   const painel = useMemo(() => montarPainel(dados), [dados]);
   const termo = normalizeText(busca);

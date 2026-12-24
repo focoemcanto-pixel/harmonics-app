@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { donoDaSessao, registrarCache } from '@/lib/cache-sessao';
 import { supabase } from '@/lib/supabase';
 import { generatePrecontractFromEvent } from '@/lib/contracts/generate-precontract-from-event';
 import AdminShell from '@/components/admin/AdminShell';
@@ -177,7 +178,8 @@ const COST_FIELDS_TO_CONFIRM = [
   'transport_default_cost',
   'other_default_cost',
 ];
-let eventosAdminCache = {
+const cacheVazio = () => ({
+  dono: null,
   updatedAt: 0,
   eventos: [],
   scaleSummaryByEventId: new Map(),
@@ -186,7 +188,15 @@ let eventosAdminCache = {
   contatos: [],
   pricingId: null,
   pricing: null,
-};
+});
+// Cache da Agenda: memória da aba, preso à identidade (lib/cache-sessao esvazia na saída/troca de conta/workspace).
+let eventosAdminCache = cacheVazio();
+registrarCache(() => { eventosAdminCache = cacheVazio(); });
+// Linhas da Agenda desta mesma pessoa, para a 1ª pintura ao voltar para a aba (sem esqueleto).
+function agendaEmCache() {
+  const dono = donoDaSessao();
+  return dono && eventosAdminCache.dono === dono && (eventosAdminCache.eventos || []).length > 0 ? eventosAdminCache : null;
+}
 
 function logLoadError(scope, error) {
   console.error(`Erro ao carregar ${scope}:`, {
@@ -467,13 +477,14 @@ export default function EventosPage() {
   const searchParams = useSearchParams();
   const toast = useAppToast();
   const { confirm: confirmDialog } = useConfirm() || {};
-  const [eventos, setEventos] = useState([]);
+  const [agendaInicial] = useState(agendaEmCache);
+  const [eventos, setEventos] = useState(() => agendaInicial?.eventos || []);
   const [editandoId, setEditandoId] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [carregando, setCarregando] = useState(true);
-  const [contatos, setContatos] = useState([]);
-  const [precontracts, setPrecontracts] = useState([]);
-  const [contracts, setContracts] = useState([]);
+  const [carregando, setCarregando] = useState(!agendaInicial);
+  const [contatos, setContatos] = useState(() => agendaInicial?.contatos || []);
+  const [precontracts, setPrecontracts] = useState(() => agendaInicial?.precontracts || []);
+  const [contracts, setContracts] = useState(() => agendaInicial?.contracts || []);
   const [operacaoFiltro, setOperacaoFiltro] = useState('todos');
   const [pagamentoAbertoId, setPagamentoAbertoId] = useState(null);
   const [valorPagamento, setValorPagamento] = useState('');
@@ -501,7 +512,7 @@ export default function EventosPage() {
   const [debouncedBusca, setDebouncedBusca] = useState('');
 
   const [showPricing, setShowPricing] = useState(false);
-  const [scaleSummaryByEventId, setScaleSummaryByEventId] = useState(new Map());
+  const [scaleSummaryByEventId, setScaleSummaryByEventId] = useState(() => agendaInicial?.scaleSummaryByEventId || new Map());
   const [, setPricingId] = useState(null);
   const [pricing, setPricing] = useState(getDefaultPricing());
   // Regras oficiais com vigência (mesma fonte da Nara e de Orçamentos).
@@ -712,6 +723,8 @@ export default function EventosPage() {
     setEventos(sanitized);
     setScaleSummaryByEventId(scaleMap);
 
+    // A troca de identidade já esvaziou o cache (registrarCache); aqui só marca de quem são as linhas.
+    eventosAdminCache.dono = donoDaSessao();
     eventosAdminCache.eventos = sanitized;
     eventosAdminCache.scaleSummaryByEventId = scaleMap;
     eventosAdminCache.updatedAt = Date.now();
@@ -879,7 +892,7 @@ export default function EventosPage() {
       if (refreshing) return;
       refreshing = true;
       // Show cached rows immediately, but always revalidate after returning.
-      if (!(eventosAdminCache.eventos || []).length) setCarregando(true);
+      if (!agendaEmCache()) setCarregando(true);
       try {
         await Promise.allSettled([
           carregarEventos(),
@@ -903,7 +916,7 @@ export default function EventosPage() {
       }
     }
 
-    if ((eventosAdminCache.eventos || []).length > 0) {
+    if (agendaEmCache()) {
       setEventos(eventosAdminCache.eventos || []);
       setScaleSummaryByEventId(eventosAdminCache.scaleSummaryByEventId || new Map());
       setPrecontracts(eventosAdminCache.precontracts || []);

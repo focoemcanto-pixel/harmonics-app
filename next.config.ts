@@ -7,6 +7,12 @@ const nextConfig: NextConfig = {
   // CRITICAL: OpenNext requires standalone mode
   output: "standalone",
 
+  // Cache do roteador no navegador (memória da aba, por sessão): páginas já visitadas voltam sem ir ao servidor
+  // por 5 min. A saída da conta recarrega a página inteira (window.location), o que esvazia esse cache.
+  experimental: {
+    staleTimes: { dynamic: 300, static: 300 },
+  },
+
   // Turbopack configuration (Next.js 16 default)
   turbopack: {},
 

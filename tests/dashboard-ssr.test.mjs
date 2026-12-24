@@ -52,7 +52,12 @@ test('SSR da Hoje: rota dinâmica, layout só passa o id, cliente lê só leitur
   const layout = readFileSync(new URL('../app/(admin)/layout.js', import.meta.url), 'utf8');
   const loader = readFileSync(new URL('../lib/dashboard/carregar-dashboard-servidor.js', import.meta.url), 'utf8');
   assert.match(page, /export const dynamic = 'force-dynamic'/);
-  assert.match(layout, /initialUser = user \? \{ id: user\.id \} : null/);
+  // O layout NÃO lê sessão: ler cookie no layout torna dinâmicas todas as rotas do admin
+  // (sem cache do roteador, esqueleto a cada troca de aba). Só a página da Hoje é dinâmica.
+  assert.doesNotMatch(layout, /usuarioDoServidor|cookies\(|headers\(/);
+  assert.doesNotMatch(layout, /async function AdminLayout/);
+  const auth = readFileSync(new URL('../contexts/AuthContext.js', import.meta.url), 'utf8');
+  assert.match(auth, /ROTAS_COM_SERVIDOR/);
   assert.match(loader, /auth\.getUser\(\)/); // valida no Auth, não confia só no cookie
   assert.match(loader, /setAll: \(\) => \{\}/);
   assert.doesNotMatch(loader, /SERVICE_ROLE|supabase-admin/);

@@ -1,5 +1,5 @@
 "use client";
-import { chaveDaSessao, criarCacheDeTela } from '@/lib/cache-sessao';
+import { chaveDaSessao, criarCacheDeTela, geracaoDosDados } from '@/lib/cache-sessao';
 import { RefreshCw } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -241,13 +241,14 @@ function Finance() {
   }
   async function load() {
     const chave = chaveDaSessao("dinheiro");
+    const inicio = geracaoDosDados();
     const j = await cacheDinheiro.buscar(chave, async () => {
       const r = await fetch("/api/operational-finance", { cache: "no-store" });
       const corpo = await r.json();
       if (!r.ok) throw new Error(corpo.message);
       return corpo;
     });
-    cacheDinheiro.gravar(chave, j);
+    cacheDinheiro.gravar(chave, j, inicio);
     setData(j);
     return j;
   }

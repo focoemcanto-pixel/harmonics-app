@@ -28,6 +28,12 @@
 /* tambor: o link fica reto (alvo de toque sem invadir a ficha vizinha); a ficha dentro dele gira em perspectiva */
 .hxi .tambor>.face-l{display:flex;flex:none;scroll-snap-align:center;color:inherit;text-decoration:none}
 .hxi .tambor>.face-l>.face{scroll-snap-align:none}
+/* largura do link = largura da ficha (134 px; 168 px a partir de 1000 px, como .face em hoje-instrumento.css), crescendo só
+   até a palavra mais longa, como a ficha do artefato. Sem isto o Safari/WebKit mede o link pelo nome inteiro numa linha:
+   com nomes reais longos abria vãos de 240–490 px entre as fichas (iPhone do dono, 25/12; Chromium não reproduz). */
+.hxi .tambor>.face-l{width:134px;min-width:min-content}
+@media(min-width:1000px){.hxi .tambor>.face-l{width:168px}}
+.hxi .tambor>.face-l>.face{flex:1 1 0}
 .hxi .tambor>.face-l:focus-visible{outline:3px solid #6d3fe0;outline-offset:-5px}
 .hxi .tambor>.face-l:focus-visible>.face{box-shadow:inset 0 0 0 5px #fff}
 .hxi .rs span.ok{color:var(--s)}

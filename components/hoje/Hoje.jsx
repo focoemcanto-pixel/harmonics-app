@@ -355,7 +355,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
           </section>
           <button type="button" className="novo" ref={novoRef} onClick={() => novo()}><Ic n="mais" /><span>Novo pré-contrato</span></button>
           <section className="tira" aria-label="Contadores de decisão">
-            {Object.entries(G).map(([k, nome]) => <button key={k} type="button" className={total(k) ? '' : 'nada'} onClick={() => abreFila(k)}><b>{conta(k)}</b>{nome}</button>)}
+            {Object.entries(G).map(([k, nome]) => <button key={k} type="button" className={total(k) ? '' : 'nada'} aria-label={`${nome}: ${conta(k)}, abrir em Para decidir`} onClick={() => abreFila(k)}><b aria-hidden="true">{conta(k)}</b>{nome}</button>)}
           </section>
         </div>
 

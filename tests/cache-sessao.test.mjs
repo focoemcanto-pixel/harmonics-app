@@ -67,6 +67,26 @@ test('Agenda: abas Evento/Preços e geração de pré-contrato fora da 1ª abert
   assert.doesNotMatch(s, /^import EventosFormularioTab/m);
   assert.doesNotMatch(s, /^import EventosPricingTab/m);
   assert.doesNotMatch(s, /^import \{ generatePrecontractFromEvent \}/m);
-  assert.match(s, /dynamic\(\(\) => import\('@\/components\/eventos\/EventosFormularioTab'\)/);
+  assert.match(s, /dynamic\(\(\) => (Promise\.all\(\[)?import\('@\/components\/eventos\/EventosFormularioTab'\)/);
   assert.match(s, /useEffect\(\(\) => aquecerPartesDaAgenda\(\), \[\]\)/);
+});
+
+test('abas de seção seguem o padrão WAI-ARIA (tablist/tab, aria-selected, tabindex móvel e setas)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../components/admin/AdminSegmentTabs.js', import.meta.url), 'utf8');
+  assert.match(s, /role="tablist"/);
+  assert.match(s, /role="tab"/);
+  assert.match(s, /aria-selected=\{selected\}/);
+  assert.match(s, /tabIndex=\{selected \|\| \(!temAtiva && indice === 0\) \? 0 : -1\}/);
+  assert.match(s, /ArrowRight: indice \+ 1, ArrowLeft: indice - 1/);
+  assert.doesNotMatch(s, /aria-pressed=\{selected\}/);
+});
+
+test('Agenda: sem cartão branco de carregamento; regras de preço chegam com a aba Evento', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../app/(admin)/eventos/page.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(s, /Carregando eventos\.\.\./);
+  assert.match(s, /className="hx-agenda-espera" role="status"/);
+  assert.doesNotMatch(s, /^import \{ resolveEventPrices \}/m);
+  assert.match(s, /Promise\.all\(\[import\('@\/components\/eventos\/EventosFormularioTab'\), carregarRegrasDePreco\(\)\]\)/);
 });

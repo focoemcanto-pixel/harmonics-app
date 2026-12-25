@@ -15,7 +15,11 @@ import BulkActionBar from '@/components/ui/BulkActionBar';
 import dynamic from 'next/dynamic';
 // Abas Evento e Preços só aparecem depois de um toque: carregam sob demanda, fora da 1ª abertura da Agenda
 // (a 1ª visita à Agenda passava de 600 ms no Chromium 4× com rede limitada, 24/12).
-const EventosFormularioTab = dynamic(() => import('@/components/eventos/EventosFormularioTab'), { ssr: false });
+// Regras oficiais de preço (~25 KB): só a aba Evento as usa (aplicarAutomaticosDaFormacao é chamada de dentro dela),
+// então chegam junto com a aba e nunca antes dela renderizar.
+let resolveEventPrices = null;
+const carregarRegrasDePreco = () => import('@/lib/quotes/official-prices.mjs').then((m) => { resolveEventPrices = m.resolveEventPrices; });
+const EventosFormularioTab = dynamic(() => Promise.all([import('@/components/eventos/EventosFormularioTab'), carregarRegrasDePreco()]).then(([m]) => m), { ssr: false });
 const EventosPricingTab = dynamic(() => import('@/components/eventos/EventosPricingTab'), { ssr: false });
 // Com a Agenda já na tela e ociosa, as partes sob demanda são buscadas em segundo plano (sem vazio no 1º toque).
 function aquecerPartesDaAgenda() {
@@ -26,6 +30,7 @@ function aquecerPartesDaAgenda() {
     import('@/components/eventos/EventosFormularioTab');
     import('@/components/eventos/EventosPricingTab');
     import('@/lib/contracts/generate-precontract-from-event');
+    carregarRegrasDePreco();
   }, { timeout: 5000 });
   return () => cancela(id);
 }
@@ -57,7 +62,6 @@ import {
   buildCostBreakdown,
   sanitizeCustomCosts,
 } from '@/lib/eventos/eventos-finance';
-import { resolveEventPrices } from '@/lib/quotes/official-prices.mjs';
 import {
   isPastEvent,
   isTodayEvent,
@@ -2015,18 +2019,11 @@ export default function EventosPage() {
     />
   );
 
-  if (carregando) {
-    return (
-      <AdminShell
-        pageTitle="Agenda"
-        activeItem="eventos"
-      >
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <p className="text-center text-[#64748b]">Carregando eventos...</p>
-        </section>
-      </AdminShell>
-    );
-  }
+  // Enquanto a 1ª leitura chega, a página já fica inteira (título e abas no lugar) e só o miolo da agenda espera,
+  // com a altura reservada: sem o cartão branco legado nem o salto de ~89 px na abertura (Critic r4).
+  const corpoAgenda = carregando
+    ? <div className="hx-agenda-espera" role="status" aria-live="polite"><span>Carregando a agenda…</span></div>
+    : agenda;
 
   return (
     <AdminShell
@@ -2075,7 +2072,7 @@ export default function EventosPage() {
         <div className="hx-agenda-teclas hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
-          {desktopTab === 'visao' && agenda}
+          {desktopTab === 'visao' && corpoAgenda}
 
           {desktopTab === 'evento' && (
             <EventosFormularioTab
@@ -2112,7 +2109,7 @@ export default function EventosPage() {
         </div>
 
         <div className="space-y-5 md:hidden">
-          {safeMobileTab === 'resumo' && agenda}
+          {safeMobileTab === 'resumo' && corpoAgenda}
 
           {safeMobileTab === 'evento' && (
             <EventosFormularioTab

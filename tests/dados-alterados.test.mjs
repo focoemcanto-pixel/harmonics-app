@@ -60,3 +60,13 @@ test('abertura da Hoje no celular: dock antecipado após o load; sincronização
   assert.match(hoje, /semeadaPeloServidor = reloadKey === 0 && dashboardMemoryCache && !dashboardMemoryCache\.origem/);
   assert.match(hoje, /window\.clearTimeout\(espera\)/, 'sair da Hoje antes cancela a sincronização');
 });
+
+test('tambor da Agenda: o link tem a largura da ficha (WebKit media o link pelo nome inteiro e abria vãos)', async () => {
+  const css = await readFile(new URL('../app/(admin)/hoje-integracao.css', import.meta.url), 'utf8');
+  assert.match(css, /\.hxi \.tambor>\.face-l\{width:134px;min-width:min-content\}/, 'mesma largura da .face no celular');
+  assert.match(css, /@media\(min-width:1000px\)\{\.hxi \.tambor>\.face-l\{width:168px\}\}/, 'mesma largura da .face no desktop');
+  assert.match(css, /\.hxi \.tambor>\.face-l>\.face\{flex:1 1 0\}/, 'a ficha preenche o link, sem crescer até o nome inteiro');
+  const inst = await readFile(new URL('../app/(admin)/hoje-instrumento.css', import.meta.url), 'utf8');
+  assert.match(inst, /\.hxi \.face\{flex-basis:134px;height:214px/, 'se a ficha mudar de largura, o link acima precisa acompanhar');
+  assert.match(inst, /\.hxi \.face\{flex-basis:168px;height:240px\}/);
+});

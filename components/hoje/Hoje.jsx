@@ -12,12 +12,13 @@ import { alternarSom, ouvirSom, restaurarSom, toca } from '@/components/instrume
 import { dia, hora, longo, mes, reais, semana } from '@/components/instrumento/datas';
 import { montarPainel } from '@/lib/escalas/painel.mjs';
 import { buildMonthlyFinancialSeries } from '@/lib/finance/calculateFinancialSummary';
-import { buscarShows, colunasDaMesa, conflitoNaData, escalaDosMeses, INICIO, linkNovoPreContrato, montarShows, PASSO } from '@/lib/hoje/instrumento.mjs';
+import { buscarShows, colunasDaMesa, conflitoNaData, entregarNovoPreContrato, escalaDosMeses, FORMACOES, FORMACOES_RAPIDAS, INICIO, montarShows, PASSO } from '@/lib/hoje/instrumento.mjs';
 
 const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const quem = (nome, data) => [nome, data ? `${dia(data)} ${mes(data)}` : ''].filter(Boolean).join(', ');
 const meioDiaSP = () => new Date(`${getSaoPauloTodayISO()}T12:00:00`);
-const nomeMes = (chave) => new Date(`${chave}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
+const F_NOME_MES = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
+const nomeMes = (chave) => F_NOME_MES.format(new Date(`${chave}-15T12:00:00`));
 const calmo = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const G = { sol: 'Solicitações', pen: 'Pendências', avi: 'Avisos' };
 const SINAL = { resolve: 392, novo: 196, aba: 120, mes: 247, chip: 140, show: 294 };
@@ -354,7 +355,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
           </section>
           <button type="button" className="novo" ref={novoRef} onClick={() => novo()}><Ic n="mais" /><span>Novo pré-contrato</span></button>
           <section className="tira" aria-label="Contadores de decisão">
-            {Object.entries(G).map(([k, nome]) => <button key={k} type="button" className={total(k) ? '' : 'nada'} onClick={() => abreFila(k)}><b>{conta(k)}</b>{nome}</button>)}
+            {Object.entries(G).map(([k, nome]) => <button key={k} type="button" className={total(k) ? '' : 'nada'} aria-label={`${nome}: ${conta(k)}, abrir em Para decidir`} onClick={() => abreFila(k)}><b aria-hidden="true">{conta(k)}</b>{nome}</button>)}
           </section>
         </div>
 
@@ -459,7 +460,7 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
         <div className="veu" onClick={(e) => { if (e.target === e.currentTarget) fecha(); }}>
           <div className="folha" role="dialog" aria-modal="true" aria-label={{ novo: 'Novo pré-contrato', confere: 'Conferir pré-contrato', show: folha.s?.nome, buscar: 'Buscar' }[folha.tipo]} ref={folhaRef}>
             {folha.tipo === 'novo' ? <FolhaNovo dados={folha.dados} events={events} onFecha={fecha} onConfere={(d) => setFolha({ tipo: 'confere', dados: d })} /> : null}
-            {folha.tipo === 'confere' ? <FolhaConfere dados={folha.dados} events={events} onVolta={() => setFolha({ tipo: 'novo', dados: folha.dados })} onCria={() => { sinal('novo'); setVoz('Abrindo o pré-contrato preenchido'); router.push(linkNovoPreContrato(folha.dados)); }} /> : null}
+            {folha.tipo === 'confere' ? <FolhaConfere dados={folha.dados} events={events} onVolta={() => setFolha({ tipo: 'novo', dados: folha.dados })} onCria={() => { sinal('novo'); setVoz('Abrindo o pré-contrato preenchido'); router.push(entregarNovoPreContrato(folha.dados)); }} /> : null}
             {folha.tipo === 'show' ? <FolhaShow s={folha.s} onFecha={fecha} /> : null}
             {folha.tipo === 'buscar' ? <FolhaBusca events={events} onVer={(s) => setFolha({ tipo: 'show', s })} onTelas={() => { setFolha(null); shell?.openSearch?.(); }} onFecha={fecha} /> : null}
           </div>
@@ -469,29 +470,73 @@ export default function Hoje({ events, summary, erro, parcial, pronto, antesalas
   );
 }
 
-function Chips({ nome, opcoes, valor, onMuda }) {
+const TIPOS_RAPIDOS = ['Casamento', 'Corporativo', 'Aniversário'];
+const ROTULOS = { tipo: 'Tipo de evento', form: 'Formação', rform: 'Formação do receptivo', horas: 'Horas de receptivo' };
+
+// Fila de teclas do artefato. "mais" = opções da fonte real reveladas pela tecla "+" (nada inventado);
+// a escolhida fora da fila rápida continua visível e pressionada com o "+" fechado.
+function Chips({ nome, opcoes, valor, onMuda, mais = null, onAbreMais }) {
   const id = `l-${nome}`;
+  const [aberto, setAberto] = useState(false);
+  const extras = (mais || []).filter((o) => !opcoes.includes(o));
+  const visiveis = aberto ? [...opcoes, ...extras] : (valor && extras.includes(valor) ? [...opcoes, valor] : opcoes);
+  // O "+" só existe quando há opções escondidas de verdade (lista já conhecida); aberto, continua visível para recolher.
+  const temMais = extras.length > 0 || aberto;
+  const grupo = useRef(null);
   return (
     <>
-      <p className="leg" id={id}>{{ tipo: 'Tipo de evento', form: 'Formação' }[nome]}</p>
-      <div className="chips" role="group" aria-labelledby={id}>
-        {opcoes.map((o) => <button key={o} type="button" aria-pressed={o === valor} onClick={() => { onMuda(o); sinal('chip'); }}>{o}</button>)}
+      <p className="leg" id={id}>{ROTULOS[nome]}</p>
+      <div className="chips" role="group" aria-labelledby={id} id={`g-${nome}`} ref={grupo}>
+        {visiveis.map((o) => <button key={o} type="button" aria-pressed={o === valor} onClick={() => { onMuda(o); sinal('chip'); }}>{o}</button>)}
+        {onAbreMais && temMais ? (
+          <button type="button" className="mais" aria-expanded={aberto} aria-controls={`g-${nome}`} aria-label={`Mais opções de ${ROTULOS[nome].toLowerCase()}`}
+            onClick={(e) => {
+              if (!aberto) onAbreMais();
+              setAberto(!aberto); sinal('chip');
+              // Fechar sem extras tira o "+" da tela: o foco vai para a última tecla da fila, não para o corpo da página.
+              if (aberto && !extras.length) requestAnimationFrame(() => [...(grupo.current?.querySelectorAll('button') || [])].at(-1)?.focus({ preventScroll: true }));
+              else e.currentTarget.focus({ preventScroll: true });
+            }}>{aberto ? '−' : '+'}</button>
+        ) : null}
       </div>
     </>
   );
 }
 
+// Tipos ativos do workspace (mesma fonte do formulário completo), carregados só ao abrir o "+".
+function useTiposDoWorkspace() {
+  const [tipos, setTipos] = useState(null);
+  const carregar = useCallback(() => {
+    if (tipos) return;
+    fetch('/api/admin/event-types', { credentials: 'include', cache: 'no-store' })
+      .then((r) => r.json()).then((j) => setTipos(j?.ok ? (j.eventTypes || []).filter((t) => t?.is_active !== false && t?.name) : []))
+      .catch(() => setTipos([]));
+  }, [tipos]);
+  return [tipos, carregar];
+}
+
 function FolhaNovo({ dados, events, onFecha, onConfere }) {
-  const [f, setF] = useState({ nome: dados.nome || '', data: dados.data || '', valor: dados.valor ? String(dados.valor) : '', tipo: dados.tipo, form: dados.form });
+  const [f, setF] = useState({ nome: dados.nome || '', data: dados.data || '', valor: dados.valor ? String(dados.valor) : '', tipo: dados.tipo, tipoId: dados.tipoId || '', form: dados.form,
+    receptivo: dados.receptivo ? { horas: 1, form: '', instrumentos: '', ...dados.receptivo } : null });
   const [aviso, setAviso] = useState('');
+  const [tipos, carregarTipos] = useTiposDoWorkspace();
+  // Tipos do workspace lidos ao abrir a folha (uma leitura curta): o "+" de Tipo só aparece se houver tipos além dos rápidos.
+  useEffect(() => { carregarTipos(); }, [carregarTipos]);
   const hojeISO = useMemo(() => getSaoPauloTodayISO(), []);
   const c = conflitoNaData(events, f.data);
   const dica = !f.data ? '' : c ? `Já existe ${c.client_name || 'um show'} nesse dia${c.event_time ? `, às ${hora(c.event_time)}` : ''}.` : 'Data livre na agenda.';
+  const nomesTipos = tipos === null ? null : tipos.map((t) => t.name);
+  const mudaTipo = (o) => {
+    const t = (tipos || []).find((x) => x.name === o);
+    setF({ ...f, tipo: o, tipoId: t?.id || '' });
+  };
+  const mudaRec = (campo, v) => setF({ ...f, receptivo: { ...f.receptivo, [campo]: v } });
   const envia = (e) => {
     e.preventDefault();
     const nome = f.nome.trim(); const v = Number(String(f.valor).replace(/,\d{0,2}$/, '').replace(/\D/g, ''));
     if (!nome || !f.data || !v) { setAviso(!nome ? 'Escreva o nome do cliente.' : !f.data ? 'Escolha a data.' : 'Escreva o valor.'); document.getElementById(!nome ? 'n-nome' : !f.data ? 'n-data' : 'n-valor')?.focus(); return; }
-    onConfere({ nome, data: f.data, valor: v, tipo: f.tipo, form: f.form });
+    const receptivo = f.receptivo ? { horas: Number(f.receptivo.horas) || 1, form: f.receptivo.form || '', instrumentos: String(f.receptivo.instrumentos || '').trim() } : null;
+    onConfere({ nome, data: f.data, valor: v, tipo: f.tipo, tipoId: f.tipoId, form: f.form, receptivo });
   };
   return (
     <>
@@ -504,8 +549,18 @@ function FolhaNovo({ dados, events, onFecha, onConfere }) {
           <label className="campo">Valor (R$)<input id="n-valor" inputMode="numeric" autoComplete="off" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} /></label>
         </div>
         <p className="aviso" role="status">{aviso || dica}</p>
-        <Chips nome="tipo" opcoes={['Casamento', 'Corporativo', 'Aniversário']} valor={f.tipo} onMuda={(o) => setF({ ...f, tipo: o })} />
-        <Chips nome="form" opcoes={['Duo', 'Trio', 'Quarteto']} valor={f.form} onMuda={(o) => setF({ ...f, form: o })} />
+        <Chips nome="tipo" opcoes={TIPOS_RAPIDOS} valor={f.tipo} onMuda={mudaTipo} mais={nomesTipos} onAbreMais={carregarTipos} />
+        <Chips nome="form" opcoes={FORMACOES_RAPIDAS} valor={f.form} onMuda={(o) => setF({ ...f, form: o })} mais={FORMACOES} onAbreMais={() => {}} />
+        <div className="chips rec">
+          <button type="button" aria-pressed={Boolean(f.receptivo)} aria-expanded={Boolean(f.receptivo)} aria-controls="n-receptivo" onClick={() => { setF({ ...f, receptivo: f.receptivo ? null : { horas: 1, form: '', instrumentos: '' } }); sinal('chip'); }}>Receptivo</button>
+        </div>
+        {f.receptivo ? (
+          <div className="receptivo" id="n-receptivo">
+            <Chips nome="horas" opcoes={['1', '2', '3', '4', '5', '6']} valor={String(f.receptivo.horas)} onMuda={(o) => mudaRec('horas', Number(o) || 1)} />
+            <Chips nome="rform" opcoes={FORMACOES_RAPIDAS} valor={f.receptivo.form} onMuda={(o) => mudaRec('form', o)} mais={FORMACOES} onAbreMais={() => {}} />
+            <label className="campo">Instrumentos do receptivo (opcional)<input id="n-rinstr" autoComplete="off" maxLength={120} value={f.receptivo.instrumentos} onChange={(e) => mudaRec('instrumentos', e.target.value)} /></label>
+          </div>
+        ) : null}
         <div className="pe"><button type="button" className="ac sec" onClick={onFecha}>Cancelar</button><button type="submit" className="ac pri">Conferir</button></div>
       </form>
     </>
@@ -515,11 +570,16 @@ function FolhaNovo({ dados, events, onFecha, onConfere }) {
 function FolhaConfere({ dados, events, onVolta, onCria }) {
   const c = conflitoNaData(events, dados.data);
   const quando = new Date(`${dados.data}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const r = dados.receptivo;
+  const linhas = [['Cliente', dados.nome], ['Data', quando], ['Evento', dados.tipo], ['Formação', dados.form], ['Valor', reais(dados.valor)]];
+  if (r) linhas.push(['Receptivo', `${r.horas} h${r.form ? ` · ${r.form}` : ''}`]);
+  if (r?.instrumentos) linhas.push(['Instrumentos do receptivo', r.instrumentos]);
   return (
     <>
       <h2>Conferir</h2>
       <p>O cliente só recebe quando você enviar o link.</p>
-      {[['Cliente', dados.nome], ['Data', quando], ['Evento', dados.tipo], ['Formação', dados.form], ['Valor', reais(dados.valor)]].map(([k, v]) => <div className="dado" key={k}><span>{k}</span><b>{v}</b></div>)}
+      {linhas.map(([k, v]) => <div className="dado" key={k}><span>{k}</span><b>{v || '—'}</b></div>)}
+      {r ? <p className="aviso">O valor do receptivo é calculado no formulário completo, com as regras do workspace.</p> : null}
       {c ? <p className="aviso">Atenção: já existe {c.client_name || 'um show'} nesse dia{c.event_time ? `, às ${hora(c.event_time)}` : ''}.</p> : null}
       <div className="pe"><button type="button" className="ac sec" onClick={onVolta}>Voltar</button><button type="button" className="ac pri" onClick={onCria}>Continuar</button></div>
     </>

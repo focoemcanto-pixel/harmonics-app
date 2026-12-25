@@ -136,6 +136,18 @@ export default function AdminSegmentTabs({
     lastInteractionRef.current = 'external';
   }, [active, defaultKey, syncWithUrl, urlParamName, validKeys]);
 
+  const botoesRef = useRef([]);
+  // Padrão de abas (WAI-ARIA APG): setas, Home e End movem o foco e ativam a aba; só a aba ativa entra no Tab.
+  function aoTeclar(evento, indice) {
+    const total = items.length;
+    const destino = { ArrowRight: indice + 1, ArrowLeft: indice - 1, ArrowDown: indice + 1, ArrowUp: indice - 1, Home: 0, End: total - 1 }[evento.key];
+    if (destino === undefined || !total) return;
+    evento.preventDefault();
+    const i = (destino + total) % total;
+    botoesRef.current[i]?.focus();
+    handleTabChange(items[i].key);
+  }
+
   function handleTabChange(key) {
     lastInteractionRef.current = 'click';
     onChange?.(key);
@@ -145,17 +157,22 @@ export default function AdminSegmentTabs({
 
   return (
     <nav
-      aria-label="Abas da seção"
+      aria-label="Seções"
       className="relative z-0 -mx-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className={discreto ? 'hx-chave' : 'hx-abas min-w-full md:inline-grid md:min-w-0'}>
-        {items.map((item) => {
+      <div role="tablist" aria-label="Abas da seção" className={discreto ? 'hx-chave' : 'hx-abas min-w-full md:inline-grid md:min-w-0'}>
+        {items.map((item, indice) => {
           const selected = active === item.key;
+          const temAtiva = items.some((x) => x.key === active);
           return (
             <button
               key={item.key}
+              ref={(el) => { botoesRef.current[indice] = el; }}
               type="button"
-              aria-pressed={selected}
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected || (!temAtiva && indice === 0) ? 0 : -1}
+              onKeyDown={(e) => aoTeclar(e, indice)}
               onClick={() => handleTabChange(item.key)}
             >
               {item.label}

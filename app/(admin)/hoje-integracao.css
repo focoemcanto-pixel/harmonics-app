@@ -46,3 +46,24 @@
 .hxi .tambor .face>span,.hxi .tambor .face>strong,.hxi .tambor .face>em{opacity:clamp(0,calc((0.33 - var(--sb,0))*34),1);transition:opacity .15s}
 .hxi .tambor>.face-l:focus-visible>.face>:is(span,strong,em){opacity:1}
 @media (prefers-reduced-motion:reduce){.hxi .tambor .face>:is(span,strong,em){transition:none}}
+
+/* Atalho Novo pré-contrato: Receptivo e teclas reveladas pelo "+" (mesmo material do artefato) */
+.hxi .chips.rec{margin-top:14px}
+.hxi .receptivo{margin-top:2px;padding-left:12px;border-left:2px solid #574a8a}
+.hxi .chips .mais{min-width:44px;padding:0 12px;font-size:18px;line-height:1}
+.hxi .chips button{min-width:44px}
+/* Foco por teclado nas teclas creme: anel âmbar dos campos (contraste alto sobre a folha roxa), não a cor do texto da tecla. */
+.hxi .chips button:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
+/* Rodapé da folha sempre alcançável: Conferir/Cancelar presos à base da área que rola (Receptivo aberto, teclado). */
+.hxi .folha .pe{position:sticky;bottom:calc(-1 * (env(safe-area-inset-bottom,0px) + 22px));z-index:1;margin:20px -22px calc(-1 * (env(safe-area-inset-bottom,0px) + 22px));padding:12px 22px calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(rgba(17,15,41,0),#110f29 14px)}
+/* Rodapé fixo não encobre o que recebe foco (WCAG 2.4.11): a rolagem da folha reserva a altura do rodapé. */
+.hxi .folha{scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 104px);scroll-padding-top:16px}
+.hxi .folha :is(button,input,a[href]){scroll-margin-bottom:calc(env(safe-area-inset-bottom,0px) + 104px)}
+.hxi .folha .pe{box-shadow:0 -1px 0 #574a8a}
+/* Ações da folha (Conferir/Continuar/Cancelar): anel âmbar visível sobre o rodapé escuro. */
+.hxi .folha .ac:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
+/* Faixa de datas (tambor) focável por Tab: anel âmbar visível (antes herdava currentColor e sumia sobre o metal). */
+.hxi .tambor:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
+/* Campo Data: a parada no ícone do calendário também mostra o anel âmbar dos campos. */
+/* O pseudo-elemento do ícone não recebe :focus-visible: o anel vai no campo enquanto qualquer parte dele (dia, mês, ano, ícone) tem o foco (Critic r4). */
+.hxi .campo:focus-within input[type=date]{outline:3px solid #ffbe55;outline-offset:3px}

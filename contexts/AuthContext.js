@@ -1,13 +1,20 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { carregarSupabase } from '@/lib/supabase-sob-demanda';
+import { definirDonoDaSessao } from '@/lib/cache-sessao';
 import { redirectToLogin } from '@/lib/auth/logoutRedirect';
 import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 
 export const AuthContext = createContext(null);
 
-export function AuthProvider({ children, initialUser = null }) {
+// Rotas cuja página já vem renderizada pelo servidor com a sessão validada (auth.getUser + RLS):
+// mostram o conteúdo do servidor enquanto a sessão do navegador é confirmada.
+const ROTAS_COM_SERVIDOR = new Set(['/dashboard']);
+
+export function AuthProvider({ children }) {
+  const rotaComServidor = ROTAS_COM_SERVIDOR.has(usePathname() || '');
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -66,6 +73,8 @@ export function AuthProvider({ children, initialUser = null }) {
   }, [fetchProfileOnce]);
 
   const applySessionState = useCallback((session) => {
+    // Caches das telas presos à identidade: saída, expiração ou outra conta esvaziam tudo.
+    definirDonoDaSessao(session?.user?.id || null);
     if (session?.user) {
       setUser(session.user);
       setProfileResolved(false);
@@ -288,7 +297,7 @@ export function AuthProvider({ children, initialUser = null }) {
   return (
     <AuthContext.Provider value={value}>
       {/* Com usuário já validado no servidor, a tela renderiza no servidor; o cliente confirma a sessão em seguida. */}
-      {initialized || initialUser ? children : <AppShellSkeleton label="Restaurando sessão" />}
+      {initialized || rotaComServidor ? children : <AppShellSkeleton label="Restaurando sessão" />}
     </AuthContext.Provider>
   );
 }

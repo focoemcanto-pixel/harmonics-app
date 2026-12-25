@@ -125,7 +125,7 @@
 /* chave seletora: troca de leitura dentro de uma tela, diferente das teclas de aba */
 .hx-chave{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:3px solid #0c0a17;box-shadow:0 1px 0 rgba(190,170,255,.3)}
 .hx-chave button{position:relative;flex:1 0 auto;min-height:48px;padding:0 8px;font-size:16px;font-weight:500;color:var(--t2);white-space:nowrap}
-.hx-chave button[aria-pressed=true]{color:var(--t1);font-weight:600}.hx-chave button[aria-pressed=true]::after{content:"";position:absolute;left:50%;bottom:-3px;width:38px;height:11px;margin-left:-19px;border-radius:4px 4px 0 0;background:linear-gradient(#f6dfa6,#b58a45 55%,#6e4d1f);box-shadow:0 0 10px rgba(240,210,140,.35)}
+.hx-chave button:is([aria-pressed=true],[aria-selected=true]){color:var(--t1);font-weight:600}.hx-chave button:is([aria-pressed=true],[aria-selected=true])::after{content:"";position:absolute;left:50%;bottom:-3px;width:38px;height:11px;margin-left:-19px;border-radius:4px 4px 0 0;background:linear-gradient(#f6dfa6,#b58a45 55%,#6e4d1f);box-shadow:0 0 10px rgba(240,210,140,.35)}
 
 /* ===== Agenda: folhinha de parede ===== */
 .hx-agenda{display:grid;gap:22px}
@@ -648,3 +648,13 @@ html[data-hx-tema=noite] .hx-admin .hx-dias-legenda{color:#c3b7c8}html[data-hx-t
 .hx-mais-nota{cursor:pointer;gap:0}.hx-admin .hx-mais-nota>button{justify-content:flex-start;width:44px;height:44px;margin-right:-18px;padding:0;border:0!important;border-radius:0;background:none!important;box-shadow:none!important;color:inherit!important}.hx-mais-nota>button>span{top:8px;right:auto;left:14px}
 .hx-mais{margin-top:-8px}.hx-mais>.hx-acoes{gap:0 14px;margin-top:-4px}
 /* fim: Escalas/Agenda */
+
+/* Etapa Evento no iPhone: o controle nativo de data/hora do WebKit tem largura intrínseca maior que meia coluna de 375 px
+   e saía do cartão. O campo passa a respeitar a célula (border-box, sem largura mínima), com altura e alinhamento estáveis. */
+.hx-etapa input[type=date],.hx-etapa input[type=time]{display:block;padding-right:10px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;-webkit-appearance:none;appearance:none}
+.hx-etapa input[type=date]::-webkit-date-and-time-value,.hx-etapa input[type=time]::-webkit-date-and-time-value{text-align:left;min-width:0}
+.hx-etapa label:has(>input[type=date]),.hx-etapa label:has(>input[type=time]){min-width:0;max-width:100%}
+
+/* Agenda: espera da 1ª leitura no lugar do miolo, altura reservada para não saltar (sem animação: nada a reduzir). */
+.hx-agenda-espera{display:grid;place-items:center;min-height:min(72vh,680px);border-radius:14px;background:#14102a;box-shadow:0 1px 0 rgba(190,170,255,.18) inset,0 6px 14px #000 inset}
+.hx-agenda-espera span{color:var(--t2);font-size:15px}

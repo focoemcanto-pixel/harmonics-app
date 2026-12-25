@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { donoDaSessao, registrarCache } from '@/lib/cache-sessao';
 import { supabase } from '@/lib/supabase';
-import { generatePrecontractFromEvent } from '@/lib/contracts/generate-precontract-from-event';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import AppModal from '@/components/ui/AppModal';
@@ -12,8 +12,28 @@ import { useConfirm } from '@/hooks/useConfirm';
 import { isPlanBlock, offerUpgrade } from '@/lib/billing/upgrade-prompt';
 import FolhinhaAgenda from '@/components/eventos/FolhinhaAgenda';
 import BulkActionBar from '@/components/ui/BulkActionBar';
-import EventosPricingTab from '@/components/eventos/EventosPricingTab';
-import EventosFormularioTab from '@/components/eventos/EventosFormularioTab';
+import dynamic from 'next/dynamic';
+// Abas Evento e Preços só aparecem depois de um toque: carregam sob demanda, fora da 1ª abertura da Agenda
+// (a 1ª visita à Agenda passava de 600 ms no Chromium 4× com rede limitada, 24/12).
+// Regras oficiais de preço (~25 KB): só a aba Evento as usa (aplicarAutomaticosDaFormacao é chamada de dentro dela),
+// então chegam junto com a aba e nunca antes dela renderizar.
+let resolveEventPrices = null;
+const carregarRegrasDePreco = () => import('@/lib/quotes/official-prices.mjs').then((m) => { resolveEventPrices = m.resolveEventPrices; });
+const EventosFormularioTab = dynamic(() => Promise.all([import('@/components/eventos/EventosFormularioTab'), carregarRegrasDePreco()]).then(([m]) => m), { ssr: false });
+const EventosPricingTab = dynamic(() => import('@/components/eventos/EventosPricingTab'), { ssr: false });
+// Com a Agenda já na tela e ociosa, as partes sob demanda são buscadas em segundo plano (sem vazio no 1º toque).
+function aquecerPartesDaAgenda() {
+  if (typeof window === 'undefined') return undefined;
+  const ocioso = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  const cancela = window.cancelIdleCallback || clearTimeout;
+  const id = ocioso(() => {
+    import('@/components/eventos/EventosFormularioTab');
+    import('@/components/eventos/EventosPricingTab');
+    import('@/lib/contracts/generate-precontract-from-event');
+    carregarRegrasDePreco();
+  }, { timeout: 5000 });
+  return () => cancela(id);
+}
 import {
   isContratoPendente,
   isFinanceiroPendente,
@@ -42,7 +62,6 @@ import {
   buildCostBreakdown,
   sanitizeCustomCosts,
 } from '@/lib/eventos/eventos-finance';
-import { resolveEventPrices } from '@/lib/quotes/official-prices.mjs';
 import {
   isPastEvent,
   isTodayEvent,
@@ -177,7 +196,8 @@ const COST_FIELDS_TO_CONFIRM = [
   'transport_default_cost',
   'other_default_cost',
 ];
-let eventosAdminCache = {
+const cacheVazio = () => ({
+  dono: null,
   updatedAt: 0,
   eventos: [],
   scaleSummaryByEventId: new Map(),
@@ -186,7 +206,15 @@ let eventosAdminCache = {
   contatos: [],
   pricingId: null,
   pricing: null,
-};
+});
+// Cache da Agenda: memória da aba, preso à identidade (lib/cache-sessao esvazia na saída/troca de conta/workspace).
+let eventosAdminCache = cacheVazio();
+registrarCache(() => { eventosAdminCache = cacheVazio(); });
+// Linhas da Agenda desta mesma pessoa, para a 1ª pintura ao voltar para a aba (sem esqueleto).
+function agendaEmCache() {
+  const dono = donoDaSessao();
+  return dono && eventosAdminCache.dono === dono && (eventosAdminCache.eventos || []).length > 0 ? eventosAdminCache : null;
+}
 
 function logLoadError(scope, error) {
   console.error(`Erro ao carregar ${scope}:`, {
@@ -467,13 +495,15 @@ export default function EventosPage() {
   const searchParams = useSearchParams();
   const toast = useAppToast();
   const { confirm: confirmDialog } = useConfirm() || {};
-  const [eventos, setEventos] = useState([]);
+  const [agendaInicial] = useState(agendaEmCache);
+  useEffect(() => aquecerPartesDaAgenda(), []);
+  const [eventos, setEventos] = useState(() => agendaInicial?.eventos || []);
   const [editandoId, setEditandoId] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [carregando, setCarregando] = useState(true);
-  const [contatos, setContatos] = useState([]);
-  const [precontracts, setPrecontracts] = useState([]);
-  const [contracts, setContracts] = useState([]);
+  const [carregando, setCarregando] = useState(!agendaInicial);
+  const [contatos, setContatos] = useState(() => agendaInicial?.contatos || []);
+  const [precontracts, setPrecontracts] = useState(() => agendaInicial?.precontracts || []);
+  const [contracts, setContracts] = useState(() => agendaInicial?.contracts || []);
   const [operacaoFiltro, setOperacaoFiltro] = useState('todos');
   const [pagamentoAbertoId, setPagamentoAbertoId] = useState(null);
   const [valorPagamento, setValorPagamento] = useState('');
@@ -501,7 +531,7 @@ export default function EventosPage() {
   const [debouncedBusca, setDebouncedBusca] = useState('');
 
   const [showPricing, setShowPricing] = useState(false);
-  const [scaleSummaryByEventId, setScaleSummaryByEventId] = useState(new Map());
+  const [scaleSummaryByEventId, setScaleSummaryByEventId] = useState(() => agendaInicial?.scaleSummaryByEventId || new Map());
   const [, setPricingId] = useState(null);
   const [pricing, setPricing] = useState(getDefaultPricing());
   // Regras oficiais com vigência (mesma fonte da Nara e de Orçamentos).
@@ -712,6 +742,8 @@ export default function EventosPage() {
     setEventos(sanitized);
     setScaleSummaryByEventId(scaleMap);
 
+    // A troca de identidade já esvaziou o cache (registrarCache); aqui só marca de quem são as linhas.
+    eventosAdminCache.dono = donoDaSessao();
     eventosAdminCache.eventos = sanitized;
     eventosAdminCache.scaleSummaryByEventId = scaleMap;
     eventosAdminCache.updatedAt = Date.now();
@@ -879,7 +911,7 @@ export default function EventosPage() {
       if (refreshing) return;
       refreshing = true;
       // Show cached rows immediately, but always revalidate after returning.
-      if (!(eventosAdminCache.eventos || []).length) setCarregando(true);
+      if (!agendaEmCache()) setCarregando(true);
       try {
         await Promise.allSettled([
           carregarEventos(),
@@ -903,7 +935,7 @@ export default function EventosPage() {
       }
     }
 
-    if ((eventosAdminCache.eventos || []).length > 0) {
+    if (agendaEmCache()) {
       setEventos(eventosAdminCache.eventos || []);
       setScaleSummaryByEventId(eventosAdminCache.scaleSummaryByEventId || new Map());
       setPrecontracts(eventosAdminCache.precontracts || []);
@@ -1074,6 +1106,7 @@ export default function EventosPage() {
 
     setGerandoContratoId(evento.id);
 
+    const { generatePrecontractFromEvent } = await import('@/lib/contracts/generate-precontract-from-event');
     const precontract = await generatePrecontractFromEvent(evento);
 
     if (!precontract?.public_token) {
@@ -1986,18 +2019,11 @@ export default function EventosPage() {
     />
   );
 
-  if (carregando) {
-    return (
-      <AdminShell
-        pageTitle="Agenda"
-        activeItem="eventos"
-      >
-        <section className="rounded-[24px] border border-[#e4e7ec] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <p className="text-center text-[#64748b]">Carregando eventos...</p>
-        </section>
-      </AdminShell>
-    );
-  }
+  // Enquanto a 1ª leitura chega, a página já fica inteira (título e abas no lugar) e só o miolo da agenda espera,
+  // com a altura reservada: sem o cartão branco legado nem o salto de ~89 px na abertura (Critic r4).
+  const corpoAgenda = carregando
+    ? <div className="hx-agenda-espera" role="status" aria-live="polite"><span>Carregando a agenda…</span></div>
+    : agenda;
 
   return (
     <AdminShell
@@ -2046,7 +2072,7 @@ export default function EventosPage() {
         <div className="hx-agenda-teclas hidden md:block"><AdminSegmentTabs items={DESKTOP_TABS.map((tab) => (tab.key === 'evento' && editandoId ? { ...tab, label: 'Editar evento' } : tab))} active={desktopTab} onChange={setDesktopTab} syncWithUrl={false} resetScrollOnChange={false} /></div>
 
         <div className="hidden md:block space-y-5">
-          {desktopTab === 'visao' && agenda}
+          {desktopTab === 'visao' && corpoAgenda}
 
           {desktopTab === 'evento' && (
             <EventosFormularioTab
@@ -2083,7 +2109,7 @@ export default function EventosPage() {
         </div>
 
         <div className="space-y-5 md:hidden">
-          {safeMobileTab === 'resumo' && agenda}
+          {safeMobileTab === 'resumo' && corpoAgenda}
 
           {safeMobileTab === 'evento' && (
             <EventosFormularioTab

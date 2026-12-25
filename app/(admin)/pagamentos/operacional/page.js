@@ -1,4 +1,5 @@
 "use client";
+import { chaveDaSessao, criarCacheDeTela } from '@/lib/cache-sessao';
 import { RefreshCw } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -200,6 +201,9 @@ function Modal({ title, subtitle, onClose, children }) {
   );
 }
 
+
+const cacheDinheiro = criarCacheDeTela({ validadeMs: 30_000 });
+
 export default function Page() {
   return (
     <ProtectedRoute requiredRole="admin">
@@ -216,7 +220,8 @@ function Finance() {
   const urlTab = searchParams?.get("tab");
   const tab = TABS.some(([key]) => key === urlTab) ? urlTab : "overview";
   const [month, setMonth] = useState(today().slice(0, 7));
-  const [data, setData] = useState(null),
+  // Volta à aba: a última leitura desta sessão aparece na hora; a revalidação é silenciosa.
+  const [data, setData] = useState(() => cacheDinheiro.ler(chaveDaSessao("dinheiro"))),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
@@ -235,15 +240,21 @@ function Finance() {
     router.replace(key === "overview" ? "/pagamentos/operacional" : `/pagamentos/operacional?tab=${key}`, { scroll: false });
   }
   async function load() {
-    const r = await fetch("/api/operational-finance", { cache: "no-store" });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.message);
+    const chave = chaveDaSessao("dinheiro");
+    const j = await cacheDinheiro.buscar(chave, async () => {
+      const r = await fetch("/api/operational-finance", { cache: "no-store" });
+      const corpo = await r.json();
+      if (!r.ok) throw new Error(corpo.message);
+      return corpo;
+    });
+    cacheDinheiro.gravar(chave, j);
     setData(j);
     return j;
   }
   useEffect(() => {
     const refresh = () => load().catch((e) => setError(e.message));
-    refresh();
+    // Leitura recente (menos de 30 s) não vai à rede de novo ao voltar para a aba.
+    if (!cacheDinheiro.fresco(chaveDaSessao("dinheiro"))) refresh();
     window.addEventListener("focus", refresh);
     const timer = setInterval(refresh, 60000);
     return () => {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buscarShows, montarShows, colunasDaMesa, conflitoNaData, linkNovoPreContrato, formDeNovo, escalaDosMeses, PASSO, INICIO } from '../lib/hoje/instrumento.mjs';
+import { entregarNovoPreContrato, FORMACOES, FORMACOES_RAPIDAS } from '../lib/hoje/instrumento.mjs';
+import { definirDonoDaSessao } from '../lib/cache-sessao.js';
 
 const HOJE = new Date(2026, 11, 22, 14, 0);
 const ev = (id, data, extra = {}) => ({ id, event_date: data, event_time: '19:30:00', client_name: `Show ${id}`, location_name: `Local ${id}`, formation: 'Duo', agreed_amount: 4000, status: 'confirmed', ...extra });
@@ -75,4 +77,42 @@ test('buscarShows: por nome ou local, próximos antes dos passados, no máximo 4
   assert.deepEqual(buscarShows(eventos, 'ana', HOJE).map((s) => s.id), ['b', 'a', 'velho']);
   assert.equal(buscarShows(eventos, 'bruno', HOJE).length, 0);
   assert.equal(buscarShows(Array.from({ length: 9 }, (_, i) => ev(`x${i}`, '2027-02-01')), '', HOJE).length, 4);
+});
+
+test('novo pré-contrato: dados vão pela memória da aba, nunca pela URL', () => {
+  definirDonoDaSessao('u1');
+  const url = entregarNovoPreContrato({ nome: 'Lívia Prado', data: '2027-02-14', valor: 4500, tipo: 'Casamento', tipoId: 'tp-1', form: 'Septeto',
+    receptivo: { horas: 2, form: 'Trio', instrumentos: 'violino, cello' } });
+  assert.equal(url, '/pre-contratos?novo=1', 'sem nome, valor ou data na URL');
+  const f = formDeNovo(new URLSearchParams('novo=1'));
+  assert.deepEqual(f, { client_name: 'Lívia Prado', event_date: '2027-02-14', agreed_amount: '4500', event_type: 'Casamento', event_type_id: 'tp-1',
+    formation: 'Septeto', reception_hours: '2', reception_formation: 'Trio', reception_instruments: 'violino, cello' });
+  assert.deepEqual(formDeNovo(new URLSearchParams('novo=1')), {}, 'consumido uma vez: recarregar não duplica');
+});
+
+test('novo pré-contrato: receptivo desligado não leva horas; formação fora da lista não entra', () => {
+  definirDonoDaSessao('u1');
+  entregarNovoPreContrato({ nome: 'A', data: '2027-02-14', valor: 10, form: 'Orquestra', receptivo: null });
+  const f = formDeNovo(new URLSearchParams('novo=1'));
+  assert.equal(f.formation, undefined);
+  assert.equal(f.reception_hours, undefined);
+  entregarNovoPreContrato({ nome: 'A', data: '2027-02-14', valor: 10, receptivo: { horas: 9, form: 'X' } });
+  const g = formDeNovo(new URLSearchParams('novo=1'));
+  assert.equal(g.reception_hours, undefined, 'horas fora de 1–6 não entram (o formulário completo aceita 0–6)');
+});
+
+test('novo pré-contrato: troca de conta descarta o rascunho entregue', () => {
+  definirDonoDaSessao('u1');
+  entregarNovoPreContrato({ nome: 'Cliente de u1', data: '2027-02-14', valor: 10 });
+  definirDonoDaSessao('u2');
+  assert.deepEqual(formDeNovo(new URLSearchParams('novo=1')), {});
+});
+
+test('formações: a lista do atalho é a mesma do formulário completo', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.deepEqual(FORMACOES, ['Solo', 'Duo', 'Trio', 'Quarteto', 'Quinteto', 'Sexteto', 'Septeto']);
+  assert.deepEqual(FORMACOES_RAPIDAS, ['Duo', 'Trio', 'Quarteto']);
+  const form = readFileSync(new URL('../app/(admin)/pre-contratos/PreContratosClient.js', import.meta.url), 'utf8');
+  assert.match(form, /import \{[^}]*FORMACOES[^}]*\} from '@\/lib\/hoje\/instrumento\.mjs'/);
+  assert.doesNotMatch(form, /const FORMATIONS = \[/);
 });

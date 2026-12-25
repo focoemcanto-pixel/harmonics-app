@@ -7,6 +7,7 @@ import AdminShell from '@/components/layout/AdminShell';
 import DashboardPrimaryKpis from '@/components/dashboard/DashboardPrimaryKpis';
 import DashboardSecondaryKpis from '@/components/dashboard/DashboardSecondaryKpis';
 import { carregarSupabase } from '@/lib/supabase-sob-demanda';
+import { registrarCache } from '@/lib/cache-sessao';
 import { buildDashboardSummary } from '@/lib/dashboard/dashboard-summary';
 import {
   DASHBOARD_EVENTS_SELECT,
@@ -39,6 +40,22 @@ const DASHBOARD_HEAVY_FETCH_LIMIT = 30;
 
 const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
 let dashboardMemoryCache = null;
+// Esvaziado quando a identidade da sessão muda (lib/cache-sessao).
+registrarCache(() => { dashboardMemoryCache = null; });
+
+// Há leitura da Hoje nesta aba? O carregamento da rota mostra essa leitura em vez do esqueleto.
+export function temLeituraDaHoje() {
+  return Boolean(dashboardMemoryCache && dashboardMemoryCache.ownerId);
+}
+
+// A leitura mais nova entre a do servidor (inicial) e a da memória, da mesma pessoa.
+function escolherBase(inicial) {
+  const mem = dashboardMemoryCache;
+  if (!mem) return inicial;
+  if (!inicial) return mem;
+  if (mem.ownerId !== inicial.ownerId) return inicial;
+  return (mem.updatedAt || 0) > (inicial.geradoEm || 0) ? mem : inicial;
+}
 
 function filterRowsByMonth(rows = [], dateField, referenceDate = new Date()) {
   const month = referenceDate.getMonth();
@@ -243,33 +260,36 @@ const quickActions = [
 export default function DashboardPage({ inicial = null }) {
   // Dados já carregados no servidor (sessão do próprio usuário, RLS): a 1ª pintura já tem conteúdo.
   // O cache de memória recebe a mesma carga para a sincronização silenciosa logo depois.
-  if (inicial && typeof window !== 'undefined' && !dashboardMemoryCache) {
-    dashboardMemoryCache = { ...inicial, updatedAt: Date.now() };
+  // Volta à Hoje: a leitura do servidor pode ser mais velha que a da memória (cache do roteador); vale a mais nova.
+  const [base] = useState(() => escolherBase(inicial));
+  if (inicial && base === inicial && typeof window !== 'undefined'
+    && (!dashboardMemoryCache || dashboardMemoryCache.ownerId !== inicial.ownerId || (dashboardMemoryCache.updatedAt || 0) < (inicial.geradoEm || 0))) {
+    dashboardMemoryCache = { ...inicial, updatedAt: inicial.geradoEm || Date.now() };
   }
   const { profile, user } = useAuth();
   const firstName = String(profile?.name || user?.user_metadata?.name || '').trim().split(/\s+/)[0] || '';
-  const [events, setEvents] = useState(() => inicial?.events ?? []);
-  const [antesalaRequests, setAntesalaRequests] = useState(() => inicial?.antesalaRequests ?? []);
-  const [contracts, setContracts] = useState(() => inicial?.contracts ?? []);
-  const [precontracts, setPrecontracts] = useState(() => inicial?.precontracts ?? []);
+  const [events, setEvents] = useState(() => base?.events ?? []);
+  const [antesalaRequests, setAntesalaRequests] = useState(() => base?.antesalaRequests ?? []);
+  const [contracts, setContracts] = useState(() => base?.contracts ?? []);
+  const [precontracts, setPrecontracts] = useState(() => base?.precontracts ?? []);
   const [, setRepertoireConfigs] = useState([]);
-  const [summary, setSummary] = useState(() => inicial?.summary ?? null);
-  const [pendingPaymentValidation, setPendingPaymentValidation] = useState(() => inicial?.pendingPaymentValidation ?? {
+  const [summary, setSummary] = useState(() => base?.summary ?? null);
+  const [pendingPaymentValidation, setPendingPaymentValidation] = useState(() => base?.pendingPaymentValidation ?? {
     total: 0,
     urgentClientName: '',
     urgentEventDate: '',
     urgentEventId: '',
   });
-  const [carregando, setCarregando] = useState(!inicial);
+  const [carregando, setCarregando] = useState(!base);
   // Depois que a Hoje já mostrou dados, recarregar é silencioso: trocar pelo esqueleto desmontava a
   // Hoje inteira (refazia consultas, relógio e animações) logo após a hidratação e a cada "Ler de novo".
-  const jaMostrou = useRef(Boolean(inicial));
+  const jaMostrou = useRef(Boolean(base));
   const [erro, setErro] = useState('');
   const [activities, setActivities] = useState([]);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
   const [partialDataWarning, setPartialDataWarning] = useState('');
-  const [secondaryReady, setSecondaryReady] = useState(Boolean(inicial));
-  const [heavyReady, setHeavyReady] = useState(Boolean(inicial));
+  const [secondaryReady, setSecondaryReady] = useState(Boolean(base));
+  const [heavyReady, setHeavyReady] = useState(Boolean(base));
   const [reloadKey, setReloadKey] = useState(0);
 
   const todayISO = useMemo(() => getSaoPauloTodayISO(), []);

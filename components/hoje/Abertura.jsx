@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import '@/app/(admin)/dashboard/abertura.css';
+import '@/app/(admin)/dashboard/abertura-icone.css'; // botão embutido: o 1º quadro já tem o ícone decodificado
+import { ALINHAR, CONTINUAR } from './abertura-scripts.mjs';
 
 // Abertura animada da Hoje: só na abertura fria do documento (o HTML veio do servidor com a camada).
 // Em troca de aba dentro do app a camada não existe: o componente monta no cliente e devolve nada.
@@ -18,9 +20,8 @@ function noCliente() {
   return ativa;
 }
 
-// No app instalado (barra de status padrão) a página começa abaixo da barra, e a imagem de abertura do iOS ocupa a tela
-// inteira: o centro da página fica meia barra abaixo do centro da tela. Corrige antes da primeira pintura.
-const ALINHAR = "try{var d=(screen.height-innerHeight)/2;if(navigator.standalone&&d>0&&d<40)document.documentElement.style.setProperty('--hxab-dy',(-d)+'px')}catch(e){}";
+// Alinhamento com a imagem do iOS e continuação do laço vindo da casca do service worker (ver abertura-scripts.mjs).
+const INICIO = ALINHAR + CONTINUAR;
 
 export default function Abertura() {
   const mostrar = useSyncExternalStore(assinar, noCliente, () => true);
@@ -28,6 +29,14 @@ export default function Abertura() {
 
   useEffect(() => {
     if (!mostrar) return undefined;
+    // Vindo da casca do service worker: tira o marcador de uso único da URL e do histórico (sem recarregar).
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('hxab')) {
+        url.searchParams.delete('hxab');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      }
+    } catch { /* histórico indisponível: segue com o marcador, inofensivo */ }
     const el = ref.current;
     if (!el) return undefined;
     let fim = 0;
@@ -49,7 +58,7 @@ export default function Abertura() {
   if (!mostrar) return null;
   return (
     <div ref={ref} className="hxab" data-hxab="" aria-hidden="true">
-      <script dangerouslySetInnerHTML={{ __html: ALINHAR }} />
+      <script dangerouslySetInnerHTML={{ __html: INICIO }} />
       <div className="hxab-v" />
       <div className="hxab-b" />
       <div className="hxab-m">

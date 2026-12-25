@@ -71,7 +71,7 @@ test('Agenda: abas Evento/Preços e geração de pré-contrato fora da 1ª abert
   assert.match(s, /useEffect\(\(\) => aquecerPartesDaAgenda\(\), \[\]\)/);
 });
 
-test('abas de seção seguem o padrão WAI-ARIA (tablist/tab, aria-selected, tabindex móvel e setas)', async () => {
+test('abas de seção seguem o padrão WAI-ARIA (tablist/tab, aria-selected, tabindex e setas com ativação manual)', async () => {
   const { readFileSync } = await import('node:fs');
   const s = readFileSync(new URL('../components/admin/AdminSegmentTabs.js', import.meta.url), 'utf8');
   assert.match(s, /role="tablist"/);
@@ -80,6 +80,8 @@ test('abas de seção seguem o padrão WAI-ARIA (tablist/tab, aria-selected, tab
   assert.match(s, /tabIndex=\{selected \|\| \(!temAtiva && indice === 0\) \? 0 : -1\}/);
   assert.match(s, /ArrowRight: indice \+ 1, ArrowLeft: indice - 1/);
   assert.doesNotMatch(s, /aria-pressed=\{selected\}/);
+  // Ativação manual: a seta move o foco e não troca de aba (só Enter/Espaço/clique trocam).
+  assert.doesNotMatch(s, /focus\(\);\s*handleTabChange\(items\[/);
 });
 
 test('Agenda: sem cartão branco de carregamento; regras de preço chegam com a aba Evento', async () => {

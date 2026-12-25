@@ -137,15 +137,15 @@ export default function AdminSegmentTabs({
   }, [active, defaultKey, syncWithUrl, urlParamName, validKeys]);
 
   const botoesRef = useRef([]);
-  // Padrão de abas (WAI-ARIA APG): setas, Home e End movem o foco e ativam a aba; só a aba ativa entra no Tab.
+  // Padrão de abas da WAI-ARIA APG com ativação manual: setas, Home e End só movem o foco; Enter ou Espaço
+  // (o clique nativo do botão) seleciona. Igual em qualquer largura: a ativação automática por seta trocava de
+  // aba a cada tecla e, no desktop (aba sincronizada com a URL), trocas em sequência não selecionavam (Critic r5).
   function aoTeclar(evento, indice) {
     const total = items.length;
     const destino = { ArrowRight: indice + 1, ArrowLeft: indice - 1, ArrowDown: indice + 1, ArrowUp: indice - 1, Home: 0, End: total - 1 }[evento.key];
     if (destino === undefined || !total) return;
     evento.preventDefault();
-    const i = (destino + total) % total;
-    botoesRef.current[i]?.focus();
-    handleTabChange(items[i].key);
+    botoesRef.current[(destino + total) % total]?.focus();
   }
 
   function handleTabChange(key) {

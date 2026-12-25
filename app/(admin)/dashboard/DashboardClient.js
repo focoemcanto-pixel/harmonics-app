@@ -7,7 +7,7 @@ import AdminShell from '@/components/layout/AdminShell';
 import DashboardPrimaryKpis from '@/components/dashboard/DashboardPrimaryKpis';
 import DashboardSecondaryKpis from '@/components/dashboard/DashboardSecondaryKpis';
 import { carregarSupabase } from '@/lib/supabase-sob-demanda';
-import { registrarCache } from '@/lib/cache-sessao';
+import { donoDaSessao, geracaoDosDados, registrarCache } from '@/lib/cache-sessao';
 import { buildDashboardSummary } from '@/lib/dashboard/dashboard-summary';
 import {
   DASHBOARD_EVENTS_SELECT,
@@ -42,6 +42,13 @@ const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
 let dashboardMemoryCache = null;
 // Esvaziado quando a identidade da sessão muda (lib/cache-sessao).
 registrarCache(() => { dashboardMemoryCache = null; });
+// Atividade recente (últimas automações): mesma regra, só na memória da aba e presa à identidade.
+let atividadeCache = null;
+registrarCache(() => { atividadeCache = null; });
+function atividadeEmCache() {
+  const dono = donoDaSessao();
+  return dono && atividadeCache && atividadeCache.dono === dono ? atividadeCache : null;
+}
 
 // Há leitura da Hoje nesta aba? O carregamento da rota mostra essa leitura em vez do esqueleto.
 export function temLeituraDaHoje() {
@@ -285,8 +292,8 @@ export default function DashboardPage({ inicial = null }) {
   // Hoje inteira (refazia consultas, relógio e animações) logo após a hidratação e a cada "Ler de novo".
   const jaMostrou = useRef(Boolean(base));
   const [erro, setErro] = useState('');
-  const [activities, setActivities] = useState([]);
-  const [activitiesLoading, setActivitiesLoading] = useState(true);
+  const [activities, setActivities] = useState(() => atividadeEmCache()?.itens ?? []);
+  const [activitiesLoading, setActivitiesLoading] = useState(() => !atividadeEmCache());
   const [partialDataWarning, setPartialDataWarning] = useState('');
   const [secondaryReady, setSecondaryReady] = useState(Boolean(base));
   const [heavyReady, setHeavyReady] = useState(Boolean(base));
@@ -321,6 +328,8 @@ export default function DashboardPage({ inicial = null }) {
 
  useEffect(() => {
   async function carregarDashboard() {
+    // Gravações (de qualquer tela) depois deste ponto deixam esta leitura velha.
+    const geracaoInicio = geracaoDosDados();
     try {
       const supabase = await carregarSupabase();
       setErro('');
@@ -351,6 +360,9 @@ export default function DashboardPage({ inicial = null }) {
         setSecondaryReady(true);
         setHeavyReady(true);
         setCarregando(false);
+        // Volta à Hoje dentro da validade, com a leitura do próprio navegador e sem gravação desde então:
+        // nada a sincronizar (antes refazia as 8 consultas a cada troca de aba).
+        if (dashboardMemoryCache.origem === 'cliente' && dashboardMemoryCache.geracao === geracaoInicio) return;
       }
 
       // Consultas independentes começam juntas; o processamento continua em etapas para
@@ -554,6 +566,8 @@ export default function DashboardPage({ inicial = null }) {
       dashboardMemoryCache = {
         ownerId: cacheOwnerId,
         updatedAt: Date.now(),
+        origem: 'cliente',
+        geracao: geracaoInicio,
         events: eventsData,
         contracts: contractsData,
         precontracts: precontractsData,
@@ -585,12 +599,35 @@ export default function DashboardPage({ inicial = null }) {
     }
   }
 
-  carregarDashboard();
-  fetchRecentActivity();
+  // Leitura que acabou de vir do servidor (sessão validada + RLS): a confirmação pelo navegador espera a página
+  // assentar, em vez de disputar a rede com o 1º toque (8 consultas + atividade logo na abertura).
+  const sincronizar = () => { carregarDashboard(); fetchRecentActivity(); };
+  const semeadaPeloServidor = reloadKey === 0 && dashboardMemoryCache && !dashboardMemoryCache.origem;
+  if (!semeadaPeloServidor || typeof window === 'undefined') {
+    sincronizar();
+    return undefined;
+  }
+  let ocioso = null;
+  const espera = window.setTimeout(() => {
+    if ('requestIdleCallback' in window) ocioso = window.requestIdleCallback(sincronizar, { timeout: 3000 });
+    else sincronizar();
+  }, 2000);
+  return () => {
+    window.clearTimeout(espera);
+    if (ocioso !== null) window.cancelIdleCallback?.(ocioso);
+  };
 }, [reloadKey]);
   async function fetchRecentActivity() {
   try {
-    setActivitiesLoading(true);
+    const emCache = atividadeEmCache();
+    const inicio = geracaoDosDados();
+    if (emCache && Date.now() - emCache.em < DASHBOARD_CACHE_TTL_MS && emCache.geracao === inicio) {
+      setActivities(emCache.itens);
+      setActivitiesLoading(false);
+      return;
+    }
+    if (!emCache) setActivitiesLoading(true);
+    const guardar = (itens) => { atividadeCache = { dono: donoDaSessao(), itens, em: Date.now(), geracao: inicio }; };
     const res = await fetch('/api/automation/logs?limit=6&sort=desc');
 
     if (!res.ok) {
@@ -609,6 +646,7 @@ export default function DashboardPage({ inicial = null }) {
 
     if (logs.length === 0) {
       setActivities([]);
+      guardar([]);
       return;
     }
 
@@ -650,6 +688,7 @@ export default function DashboardPage({ inicial = null }) {
       .slice(0, 6);
 
     setActivities(sorted);
+    guardar(sorted);
   } catch (error) {
     reportError('dashboard.activities', error);
     setActivities([]);
@@ -675,7 +714,7 @@ export default function DashboardPage({ inicial = null }) {
           activities={activities}
           activitiesLoading={activitiesLoading}
           recarga={reloadKey}
-          onRecarregar={() => { dashboardMemoryCache = null; setReloadKey((current) => current + 1); }}
+          onRecarregar={() => { dashboardMemoryCache = null; atividadeCache = null; setReloadKey((current) => current + 1); }}
           atalhos={quickActions}
           indicadores={erro ? <p className="hx-vazio">Sem leitura dos indicadores agora.</p> : (
             <div className="space-y-5">

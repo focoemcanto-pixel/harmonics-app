@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { chaveDaSessao, criarCacheDeTela } from '@/lib/cache-sessao';
+import { chaveDaSessao, criarCacheDeTela, geracaoDosDados } from '@/lib/cache-sessao';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import EquipeDoShow from '@/components/escalas/EquipeDoShow';
@@ -116,13 +116,14 @@ export default function EscalasPage() {
       const temLeitura = Boolean(cacheEscalas.ler(chave));
       if (!silencioso && !temLeitura) setCarregando(true);
       setErro('');
+      const inicio = geracaoDosDados();
       const proximo = await cacheEscalas.buscar(chave, async () => {
         const res = await fetch('/api/scales');
         const json = await res.json();
         if (!res.ok || !json?.ok) throw new Error(json?.message || 'Erro ao carregar escalas');
         return { eventos: json.eventos || [], escalas: json.escalas || [], invites: json.invites || [] };
       });
-      cacheEscalas.gravar(chave, proximo);
+      cacheEscalas.gravar(chave, proximo, inicio);
       setDados(proximo);
     } catch (e) {
       console.error('Erro ao carregar painel de escalas:', e);

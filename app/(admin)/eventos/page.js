@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { donoDaSessao, registrarCache } from '@/lib/cache-sessao';
+import { donoDaSessao, geracaoDosDados, registrarCache } from '@/lib/cache-sessao';
 import { supabase } from '@/lib/supabase';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
@@ -206,7 +206,13 @@ const cacheVazio = () => ({
   contatos: [],
   pricingId: null,
   pricing: null,
+  // Quando e em que geração de dados (lib/cache-sessao) foram lidos o núcleo e os extras.
+  nucleoEm: 0,
+  nucleoGeracao: -1,
+  extrasEm: 0,
+  extrasGeracao: -1,
 });
+const AGENDA_VALIDADE_MS = 30_000;
 // Cache da Agenda: memória da aba, preso à identidade (lib/cache-sessao esvazia na saída/troca de conta/workspace).
 let eventosAdminCache = cacheVazio();
 registrarCache(() => { eventosAdminCache = cacheVazio(); });
@@ -214,6 +220,16 @@ registrarCache(() => { eventosAdminCache = cacheVazio(); });
 function agendaEmCache() {
   const dono = donoDaSessao();
   return dono && eventosAdminCache.dono === dono && (eventosAdminCache.eventos || []).length > 0 ? eventosAdminCache : null;
+}
+
+// Leitura desta pessoa ainda válida e sem gravação desde então: voltar à aba não consulta de novo.
+function agendaFresca() {
+  const c = agendaEmCache();
+  return Boolean(c && Date.now() - c.nucleoEm < AGENDA_VALIDADE_MS && c.nucleoGeracao === geracaoDosDados());
+}
+function extrasFrescos() {
+  const c = agendaEmCache();
+  return Boolean(c && Date.now() - c.extrasEm < AGENDA_VALIDADE_MS && c.extrasGeracao === geracaoDosDados());
 }
 
 function logLoadError(scope, error) {
@@ -909,23 +925,33 @@ export default function EventosPage() {
     let refreshing = false;
     async function carregar(refreshExtras = true) {
       if (refreshing) return;
+      // Linhas em cache aparecem na hora; só revalida se a leitura passou da validade ou houve gravação.
+      const nucleo = !agendaFresca();
+      const extras = refreshExtras && !extrasFrescos();
+      if (!nucleo && !extras) return;
       refreshing = true;
-      // Show cached rows immediately, but always revalidate after returning.
       if (!agendaEmCache()) setCarregando(true);
       try {
-        await Promise.allSettled([
-          carregarEventos(),
-          carregarPrecontracts(),
-          carregarContracts(),
-        ]);
+        if (nucleo) {
+          const inicio = geracaoDosDados();
+          await Promise.allSettled([
+            carregarEventos(),
+            carregarPrecontracts(),
+            carregarContracts(),
+          ]);
+          if (agendaEmCache()) { eventosAdminCache.nucleoEm = Date.now(); eventosAdminCache.nucleoGeracao = inicio; }
+        }
         setCarregando(false);
 
-        if (refreshExtras) {
+        if (extras) {
+          const inicio = geracaoDosDados();
           Promise.allSettled([
             carregarPricing(),
             carregarContatos(),
             carregarFinanceCostDefaults(),
-          ]);
+          ]).then(() => {
+            if (agendaEmCache()) { eventosAdminCache.extrasEm = Date.now(); eventosAdminCache.extrasGeracao = inicio; }
+          });
         }
       } catch (error) {
         console.error('[EVENTOS] Falha inesperada ao carregar dados iniciais:', error);

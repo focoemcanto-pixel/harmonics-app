@@ -22,6 +22,12 @@ import {
   findActiveNavItem,
 } from '@/lib/admin/navigation';
 
+// Abas do dock (exceto a Hoje), na ordem do toque mais provável depois de abrir: Agenda primeiro.
+const ROTAS_DO_DOCK = ADMIN_MOBILE_PRIMARY_KEYS
+  .filter((key) => key !== 'dashboard')
+  .map((key) => ADMIN_NAV_SECTIONS.flatMap((section) => section.items).find((item) => item.key === key)?.href)
+  .filter(Boolean);
+
 const CLIENT_PANEL_GUIDE_KEYS = ['harmonics:onboarding-tour:v1', 'harmonics:client-panel:onboarding'];
 const SIDEBAR_PREF_KEY = 'harmonics:admin-sidebar-collapsed';
 
@@ -179,6 +185,27 @@ export default function AdminFrame({ children }) {
       // Prefetch é apenas otimização de navegação.
     }
   }, [router]);
+
+  // Na Hoje (vinda do servidor com a sessão já validada), as abas do dock no celular são páginas estáticas, iguais
+  // para todos e sem dado de usuário: o código delas vem logo que a página termina de carregar e fica ociosa, sem
+  // esperar sessão e workspace no navegador (com o clique logo após abrir, a Agenda chegava a 804 ms, 25/12).
+  useEffect(() => {
+    if (pathname !== '/dashboard' || typeof window === 'undefined' || !isMobileViewport()) return undefined;
+    if (navigator.connection?.saveData) return undefined;
+    let id = null;
+    const run = () => ROTAS_DO_DOCK.forEach(prefetch);
+    const agendar = () => {
+      id = 'requestIdleCallback' in window ? window.requestIdleCallback(run, { timeout: 1200 }) : window.setTimeout(run, 300);
+    };
+    if (document.readyState === 'complete') agendar();
+    else window.addEventListener('load', agendar, { once: true });
+    return () => {
+      window.removeEventListener('load', agendar);
+      if (id === null) return;
+      if ('requestIdleCallback' in window) window.cancelIdleCallback?.(id);
+      else window.clearTimeout(id);
+    };
+  }, [pathname, prefetch]);
 
   // Pré-carrega as telas do menu uma única vez por sessão (desktop), com a página já ociosa.
   useEffect(() => {

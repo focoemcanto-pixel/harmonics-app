@@ -187,7 +187,8 @@ export default function AdminFrame({ children }) {
     // sem isso a 1ª visita a cada aba buscava código e página no clique (Agenda 785 ms no Chromium 4×, 24/12).
     const celular = isMobileViewport();
     if (celular && navigator.connection?.saveData) return undefined;
-    const alvos = celular ? mobilePrimaryItems.map((item) => item.href) : prefetchableAdminHrefs.slice(0, 12);
+    // Nunca a própria tela: a Hoje é dinâmica (consulta o banco) e só disputaria a rede com as outras abas.
+    const alvos = (celular ? mobilePrimaryItems.map((item) => item.href) : prefetchableAdminHrefs.slice(0, 12)).filter((href) => href !== pathname);
     const run = () => alvos.forEach(prefetch);
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 2500 });
@@ -195,7 +196,7 @@ export default function AdminFrame({ children }) {
     }
     const timer = window.setTimeout(run, 900);
     return () => window.clearTimeout(timer);
-  }, [authReady, isClientPublicRoute, mobilePrimaryItems, prefetch, prefetchableAdminHrefs, workspaceLoading]);
+  }, [authReady, isClientPublicRoute, mobilePrimaryItems, pathname, prefetch, prefetchableAdminHrefs, workspaceLoading]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || isClientPublicRoute || !isClientPanelGuideParam) return;

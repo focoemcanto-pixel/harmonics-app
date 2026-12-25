@@ -57,5 +57,6 @@ test('celular pré-carrega só as abas principais do dock, nunca no modo economi
   const s = readFileSync(new URL('../components/admin/shell/AdminFrame.jsx', import.meta.url), 'utf8');
   assert.match(s, /celular \? mobilePrimaryItems\.map\(\(item\) => item\.href\)/);
   assert.match(s, /navigator\.connection\?\.saveData\) return undefined/);
+  assert.match(s, /\.filter\(\(href\) => href !== pathname\)/);
   assert.doesNotMatch(s, /if \(isMobileViewport\(\)\) return undefined;/);
 });

@@ -65,4 +65,5 @@
 /* Faixa de datas (tambor) focável por Tab: anel âmbar visível (antes herdava currentColor e sumia sobre o metal). */
 .hxi .tambor:focus-visible{outline:3px solid #ffbe55;outline-offset:3px}
 /* Campo Data: a parada no ícone do calendário também mostra o anel âmbar dos campos. */
-.hxi .campo input::-webkit-calendar-picker-indicator:focus-visible{outline:3px solid #ffbe55;outline-offset:2px;border-radius:4px}
+/* O pseudo-elemento do ícone não recebe :focus-visible: o anel vai no campo enquanto qualquer parte dele (dia, mês, ano, ícone) tem o foco (Critic r4). */
+.hxi .campo:focus-within input[type=date]{outline:3px solid #ffbe55;outline-offset:3px}

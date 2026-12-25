@@ -63,7 +63,8 @@ test('abertura pelo ícone: uma imagem de abertura do iOS por tela, todas existe
 
 test('service worker: segue sem guardar HTML, /api ou dados (nada privado em cache)', () => {
   const sw = readFileSync('public/sw.js', 'utf8');
-  assert.match(sw, /request\.mode === 'navigate'[\s\S]*fetch\(request\)/);
+  assert.match(sw, /request\.mode === 'navigate'[\s\S]*navegar\(event, request, url\)/);
+  assert.match(sw, /async function navegar[\s\S]*return await fetch\(request\)/);
   assert.doesNotMatch(sw, /cache\.put\(request, copy\)[\s\S]*mode === 'navigate'[\s\S]*cache\.put/);
 });
 

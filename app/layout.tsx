@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { TEMA_BOOT_SCRIPT } from "@/lib/admin/tema";
+
+const FUNDO_BOOT_SCRIPT = "try{if(document.documentElement.getAttribute('data-hx-tema')!=='dia')document.documentElement.style.backgroundColor='#050505'}catch(e){}";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import ConfirmDialogProvider from "@/components/ui/ConfirmDialogProvider";
 import GoogleMapsScriptClient from "@/components/GoogleMapsScriptClient";
@@ -70,6 +72,8 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: TEMA_BOOT_SCRIPT }} />
+        {/* Fundo no próprio documento: o 1º quadro não depende do CSS externo (no tema claro fica o fundo do CSS). */}
+        <script dangerouslySetInnerHTML={{ __html: FUNDO_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         <ToastProvider>

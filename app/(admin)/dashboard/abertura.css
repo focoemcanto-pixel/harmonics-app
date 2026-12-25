@@ -13,24 +13,24 @@
 /* o PNG é opaco no quadrado inteiro: recorta no contorno do botão (medido: 102–409 x 98–401 de 512), para ele poder ficar sobre a Hoje na saída */
 .hxab-i{position:absolute;inset:0;background:url(/icon-512.png) center/contain no-repeat;clip-path:inset(18.8% 19.8% 21.3% 19.6% round 10%)}
 /* o vidro tem movimento próprio: um reflexo atravessa o botão no começo de cada ciclo */
-.hxab-g{position:absolute;inset:25.5%;border-radius:50%;overflow:hidden;opacity:0;animation:hxab-entra .4s ease-out .05s forwards}
+.hxab-g{position:absolute;inset:25.5%;border-radius:50%;overflow:hidden;opacity:0;animation:hxab-entra .4s ease-out calc(.05s + var(--hxab-t,0s)) forwards}
 .hxab-g::before{content:"";position:absolute;inset:-25%;transform:translateX(-78%);
   background:linear-gradient(112deg,transparent 40%,rgba(255,244,226,.05) 45%,rgba(255,244,226,.26) 50%,rgba(255,244,226,.06) 54%,transparent 60%);
-  animation:hxab-vidro 3.6s cubic-bezier(.45,0,.3,1) infinite}
+  animation:hxab-vidro 3.6s cubic-bezier(.45,0,.3,1) var(--hxab-t,0s) infinite}
 /* e acende em âmbar quando os três arcos se alinham (uma vez por ciclo do fundamental) */
 .hxab-l{position:absolute;inset:14%;border-radius:50%;opacity:0;mix-blend-mode:screen;
   background:radial-gradient(circle at 50% 42%,rgba(var(--hxab-ambar),.34),rgba(var(--hxab-ambar),.08) 46%,transparent 62%);
-  animation:hxab-afina 3.6s cubic-bezier(.4,0,.2,1) infinite}
+  animation:hxab-afina 3.6s cubic-bezier(.4,0,.2,1) var(--hxab-t,0s) infinite}
 /* série harmônica: três órbitas concêntricas, 1x, 2x e 3x; as contas de luz se alinham no topo a cada 3,6 s.
    Ficam ACIMA do ícone: o PNG é opaco no quadrado inteiro e cortaria os arcos em linha reta. */
 .hxab-o{position:absolute;left:50%;top:50%;width:var(--d);aspect-ratio:1;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);opacity:0;
-  animation:var(--g) 3.6s cubic-bezier(.55,0,.2,1) infinite,hxab-entra .5s ease-out .08s forwards}
+  animation:var(--g) 3.6s cubic-bezier(.55,0,.2,1) var(--hxab-t,0s) infinite,hxab-entra .5s ease-out calc(.08s + var(--hxab-t,0s)) forwards}
 .hxab-a{position:absolute;inset:0;border-radius:50%;
   background:conic-gradient(from 0deg,transparent 0 128deg,rgba(var(--hxab-ambar),0) 128deg,rgba(var(--hxab-ambar),var(--a)) 350deg,rgba(255,236,204,var(--a)) 360deg);
   -webkit-mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
   mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px))}
 .hxab-p{position:absolute;left:50%;top:1px;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#ffecd0;opacity:var(--a);
-  box-shadow:0 0 8px 1px rgba(var(--hxab-ambar),.85);animation:hxab-conta 3.6s cubic-bezier(.4,0,.2,1) infinite}
+  box-shadow:0 0 8px 1px rgba(var(--hxab-ambar),.85);animation:hxab-conta 3.6s cubic-bezier(.4,0,.2,1) var(--hxab-t,0s) infinite}
 .hxab-o1{--d:126%;--g:hxab-gira1;--a:.62}
 .hxab-o2{--d:106%;--g:hxab-gira2;--a:.76}
 .hxab-o3{--d:86%;--g:hxab-gira3;--a:.9}

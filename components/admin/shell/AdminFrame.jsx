@@ -183,16 +183,19 @@ export default function AdminFrame({ children }) {
   // Pré-carrega as telas do menu uma única vez por sessão (desktop), com a página já ociosa.
   useEffect(() => {
     if (!authReady || isClientPublicRoute || workspaceLoading || typeof window === 'undefined') return undefined;
-    if (isMobileViewport()) return undefined;
-
-    const run = () => prefetchableAdminHrefs.slice(0, 12).forEach(prefetch);
+    // No celular, só as abas principais do dock (rotas estáticas, leves) e nunca no modo economia de dados:
+    // sem isso a 1ª visita a cada aba buscava código e página no clique (Agenda 785 ms no Chromium 4×, 24/12).
+    const celular = isMobileViewport();
+    if (celular && navigator.connection?.saveData) return undefined;
+    const alvos = celular ? mobilePrimaryItems.map((item) => item.href) : prefetchableAdminHrefs.slice(0, 12);
+    const run = () => alvos.forEach(prefetch);
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(run, { timeout: 2500 });
       return () => window.cancelIdleCallback?.(id);
     }
     const timer = window.setTimeout(run, 900);
     return () => window.clearTimeout(timer);
-  }, [authReady, isClientPublicRoute, prefetch, prefetchableAdminHrefs, workspaceLoading]);
+  }, [authReady, isClientPublicRoute, mobilePrimaryItems, prefetch, prefetchableAdminHrefs, workspaceLoading]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || isClientPublicRoute || !isClientPanelGuideParam) return;

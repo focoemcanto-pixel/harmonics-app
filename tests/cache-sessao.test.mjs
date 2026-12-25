@@ -51,3 +51,11 @@ test('nenhum cache de tela usa armazenamento persistente', async () => {
   const codigo = s.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(codigo, /localStorage|sessionStorage|indexedDB/i);
 });
+
+test('celular pré-carrega só as abas principais do dock, nunca no modo economia de dados', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../components/admin/shell/AdminFrame.jsx', import.meta.url), 'utf8');
+  assert.match(s, /celular \? mobilePrimaryItems\.map\(\(item\) => item\.href\)/);
+  assert.match(s, /navigator\.connection\?\.saveData\) return undefined/);
+  assert.doesNotMatch(s, /if \(isMobileViewport\(\)\) return undefined;/);
+});

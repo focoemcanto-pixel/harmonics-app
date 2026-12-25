@@ -1,0 +1,70 @@
+/* Abertura animada da Hoje (PWA no iPhone). Direção: abertura-design/direcao.md (gate harmonics-next/abertura).
+   O 1º quadro é idêntico à imagem de abertura do iOS (public/abertura/*): o ícone a 42% da largura sobre #0a070a.
+   Só CSS: roda no primeiro HTML do servidor, antes da hidratação. Sem tempo mínimo: sai quando a Hoje entra no DOM. */
+@property --hxab-r{syntax:'<length>';inherits:false;initial-value:-40px}
+.hxab{--hxab-fundo:#0a070a;--hxab-ambar:255,190,85;--hxab-m:min(42vw,190px,46vh);--hxab-c:calc(50% + var(--hxab-dy,0px));
+  position:fixed;inset:0;z-index:2147483000;overflow:clip;contain:layout paint;color-scheme:dark;
+  /* trava de segurança: sem a Hoje em 12 s, a camada sai sozinha */
+  animation:hxab-desiste .3s ease 12s forwards}
+.hxab-v{position:absolute;inset:0;background:var(--hxab-fundo);
+  -webkit-mask-image:radial-gradient(circle at 50% var(--hxab-c),transparent var(--hxab-r),#000 calc(var(--hxab-r) + 36px));
+  mask-image:radial-gradient(circle at 50% var(--hxab-c),transparent var(--hxab-r),#000 calc(var(--hxab-r) + 36px))}
+.hxab-m{position:absolute;left:50%;top:var(--hxab-c);width:var(--hxab-m);aspect-ratio:1;transform:translate(-50%,-50%)}
+/* o PNG é opaco no quadrado inteiro: recorta no contorno do botão (medido: 102–409 x 98–401 de 512), para ele poder ficar sobre a Hoje na saída */
+.hxab-i{position:absolute;inset:0;background:url(/icon-512.png) center/contain no-repeat;clip-path:inset(18.8% 19.8% 21.3% 19.6% round 10%)}
+/* o vidro tem movimento próprio: um reflexo atravessa o botão no começo de cada ciclo */
+.hxab-g{position:absolute;inset:25.5%;border-radius:50%;overflow:hidden;opacity:0;animation:hxab-entra .4s ease-out .05s forwards}
+.hxab-g::before{content:"";position:absolute;inset:-25%;transform:translateX(-78%);
+  background:linear-gradient(112deg,transparent 40%,rgba(255,244,226,.05) 45%,rgba(255,244,226,.26) 50%,rgba(255,244,226,.06) 54%,transparent 60%);
+  animation:hxab-vidro 3.6s cubic-bezier(.45,0,.3,1) infinite}
+/* e acende em âmbar quando os três arcos se alinham (uma vez por ciclo do fundamental) */
+.hxab-l{position:absolute;inset:14%;border-radius:50%;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(circle at 50% 42%,rgba(var(--hxab-ambar),.34),rgba(var(--hxab-ambar),.08) 46%,transparent 62%);
+  animation:hxab-afina 3.6s cubic-bezier(.4,0,.2,1) infinite}
+/* série harmônica: três órbitas concêntricas, 1x, 2x e 3x; as contas de luz se alinham no topo a cada 3,6 s.
+   Ficam ACIMA do ícone: o PNG é opaco no quadrado inteiro e cortaria os arcos em linha reta. */
+.hxab-o{position:absolute;left:50%;top:50%;width:var(--d);aspect-ratio:1;margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);opacity:0;
+  animation:var(--g) 3.6s cubic-bezier(.55,0,.2,1) infinite,hxab-entra .5s ease-out .08s forwards}
+.hxab-a{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 128deg,rgba(var(--hxab-ambar),0) 128deg,rgba(var(--hxab-ambar),var(--a)) 350deg,rgba(255,236,204,var(--a)) 360deg);
+  -webkit-mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
+  mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px))}
+.hxab-p{position:absolute;left:50%;top:1px;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#ffecd0;opacity:var(--a);
+  box-shadow:0 0 8px 1px rgba(var(--hxab-ambar),.85);animation:hxab-conta 3.6s cubic-bezier(.4,0,.2,1) infinite}
+.hxab-o1{--d:126%;--g:hxab-gira1;--a:.62}
+.hxab-o2{--d:106%;--g:hxab-gira2;--a:.76}
+.hxab-o3{--d:86%;--g:hxab-gira3;--a:.9}
+/* aro de latão na borda da íris */
+.hxab-b{position:absolute;inset:0;opacity:0;pointer-events:none;
+  background:radial-gradient(circle at 50% var(--hxab-c),transparent calc(var(--hxab-r) - 2px),rgba(var(--hxab-ambar),.5) calc(var(--hxab-r) + 4px),rgba(var(--hxab-ambar),.12) calc(var(--hxab-r) + 20px),transparent calc(var(--hxab-r) + 40px))}
+
+/* saída: a Hoje real entrou no DOM (vale antes da hidratação) ou o script marcou data-saindo */
+html:has(.hxi[data-instrumento]:not([role=status])) .hxab,.hxab[data-saindo]{pointer-events:none;animation:hxab-fim .46s step-end forwards}
+html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-v,.hxab[data-saindo] .hxab-v{animation:hxab-iris .44s cubic-bezier(.4,0,.2,1) forwards}
+html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-b,.hxab[data-saindo] .hxab-b{animation:hxab-borda .44s cubic-bezier(.4,0,.2,1) forwards}
+html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-m,.hxab[data-saindo] .hxab-m{animation:hxab-marca .26s cubic-bezier(.4,0,.2,1) forwards}
+
+@keyframes hxab-gira1{0%{transform:rotate(0)}86%,100%{transform:rotate(360deg)}}
+@keyframes hxab-gira2{0%{transform:rotate(0)}86%,100%{transform:rotate(720deg)}}
+@keyframes hxab-gira3{0%{transform:rotate(0)}86%,100%{transform:rotate(1080deg)}}
+@keyframes hxab-conta{0%,80%{transform:scale(1)}90%{transform:scale(2)}100%{transform:scale(1)}}
+@keyframes hxab-marca{0%{opacity:1;scale:1}30%{opacity:1}100%{opacity:0;scale:1.1}}
+@keyframes hxab-entra{to{opacity:1}}
+@keyframes hxab-afina{0%,78%{opacity:0}90%{opacity:1}100%{opacity:0}}
+@keyframes hxab-vidro{0%,6%{transform:translateX(-78%)}46%,100%{transform:translateX(78%)}}
+@keyframes hxab-iris{0%{--hxab-r:4px;opacity:1}88%{opacity:1}100%{--hxab-r:76vmax;opacity:0}}
+@keyframes hxab-borda{0%{--hxab-r:4px;opacity:.6}12%{opacity:1}70%{opacity:.7}100%{--hxab-r:76vmax;opacity:0}}
+@keyframes hxab-fim{to{visibility:hidden}}
+@keyframes hxab-desiste{to{opacity:0;visibility:hidden}}
+@keyframes hxab-some{to{opacity:0}}
+
+@media(prefers-reduced-motion:reduce){
+  .hxab-o{animation:none;opacity:1}
+  .hxab-p{animation:none}
+  .hxab-g{animation:none;opacity:0}
+  .hxab-l{animation:none;opacity:0}
+  html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-v,.hxab[data-saindo] .hxab-v{animation:hxab-some .15s linear forwards}
+  html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-b,.hxab[data-saindo] .hxab-b{animation:none}
+  html:has(.hxi[data-instrumento]:not([role=status])) .hxab .hxab-m,.hxab[data-saindo] .hxab-m{animation:hxab-some .15s linear forwards}
+  html:has(.hxi[data-instrumento]:not([role=status])) .hxab,.hxab[data-saindo]{animation:hxab-fim .16s step-end forwards}
+}

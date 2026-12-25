@@ -8,7 +8,7 @@ const CACHE = 'harmonics-static-v1';
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, '/icon-192.png'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, '/icon-192.png', '/icon-512.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

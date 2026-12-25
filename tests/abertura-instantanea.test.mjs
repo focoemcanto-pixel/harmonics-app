@@ -66,3 +66,51 @@ test('service worker: segue sem guardar HTML, /api ou dados (nada privado em cac
   assert.match(sw, /request\.mode === 'navigate'[\s\S]*fetch\(request\)/);
   assert.doesNotMatch(sw, /cache\.put\(request, copy\)[\s\S]*mode === 'navigate'[\s\S]*cache\.put/);
 });
+
+test('abertura animada: vai no layout do segmento da Hoje, sem ler sessão', () => {
+  const layout = readFileSync('app/(admin)/dashboard/layout.js', 'utf8');
+  assert.match(layout, /<Abertura \/>/);
+  assert.doesNotMatch(layout, /cookies\(|headers\(|usuarioDoServidor|'use client'/);
+});
+
+test('abertura animada: só na abertura fria do documento, nunca em troca de aba', () => {
+  const c = readFileSync('components/hoje/Abertura.jsx', 'utf8');
+  // no servidor (e na hidratação) mostra; montada no cliente sem a camada vinda do servidor, devolve nada
+  assert.match(c, /useSyncExternalStore\(assinar, noCliente, \(\) => true\)/);
+  assert.match(c, /document\.querySelector\('\[data-hxab\]'\)/);
+  assert.match(c, /if \(!mostrar\) return null;/);
+  assert.match(c, /aria-hidden="true"/);
+});
+
+test('abertura animada: sai quando a Hoje real entra no DOM, sem tempo mínimo, com trava de 12 s', () => {
+  const c = readFileSync('components/hoje/Abertura.jsx', 'utf8');
+  const css = readFileSync('app/(admin)/dashboard/abertura.css', 'utf8');
+  const seletor = '.hxi[data-instrumento]:not([role=status])';
+  assert.ok(css.includes(`html:has(${seletor}) .hxab`), 'saída por CSS antes da hidratação');
+  assert.match(c, /if \(document\.querySelector\(HOJE_PRONTA\)\) sair\(\);/, 'pronta na hidratação: sai na hora');
+  assert.match(c, /TRAVA_MS = 12000/);
+  assert.match(css, /hxab-desiste \.3s ease 12s forwards/);
+  // o seletor depende destas duas marcações: o palco de espera é role=status, a Hoje real não
+  const cliente = readFileSync('app/(admin)/dashboard/DashboardClient.js', 'utf8');
+  assert.match(cliente, /className="hxi nv" data-instrumento="" role="status"/);
+  const hoje = readFileSync('components/hoje/Hoje.jsx', 'utf8');
+  assert.match(hoje, /className=\{`hxi\$\{nv \? ' nv' : ''\}`\} data-instrumento=""/);
+  assert.doesNotMatch(hoje.match(/<div ref=\{raiz\}[^>]*>/)[0], /role=/);
+});
+
+test('abertura animada: 1º quadro igual à imagem do iOS, movimento reduzido e classes com prefixo próprio', () => {
+  const css = readFileSync('app/(admin)/dashboard/abertura.css', 'utf8');
+  assert.match(css, /--hxab-fundo:#0a070a/);
+  assert.match(css, /--hxab-m:min\(42vw,190px,46vh\)/);
+  assert.match(css, /\.hxab-o\{[^}]*opacity:0/);
+  assert.match(css, /\.hxab-g\{[^}]*opacity:0/);
+  assert.match(css, /\.hxab-l\{[^}]*opacity:0/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*\.hxab-o\{animation:none/);
+  const semComentarios = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const classes = [...semComentarios.matchAll(/\.([a-z][a-z0-9-]*)[\s{,:.>\[]/g)].map((m) => m[1]).filter((k) => !['hxi'].includes(k));
+  assert.ok(classes.every((k) => k === 'hxab' || k.startsWith('hxab-')), `classe fora do prefixo: ${classes.filter((k) => k !== 'hxab' && !k.startsWith('hxab-'))}`);
+  for (const global of ['app/globals.css', 'app/(admin)/instrumento.css', 'app/(admin)/hoje-instrumento.css', 'app/(admin)/hoje-integracao.css']) {
+    assert.doesNotMatch(readFileSync(global, 'utf8'), /hxab/);
+  }
+  assert.match(readFileSync('public/sw.js', 'utf8'), /'\/icon-512\.png'/);
+});

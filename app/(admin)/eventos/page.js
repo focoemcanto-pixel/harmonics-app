@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { donoDaSessao, registrarCache } from '@/lib/cache-sessao';
 import { supabase } from '@/lib/supabase';
-import { generatePrecontractFromEvent } from '@/lib/contracts/generate-precontract-from-event';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminSegmentTabs from '@/components/admin/AdminSegmentTabs';
 import AppModal from '@/components/ui/AppModal';
@@ -13,8 +12,23 @@ import { useConfirm } from '@/hooks/useConfirm';
 import { isPlanBlock, offerUpgrade } from '@/lib/billing/upgrade-prompt';
 import FolhinhaAgenda from '@/components/eventos/FolhinhaAgenda';
 import BulkActionBar from '@/components/ui/BulkActionBar';
-import EventosPricingTab from '@/components/eventos/EventosPricingTab';
-import EventosFormularioTab from '@/components/eventos/EventosFormularioTab';
+import dynamic from 'next/dynamic';
+// Abas Evento e Preços só aparecem depois de um toque: carregam sob demanda, fora da 1ª abertura da Agenda
+// (a 1ª visita à Agenda passava de 600 ms no Chromium 4× com rede limitada, 24/12).
+const EventosFormularioTab = dynamic(() => import('@/components/eventos/EventosFormularioTab'), { ssr: false });
+const EventosPricingTab = dynamic(() => import('@/components/eventos/EventosPricingTab'), { ssr: false });
+// Com a Agenda já na tela e ociosa, as partes sob demanda são buscadas em segundo plano (sem vazio no 1º toque).
+function aquecerPartesDaAgenda() {
+  if (typeof window === 'undefined') return undefined;
+  const ocioso = window.requestIdleCallback || ((f) => setTimeout(f, 1500));
+  const cancela = window.cancelIdleCallback || clearTimeout;
+  const id = ocioso(() => {
+    import('@/components/eventos/EventosFormularioTab');
+    import('@/components/eventos/EventosPricingTab');
+    import('@/lib/contracts/generate-precontract-from-event');
+  }, { timeout: 5000 });
+  return () => cancela(id);
+}
 import {
   isContratoPendente,
   isFinanceiroPendente,
@@ -478,6 +492,7 @@ export default function EventosPage() {
   const toast = useAppToast();
   const { confirm: confirmDialog } = useConfirm() || {};
   const [agendaInicial] = useState(agendaEmCache);
+  useEffect(() => aquecerPartesDaAgenda(), []);
   const [eventos, setEventos] = useState(() => agendaInicial?.eventos || []);
   const [editandoId, setEditandoId] = useState(null);
   const [salvando, setSalvando] = useState(false);
@@ -1087,6 +1102,7 @@ export default function EventosPage() {
 
     setGerandoContratoId(evento.id);
 
+    const { generatePrecontractFromEvent } = await import('@/lib/contracts/generate-precontract-from-event');
     const precontract = await generatePrecontractFromEvent(evento);
 
     if (!precontract?.public_token) {

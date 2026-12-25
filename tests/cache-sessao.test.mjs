@@ -60,3 +60,13 @@ test('celular pré-carrega só as abas principais do dock, nunca no modo economi
   assert.match(s, /\.filter\(\(href\) => href !== pathname\)/);
   assert.doesNotMatch(s, /if \(isMobileViewport\(\)\) return undefined;/);
 });
+
+test('Agenda: abas Evento/Preços e geração de pré-contrato fora da 1ª abertura, aquecidas com a página ociosa', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../app/(admin)/eventos/page.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(s, /^import EventosFormularioTab/m);
+  assert.doesNotMatch(s, /^import EventosPricingTab/m);
+  assert.doesNotMatch(s, /^import \{ generatePrecontractFromEvent \}/m);
+  assert.match(s, /dynamic\(\(\) => import\('@\/components\/eventos\/EventosFormularioTab'\)/);
+  assert.match(s, /useEffect\(\(\) => aquecerPartesDaAgenda\(\), \[\]\)/);
+});

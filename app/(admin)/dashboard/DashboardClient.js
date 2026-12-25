@@ -79,7 +79,7 @@ function filterRowsByMonth(rows = [], dateField, referenceDate = new Date()) {
   });
 }
 
-function DashboardLoading() {
+export function DashboardLoading() {
   // Mesmo palco do artefato Instrumento enquanto o dia carrega (fundo, visor, dial e tecla no lugar).
   return (
     <div className="hxi nv" data-instrumento="" role="status" aria-label="Carregando o dia">

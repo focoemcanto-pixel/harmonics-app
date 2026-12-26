@@ -1,6 +1,6 @@
 // Motor da cena Cortejo (cliente). Porta do protótipo aprovado: quadros reais decodificados sob demanda,
 // mola até o quadro-alvo, cruzamento só entre vizinhos, arraste contínuo que solta no dia mais próximo.
-// Orçamento: 7 quadros-chave + janela de ±7 ao redor do alvo; quadros distantes são liberados (close()).
+// Orçamento: 7 quadros-chave + janela de ±6 ao redor do alvo (≤19 quadros a 630×945 = 43 MiB, teto do gate 48 MB); quadros distantes são liberados (close()).
 // Modo leve (movimento reduzido, Save-Data ou 2g): só quadros-chave, troca por corte.
 import { FRAMES, frameUrl, targetFrame, keyFrames, wantedFrames } from '@/lib/membro/cortejo-scene.mjs';
 

@@ -19,9 +19,12 @@ test('semana começa na segunda e atravessa mês e ano', () => {
   assert.equal(addDays('2026-12-27', 1), '2026-12-28');
 });
 
-test('orçamento de memória: modo leve só quadros-chave; normal no máximo 7 + janela de ±7', () => {
+test('orçamento de memória: modo leve só quadros-chave; normal ≤ 48 MB decodificados em qualquer dia', () => {
   assert.equal(wantedFrames(48, { light: true }).size, 7);
-  const normal = wantedFrames(48); assert.ok(normal.size <= 7 + 15, String(normal.size));
+  const engine = readFileSync(new URL('../components/membro/cortejo/cortejo-engine.js', import.meta.url), 'utf8');
+  const [, w, h] = engine.match(/DECODE_W = (\d+), DECODE_H = (\d+)/).map(Number);
+  for (let t = 0; t < FRAMES; t++) assert.ok(wantedFrames(t).size * w * h * 4 <= 48 * 1024 * 1024, `quadro ${t}: ${wantedFrames(t).size}`);
+  const normal = wantedFrames(48);
   for (const t of [0, 96]) assert.ok([...wantedFrames(t)].every(i => i >= 0 && i < FRAMES));
 });
 

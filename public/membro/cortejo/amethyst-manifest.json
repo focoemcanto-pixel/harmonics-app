@@ -1,0 +1,307 @@
+{
+ "artefato": "Portal do Membro 2.0 · Cortejo Amethyst",
+ "versao": "1798248271-da0b",
+ "fonte": "dos 2dade0e propostas/2026-12-25-hx-membro2/cortejo",
+ "arquivos": [
+  {
+   "de": "base7.css",
+   "para": "base7.css",
+   "sha256_original": "a5a053ebc48384ebae368311989a31625ded1461e2f2d6d3164a951180c8535b",
+   "sha256_final": "a5a053ebc48384ebae368311989a31625ded1461e2f2d6d3164a951180c8535b",
+   "ajustes": []
+  },
+  {
+   "de": "amethyst.css",
+   "para": "amethyst.css",
+   "sha256_original": "7a15891f4101209794b8db4ec4cebe6090938993282e75d7d0e3e4904c1f78fc",
+   "sha256_final": "7a15891f4101209794b8db4ec4cebe6090938993282e75d7d0e3e4904c1f78fc",
+   "ajustes": []
+  },
+  {
+   "de": "comum3.js",
+   "para": "comum3.js",
+   "sha256_original": "44f58b69663554a72be7921c9d0548e3adeb6330046cda6ab2f2d7e9ad58e87a",
+   "sha256_final": "44f58b69663554a72be7921c9d0548e3adeb6330046cda6ab2f2d7e9ad58e87a",
+   "ajustes": []
+  },
+  {
+   "de": "amethyst.js",
+   "para": "amethyst.js",
+   "sha256_original": "1149d0671254314fe07179d9e7ba745657837b4cfc7edbbeda636c93e28936a2",
+   "sha256_final": "4f72fac19150100202ca2871a49d33f7ca4c60cb95d4194472e728964dc7b150",
+   "ajustes": [
+    {
+     "motivo": "caminho: quadros servidos em /membro/cortejo/",
+     "procurar": "`quadros/q${",
+     "trocar": "`/membro/cortejo/q${",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "caminho: pôster e cena neutra",
+     "procurar": "src=\"quadros/",
+     "trocar": "src=\"/membro/cortejo/",
+     "ocorrencias": 2
+    },
+    {
+     "motivo": "memória (teto 48 MB): janela de 6 quadros em vez de 7",
+     "procurar": "const JAN = 7;",
+     "trocar": "const JAN = 6;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória (teto 48 MB): decodifica a 616×924",
+     "procurar": "resizeWidth: 630, resizeHeight: 945",
+     "trocar": "resizeWidth: 616, resizeHeight: 924",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória: guarda o conjunto desejado atual",
+     "procurar": "c.img.forEach((im, i) => { if (im && !quer.has(i))",
+     "trocar": "this.quer = quer; c.img.forEach((im, i) => { if (im && !quer.has(i))",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória: quadro que chega fora do conjunto é liberado na hora",
+     "procurar": ".then((im) => { c.img[i] = im;",
+     "trocar": ".then((im) => { if (!this.quer || !this.quer.has(i) || c.img[i]) { im.close && im.close(); return; } c.img[i] = im;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: sino abre as notificações reais",
+     "procurar": "data-a=\"simula\" data-t=\"Notificações\"",
+     "trocar": "data-a=\"notificacoes\"",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "amethyst-abas.js",
+   "para": "amethyst-abas.js",
+   "sha256_original": "1e90e8bc75923cf72c13806a3705be86e27eba000269dc0a22f3ccf93031e47c",
+   "sha256_final": "d52f2c6b561b175c47c33727634cc63fd58ba6be05ea685266bd9483a5ee0488",
+   "ajustes": [
+    {
+     "motivo": "caminho: violino e arco",
+     "procurar": "\"obj/",
+     "trocar": "\"/membro/cortejo/obj/",
+     "ocorrencias": 2
+    },
+    {
+     "motivo": "ação real: Montar/Editar abre a gestão real da escala",
+     "procurar": "data-a=\"simula\" data-t=\"Montar escala\"",
+     "trocar": "data-a=\"gerir-escala\" data-id=\"${o.id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: WhatsApp com o telefone real do músico",
+     "procurar": "href=\"#\" data-a=\"wa\" aria-label",
+     "trocar": "href=\"#\" data-a=\"wa\" data-tel=\"${esc(x.tel)}\" aria-label",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "texto: a referência toca de verdade (não é simulada)",
+     "procurar": "Referência simulada · ",
+     "trocar": "Referência · ",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "sem painel de demonstração no app real",
+     "procurar": "<div class=\"am-sec\">${L.demo()}</div>",
+     "trocar": "",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "convite: o aviso de sucesso vem do servidor",
+     "procurar": "L.atualiza(); L.aviso(ok ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');",
+     "trocar": "L.atualiza();",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "lab7.js",
+   "para": "casca.js",
+   "sha256_original": "010d7b638295375c51db6eb15ae4575c0cf5f411afe25be0c604214d12e26561",
+   "sha256_final": "90cc3b849df4e8e1b32bf2f2705f97e7bf0ed090590f81a69e8e655e856b6dc6",
+   "ajustes": [
+    {
+     "motivo": "caminho: fotos",
+     "procurar": "'fotos/'",
+     "trocar": "'/membro/cortejo/fotos/'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app (não ao documento inteiro)",
+     "procurar": "document.addEventListener('submit'",
+     "trocar": "app.addEventListener('submit'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app",
+     "procurar": "document.addEventListener('change'",
+     "trocar": "app.addEventListener('change'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app",
+     "procurar": "document.addEventListener('click'",
+     "trocar": "app.addEventListener('click'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "teclado só com o app na tela",
+     "procurar": "document.addEventListener('keydown', (e) => { if (e.key",
+     "trocar": "document.addEventListener('keydown', (e) => { if (!app.isConnected) return; if (e.key",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ações reais (rota, Live, WhatsApp, escala, PDF/player, notificações, sair, disponibilidade) passam por __AM_ACOES antes da simulação",
+     "procurar": "    if (D && D.acao && D.acao(k, a, L)) return;",
+     "trocar": "    if (D && D.acao && D.acao(k, a, L)) return;\n    if (window.__AM_ACOES && window.__AM_ACOES.trata(k, a, L)) return;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "convite: o aviso de sucesso vem do servidor (não antes da resposta)",
+     "procurar": "atualiza(); aviso(k === 'aceitar' ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');",
+     "trocar": "atualiza();",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "sem painel de demonstração",
+     "procurar": "const demo = () => `",
+     "trocar": "const demo = () => ''; const demo0 = () => `",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "texto real: autor e data da nota da banda (o protótipo tinha um texto fictício fixo)",
+     "procurar": "<p class=\"f-peq\">Atualizada em 22/12 por Marques (fictício).</p>",
+     "trocar": "${o.e.notaEm ? `<p class=\"f-peq\">Atualizada em ${esc(String(o.e.notaEm).slice(8, 10) + \"/\" + String(o.e.notaEm).slice(5, 7))}${o.e.notaPor ? \" por \" + esc(o.e.notaPor) : \"\"}</p>` : \"\"}",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: player e PDF sabem de qual evento são",
+     "procurar": "data-a=\"simula\" data-t=\"Abrir player\"",
+     "trocar": "data-a=\"simula\" data-t=\"Abrir player\" data-id=\"${id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: player e PDF sabem de qual evento são",
+     "procurar": "data-a=\"simula\" data-t=\"Visualizar PDF\"",
+     "trocar": "data-a=\"simula\" data-t=\"Visualizar PDF\" data-id=\"${id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "âncora (#) de outra parte do app não desliga a direção única",
+     "procurar": "if ((DIR[n] ? n : null) !== S().d7) { C.set({ d7: DIR[n] ? n : null }); casca(); }",
+     "trocar": "if ((DIR[n] ? n : um) !== S().d7) { C.set({ d7: DIR[n] ? n : um }); casca(); }",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "fotos/CREDITOS.md",
+   "para": "fotos/CREDITOS.md",
+   "sha256_original": "defb30c426b5d1ce0f1f2a449494c8621fc0712e26d83b1b25db98f56ece232c",
+   "sha256_final": "defb30c426b5d1ce0f1f2a449494c8621fc0712e26d83b1b25db98f56ece232c",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/campo.jpg",
+   "para": "fotos/campo.jpg",
+   "sha256_original": "827a91e7090099bfc44700b55ac377219262d728c98a7f8818981740fa3b2517",
+   "sha256_final": "827a91e7090099bfc44700b55ac377219262d728c98a7f8818981740fa3b2517",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/capela.jpg",
+   "para": "fotos/capela.jpg",
+   "sha256_original": "807eebf9a0514a28827eefb4d39dffa070c7fc931ac4c700f19b88392c3a425a",
+   "sha256_final": "807eebf9a0514a28827eefb4d39dffa070c7fc931ac4c700f19b88392c3a425a",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/casa.jpg",
+   "para": "fotos/casa.jpg",
+   "sha256_original": "28b225deac1fbd29e20654ea371c0e1bc5e031642ff4cac70593631963bd1a0e",
+   "sha256_final": "28b225deac1fbd29e20654ea371c0e1bc5e031642ff4cac70593631963bd1a0e",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/cordas.jpg",
+   "para": "fotos/cordas.jpg",
+   "sha256_original": "b8f0eb1182fbfc9299972f0f3d2ab4d9b814c42db00e273735d3bd453bb6aba5",
+   "sha256_final": "b8f0eb1182fbfc9299972f0f3d2ab4d9b814c42db00e273735d3bd453bb6aba5",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/igreja.jpg",
+   "para": "fotos/igreja.jpg",
+   "sha256_original": "1ce3e53f437f520af3d58d88909e4043fe4aaf0f2a426b4286e7d3e66a05e4b1",
+   "sha256_final": "1ce3e53f437f520af3d58d88909e4043fe4aaf0f2a426b4286e7d3e66a05e4b1",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/lago.jpg",
+   "para": "fotos/lago.jpg",
+   "sha256_original": "42f5ae29043a0ed59bcf7a5c813d63d08a9111092d262d0bb005709b5c789397",
+   "sha256_final": "42f5ae29043a0ed59bcf7a5c813d63d08a9111092d262d0bb005709b5c789397",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/lustre.jpg",
+   "para": "fotos/lustre.jpg",
+   "sha256_original": "fedc605ee34e8b8f122074ada2bf6a0b5060dabbd92699a4cad7555792aa37b6",
+   "sha256_final": "fedc605ee34e8b8f122074ada2bf6a0b5060dabbd92699a4cad7555792aa37b6",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/nave.jpg",
+   "para": "fotos/nave.jpg",
+   "sha256_original": "8457e7fc5d68f2dd6f226642d02480dd7af8ccd251b9b28609b64da4ca1e5d80",
+   "sha256_final": "8457e7fc5d68f2dd6f226642d02480dd7af8ccd251b9b28609b64da4ca1e5d80",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/neblina.jpg",
+   "para": "fotos/neblina.jpg",
+   "sha256_original": "f03d6705d9f6486cb01766c70747ca8582c918d7c2a5f7b2d5a405f5df0fa1ca",
+   "sha256_final": "f03d6705d9f6486cb01766c70747ca8582c918d7c2a5f7b2d5a405f5df0fa1ca",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/palco.jpg",
+   "para": "fotos/palco.jpg",
+   "sha256_original": "10f7e3439eac8c0f389998a5d8c1cf165f2cddb69ac4310e63015617cfec3564",
+   "sha256_final": "10f7e3439eac8c0f389998a5d8c1cf165f2cddb69ac4310e63015617cfec3564",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/piano.jpg",
+   "para": "fotos/piano.jpg",
+   "sha256_original": "b06a2e6bf58692d4586595a0dc738c7a02d43b8fdc2e3d202e98d7086bd8af55",
+   "sha256_final": "b06a2e6bf58692d4586595a0dc738c7a02d43b8fdc2e3d202e98d7086bd8af55",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/salao.jpg",
+   "para": "fotos/salao.jpg",
+   "sha256_original": "dceaff0dfa064e1525e6d23d02ad87a54cf2bc3349ea5fe9c147bdc50a6b8914",
+   "sha256_final": "dceaff0dfa064e1525e6d23d02ad87a54cf2bc3349ea5fe9c147bdc50a6b8914",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/vinhedo.jpg",
+   "para": "fotos/vinhedo.jpg",
+   "sha256_original": "4d182d8c1d6e9dcb669c44ffd04eaf49a01964362de4c59b773764ec1f017a35",
+   "sha256_final": "4d182d8c1d6e9dcb669c44ffd04eaf49a01964362de4c59b773764ec1f017a35",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/violao.jpg",
+   "para": "fotos/violao.jpg",
+   "sha256_original": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
+   "sha256_final": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
+   "ajustes": []
+  }
+ ]
+}

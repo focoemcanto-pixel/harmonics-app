@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRealCore, paraEvento, agoraLocal } from '../lib/membro/amethyst-nucleo.mjs';
+
+const ev = (n, date, time, o = {}) => ({
+  id: 'c' + n, eventId: 'e' + n, clientName: o.name || 'Cliente ' + n, eventDate: date, eventTime: time, locationName: o.local || 'Espaço Tropicália',
+  formation: 'Duo', instruments: 'Voz, Violão', inviteStatus: o.st || 'confirmed', isPersonalInvite: !o.global, isGlobalAgenda: !!o.global,
+  suggestedRoleName: 'Vocal masculino', hasAntesala: !!o.ante, antesalaDurationMinutes: o.ante || 0, eventStatus: o.status || 'active', isDone: !!o.done,
+  repertorioItems: o.musicas || [], repertoireConfig: o.cfg || null, serviceSpecs: [],
+});
+const MUS = [{ id: 'r1', musica: 'Canon in D', momento: 'Cortejo', musicalKey: 'D', quemEntra: 'Noiva', observacao: 'Entrar no 2º refrão' }, { id: 'r2', musica: 'Ave Maria', momento: 'Cerimônia', musicalKey: 'F' }];
+const NOW = '2026-12-25T13:00:00-03:00';
+const base = (member, extra = {}) => ({
+  member, now: NOW,
+  agendaItems: [ev(1, '2026-12-25', '16:00', { musicas: MUS, cfg: { status: 'FINALIZADO' } }), ev(2, '2026-12-28', '16:30'), ev(3, '2026-12-25', '10:00'), ev(4, '2026-12-27', '19:00', { status: 'cancelled' })],
+  pendentes: [ev(8, '2027-01-16', '16:00', { st: 'pending', name: 'Sofia & André' })], recusados: [], repertorios: [], scaleRows: [], ...extra,
+});
+const musico = { id: 'm1', name: 'Ana Souza', workspace_id: 'w1', isAdmin: false };
+const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+
+test('fuso do portal: agora é America/Bahia', () => {
+  const d = agoraLocal(new Date('2026-12-26T02:30:00Z'));
+  assert.equal(d.getDate(), 25); assert.equal(d.getHours(), 23);
+});
+
+test('regra atual de produção: passou da hora de início = concluído (proposta T não aplicada)', () => {
+  const C = createRealCore(base(musico), {}, null);
+  assert.equal(C.tempo(C.ev('e3')).fase, 'concluido');
+  assert.equal(C.tempo(C.ev('e1')).fase, 'hoje');
+  assert.equal(C.tempo(C.ev('e2')).fase, 'futuro');
+  assert.equal(C.chegada(C.ev('e2')), '14:30');
+});
+
+test('cancelado não aparece na agenda nem nos próximos', () => {
+  const C = createRealCore(base(musico), {}, null);
+  assert.ok(!C.agenda().some((e) => e.id === 'e4'));
+  assert.deepEqual(C.proximos().map((e) => e.id), ['e1', 'e2']);
+});
+
+test('músico nunca recebe alertas operacionais; gestor recebe pela política real', () => {
+  const C = createRealCore(base(musico), {}, null);
+  assert.equal(C.veAlertas(), false); assert.deepEqual(C.alertas(), []); assert.equal(C.coberturaRotulo(C.ev('e1')), '');
+  const g = createRealCore(base({ ...musico, isAdmin: true }, { agendaItems: [ev(5, '2026-12-30', '18:00', { global: true })] }), {}, null);
+  assert.equal(g.veAlertas(), true);
+  const a = g.alertas(); assert.equal(a.length, 4); assert.ok(a.every((x) => Array.isArray(x.lista)));
+});
+
+test('convite pendente: resposta otimista e chamada à ação real', () => {
+  const chamadas = []; const C = createRealCore(base(musico), { responder: (item, acao) => chamadas.push([item.eventId, acao]) }, null);
+  assert.deepEqual(C.convitesPendentes().map((e) => e.id), ['e8']); assert.equal(C.part(C.ev('e8')), 'convite');
+  C.responder('e8', 'accept');
+  assert.deepEqual(chamadas, [['e8', 'accept']]); assert.equal(C.convitesPendentes().length, 0);
+  assert.equal(C.part(C.ev('e8')), 'minha'); assert.ok(C.agenda().some((e) => e.id === 'e8'));
+});
+
+test('repertório real: seções na ordem, tom, quem entra e observação da noiva', () => {
+  const C = createRealCore(base(musico), {}, null); const e = C.ev('e1');
+  assert.equal(e.repStatus, 'disponivel'); assert.deepEqual(e.repertorio.map((s) => s.nome), ['Cortejo', 'Cerimônia']);
+  const [m1] = C.ordemLive(e); assert.equal(C.mus(m1).titulo, 'Canon in D'); assert.equal(C.tom(e.id, m1), 'D'); assert.equal(C.comNoiva(e).length, 1);
+  assert.equal(C.ev('e2').repStatus, 'nao_enviado'); assert.deepEqual(C.paraEstudar().map((x) => x.id), ['e1']);
+});
+
+test('estado da interface separado por conta e workspace; sair limpa', () => {
+  const st = mem(); const C = createRealCore(base(musico), {}, st);
+  C.marcarEstudada('e1', C.ordemLive(C.ev('e1'))[0]); C.set({ t7: { amethyst: 'repertorios' } });
+  assert.equal(C.progresso(C.ev('e1')).feitas, 1);
+  return new Promise((ok) => setTimeout(() => {
+    assert.ok(st.m.has('harmonics:amethyst:v1:m1:w1'));
+    const outro = createRealCore(base({ ...musico, id: 'm2' }), {}, st); assert.equal(outro.progresso(outro.ev('e1')).feitas, 0);
+    const mesma = createRealCore(base(musico), {}, st); assert.equal(mesma.progresso(mesma.ev('e1')).feitas, 1);
+    mesma.sair(); assert.equal(st.m.has('harmonics:amethyst:v1:m1:w1'), false); assert.equal(mesma.progresso(mesma.ev('e1')).feitas, 0); ok();
+  }, 150));
+});
+
+test('núcleo recriado com novos dados mantém o estado da interface', () => {
+  const C = createRealCore(base(musico), {}, null); C.set({ t7: { amethyst: 'escalas' } });
+  const D2 = createRealCore(base(musico), {}, null, C.S()); assert.deepEqual(D2.S().t7, { amethyst: 'escalas' });
+});
+
+test('busca por nome, local e data (dd/mm) usa a busca real', () => {
+  const C = createRealCore(base(musico), {}, null);
+  assert.deepEqual(C.busca('sofia').map((e) => e.id), ['e8']);
+  assert.ok(C.busca('25/12').some((e) => e.id === 'e1'));
+});
+
+test('sem dado fictício: traje, tom pessoal e painel de demonstração desligados', () => {
+  const C = createRealCore(base(musico), {}, null);
+  assert.equal(C.traje(C.ev('e1')), null); assert.equal(C.podeTrajes(), false); assert.deepEqual(C.convitesExpirados(), []);
+  assert.equal(C.D.membro.iniciais, 'AS'); assert.equal(C.saudacao(), 'Boa tarde');
+});
+
+test('iniciais só com letras (entram no desenho sem escape)', () => {
+  const C = createRealCore(base({ ...musico, name: '<img src=x> "Zé"' }), {}, null);
+  assert.match(C.D.membro.iniciais, /^\p{L}{0,2}$|^M$/u); assert.ok(!/[<>"]/.test(C.D.membro.iniciais));
+});
+
+test('paraEvento: antessala, convite e agenda global', () => {
+  const e = paraEvento(ev(9, '2027-01-02', '17:00', { ante: 30, global: true }));
+  assert.equal(e.antessala, '30 min'); assert.equal(e.origem, 'global');
+  assert.equal(paraEvento(ev(10, '2027-01-02', '17:00', { st: 'pending' })).origem, 'convite');
+});
+
+test('escala do evento vem das linhas reais (ativas) do evento', () => {
+  const rows = [{ event_id: 'e1', member_name: 'Ana Souza', role_name: 'Voz', member_phone: '71 99999-0000', status: 'confirmed' }, { event_id: 'e1', member_name: 'Bruno', role_name: 'Violão', status: 'pending', is_active: false }, { event_id: 'e2', member_name: 'Caio', role_name: 'Piano' }];
+  const C = createRealCore(base(musico, { scaleRows: rows }), {}, null);
+  assert.deepEqual(C.ev('e1').escala, [{ nome: 'Ana Souza', funcao: 'Voz', tel: '71 99999-0000', st: 'confirmado' }]);
+  assert.equal(C.ev('e2').escala.length, 1);
+});

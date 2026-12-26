@@ -25,6 +25,9 @@ import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerPro
 
 // Load core tabs before revealing the portal; defer only optional overlays.
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
+import AmethystPortal from '../../components/membro/amethyst/AmethystPortal';
+import MemberAvailability from '../../components/membro/MemberAvailability';
+import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
 const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
 const OnboardingTourOverlay = dynamic(() => import('../../components/onboarding/OnboardingTourOverlay'), { loading: () => null });
@@ -1397,6 +1400,44 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     setScaleModalOpen(true);
   }, [demoScaleRows]);
 
+  // ---- Portal do Membro 2.0 · Cortejo Amethyst: dados reais (já autorizados pelo servidor) e ações reais
+  const [amBloqueios, setAmBloqueios] = useState([]);
+  const [amDisponibilidade, setAmDisponibilidade] = useState(false);
+  const amWorkspaceId = member?.workspace_id || member?.workspaceId || dashboardWorkspaceId || '';
+  const loadAmBloqueios = useCallback(async () => {
+    if (!memberAvailabilityEnabled() || !amWorkspaceId || isMemberPanelDemoGuide) return;
+    try {
+      const { data } = await supabase.auth.getSession(); const token = data?.session?.access_token; if (!token) return;
+      const res = await fetch('/api/membro/availability?workspace=' + encodeURIComponent(amWorkspaceId), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) return; const result = await res.json().catch(() => ({}));
+      setAmBloqueios((result.blocks || []).map((b) => [b.start_date, b.end_date !== b.start_date ? b.end_date : '']));
+    } catch { /* sem rede: mantém a última lista */ }
+  }, [amWorkspaceId, isMemberPanelDemoGuide]);
+  useEffect(() => { void loadAmBloqueios(); }, [loadAmBloqueios]);
+  const amDados = useMemo(() => {
+    const snap = loadingData && homeSnapshot ? homeSnapshot.home : null;
+    return {
+      member: member ? { ...member, workspace_id: amWorkspaceId } : null,
+      agendaItems: snap?.agendaItems ?? agendaItems, repertorios: snap?.repertorios ?? repertorios,
+      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios,
+    };
+  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios]);
+  const amAcoesRef = useRef({});
+  useLayoutEffect(() => { amAcoesRef.current = {
+    responder: (item, acao) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined'); },
+    rota: (item) => openMaps(item),
+    live: (item) => router.push('/membro/live/' + encodeURIComponent(item.eventId)),
+    gerirEscala: (item) => handleOpenScale(item),
+    player: (item) => openRepertoire(item, { autoplay: false, source: 'amethyst_repertorio' }),
+    pdf: (item) => openPdf(item),
+    referencia: (item, rowId, liga) => { if (liga) openRepertoire(item, { autoplay: true, startItemId: rowId, openModal: false, source: 'amethyst_referencia' }); else pause(); },
+    fechaReferencia: () => handleClosePlayerSession(),
+    sair: () => { void handleLogout(); },
+    disponibilidade: () => setAmDisponibilidade(document.getElementById('app')?.dataset.tema || 'escuro'),
+  }; });
+  // objeto estável: o portal lê sempre a versão mais nova das funções
+  const amAcoes = useMemo(() => new Proxy({}, { get: (_, k) => amAcoesRef.current[k] }), []);
+
   useEffect(() => {
     if (activeTab !== 'home') pendingHomeDetail.current = null;
     if (loadingData || !pendingHomeDetail.current) return;
@@ -1813,6 +1854,10 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     return <MemberStartupShell />;
   }
 
+  // Portal do Membro 2.0 · Cortejo Amethyst (porte literal do artefato aprovado). O guia de demonstração do painel
+  // continua no desenho anterior, porque o tour aponta para aqueles elementos.
+  const amethystLiteral = !isMemberPanelDemoGuide;
+
   if (!member) {
     return (
       <div>
@@ -1837,6 +1882,17 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
   return (
     <div className="am-root min-h-screen text-white" data-tema="escuro">
+      {amethystLiteral ? (<>
+        <AmethystPortal dados={amDados} acoes={amAcoes} />
+        {amDisponibilidade ? (
+          <div className="amethyst" data-tema={amDisponibilidade} style={{ display: 'contents' }}><div className="veu" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setAmDisponibilidade(false); void loadAmBloqueios(); } }}>
+            <section className="folha am-folha" role="dialog" aria-modal="true" aria-label="Minha disponibilidade">
+              <header><h2>Minha disponibilidade</h2><button type="button" className="fx" aria-label="Fechar" onClick={() => { setAmDisponibilidade(false); void loadAmBloqueios(); }}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
+              <MemberAvailability key={String(member?.id) + '|' + amWorkspaceId} workspaceId={amWorkspaceId} />
+            </section>
+          </div></div>
+        ) : null}
+      </>) : (<>
       <div className="mx-auto flex min-h-screen w-full max-w-[1560px] gap-0 xl:px-4 xl:py-4">
         <aside className="hidden xl:flex xl:w-[320px] xl:flex-col">
           <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col overflow-hidden rounded-[34px] border border-white/10 bg-[linear-gradient(180deg,rgba(17,24,39,0.92),rgba(9,12,24,0.96))] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
@@ -2067,6 +2123,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
           pendingCount={resumo?.pendentes || 0}
         />
       </div>
+      </>)}
 
       {(scaleModalOpen || scaleModalMounted) && <MembroEscalaModal
         open={routeActive && scaleModalOpen}

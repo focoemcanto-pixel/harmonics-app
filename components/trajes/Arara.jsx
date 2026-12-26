@@ -19,7 +19,7 @@ export default function Arara({ rotulo, itens, valor, aoEscolher, extra = null, 
   return (
     <div className="hx-tr-arara" role="group" aria-label={rotulo}>
       <div className="hx-tr-trilho" ref={ref}>
-        {vazia ? [0, 1, 2, 3].map((i) => <span key={i} className="hx-tr-cabide" data-vazio="" aria-hidden="true"><span className="hx-tr-tecido" /></span>) : null}
+        {vazia ? [0, 1, 2, 3].map((i) => <span key={i} className="hx-tr-cabide" data-vazio="" aria-hidden="true"><span className="hx-tr-tecido" data-falta=""><i /></span></span>) : null}
         {itens.map((p) => (
           <button key={p.id} type="button" className="hx-tr-cabide" aria-pressed={valor === p.id} onClick={() => aoEscolher(p.id)}>
             <Tecido colors={p.colors} />

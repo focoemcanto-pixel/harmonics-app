@@ -116,7 +116,7 @@ export default function TrajesClient() {
       {erro ? <p className="hx-aviso erro" role="alert">{erro} O que você vê pode estar desatualizado.</p> : null}
       <Arara rotulo="Combinações de traje" valor={nova ? 'nova' : atual?.id} vazia={!palettes.length && !nova} aoEscolher={escolher}
         itens={nova ? [...itens, { id: 'nova', name: form.f.name || 'Nova', colors: form.f.colors }] : itens}
-        extra={nova ? null : <button type="button" className="hx-tr-cabide hx-tr-mais" onClick={async () => { if (await largar()) abrir(null); }}><span className="hx-tr-tecido" aria-hidden="true">+</span><b>Nova combinação</b></button>} />
+        extra={nova ? null : <button type="button" className="hx-tr-cabide hx-tr-mais" onClick={async () => { if (await largar()) abrir(null); }}><span className="hx-tr-tecido" data-falta="" aria-hidden="true"><i>+</i></span><b>Nova combinação</b></button>} />
       {!palettes.length && !nova && sugestoes.length ? <div className="hx-acoes"><button type="button" className="hx-laca" disabled={Boolean(ocupado)} onClick={usarSugestoes}>{ocupado === 'sugestoes' ? 'Pendurando…' : `Usar as ${sugestoes.length} combinações sugeridas`}</button></div> : null}
       {form || atual ? (
         <section className="hx-folha hx-tr-folha" ref={folha} tabIndex={-1} aria-label={form ? (form.id ? 'Editar combinação' : 'Nova combinação') : atual.name}>
@@ -130,7 +130,7 @@ export default function TrajesClient() {
               <ul className="hx-tr-amostras" aria-label="Cores">{atual.colors.map((c) => <li key={c.hex}><i style={{ background: c.hex }} aria-hidden="true" />{c.name}</li>)}</ul>
               {atual.mens_items?.length ? <><h3>Masculino</h3><ul className="hx-tr-pecas">{atual.mens_items.map((m, i) => <li key={i}>{m}</li>)}</ul></> : null}
               {atual.womens_note ? <><h3>Feminino</h3><p>{atual.womens_note}</p></> : null}
-              <div className="hx-acoes"><button type="button" className="hx-tecla" onClick={() => abrir(atual)}>Editar</button><button type="button" className="hx-liga perigo" disabled={ocupado === 'form'} onClick={arquivar}>Tirar da arara</button></div>
+              <div className="hx-acoes hx-tr-fim"><button type="button" className="hx-tecla" onClick={() => abrir(atual)}>Editar</button><button type="button" className="hx-liga perigo" disabled={ocupado === 'form'} onClick={arquivar}>Tirar da arara</button></div>
             </div>
           </>}
         </section>

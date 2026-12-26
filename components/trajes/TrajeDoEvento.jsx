@@ -38,7 +38,7 @@ export default function TrajeDoEvento({ eventId }) {
         {arquivada ? <p>A combinação deste evento saiu da arara, mas continua valendo aqui.</p> : null}
         {f.palette_id ? <>
           <fieldset className="hx-tr-modo"><legend>Como o músico deve ler</legend>
-            {MODOS.map(([v, nome, ajuda]) => <label key={v}><input type="radio" name="traje-modo" checked={f.mode === v} onChange={() => setF((x) => ({ ...x, mode: v }))} /><span><b>{nome}</b><small>{ajuda}</small></span></label>)}
+            {MODOS.map(([v, nome, ajuda]) => <label key={v} className="hx-tr-op"><input type="radio" name="traje-modo" checked={f.mode === v} onChange={() => setF((x) => ({ ...x, mode: v }))} /><span><b>{nome}</b><small>{ajuda}</small></span></label>)}
           </fieldset>
           <label className="hx-campo">Instruções deste evento<textarea rows={2} maxLength={1000} placeholder="Ex.: sem gravata, sapato fechado" value={f.instructions} onChange={(e) => setF((x) => ({ ...x, instructions: e.target.value }))} /></label>
         </> : null}

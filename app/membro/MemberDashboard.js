@@ -9,8 +9,10 @@ import { clearHomeSnapshot, getHomeStorage, isHomeSnapshotAuthorized, makeHomeSn
 import { MEMBER_EVENT_FIELDS } from '@/lib/membro/dashboard-fields.mjs';
 import { useMemberRealtime } from '@/lib/membro/use-member-realtime';
 import { supabase } from '../../lib/supabase';
-import MembroHomeTab from '../../components/membro/MembroHomeTab';
-import MembroEscalasTab from '../../components/membro/MembroEscalasTab';
+import CortejoHome from '../../components/membro/cortejo/CortejoHome';
+import CortejoSolicitacoes from '../../components/membro/cortejo/CortejoSolicitacoes';
+import CortejoAgenda from '../../components/membro/cortejo/CortejoAgenda';
+import CortejoRepertorios from '../../components/membro/cortejo/CortejoRepertorios';
 import MembroBottomNav from '../../components/membro/MembroBottomNav';
 import MiniPlayerBar from '../../components/membro/MiniPlayerBar';
 import MembroPlayerModal from '../../components/membro/MembroPlayerModal';
@@ -22,8 +24,6 @@ import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerPro
 
 
 // Load core tabs before revealing the portal; defer only optional overlays.
-import MembroSolicitacoesTab from '../../components/membro/MembroSolicitacoesTab';
-import MembroRepertoriosTab from '../../components/membro/MembroRepertoriosTab';
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
 const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
@@ -690,6 +690,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     setVisitedTabs(previous => previous.has(tab) ? previous : new Set([...previous, tab]));
   }, [activeTab, routeActive]);
   const [loadingKey, setLoadingKey] = useState('');
+  const [agendaFocus, setAgendaFocus] = useState(null);
 
   const [isPlayerModalOpen, setIsPlayerModalOpen] = useState(false);
   const [isMiniPlayerVisible, setIsMiniPlayerVisible] = useState(false);
@@ -1648,6 +1649,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
       if (nextStatus === 'confirmed') {
         toast.success('Convite aceito com sucesso.');
+        setAgendaFocus(item.eventId || null);
         setActiveTab('escalas');
       } else {
         toast.info('Convite recusado com sucesso.');
@@ -1874,7 +1876,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   }
 
   return (
-    <div className="min-h-screen bg-[#050814] text-white">
+    <div className="am-root min-h-screen text-white" data-tema="escuro">
       <div className="mx-auto flex min-h-screen w-full max-w-[1560px] gap-0 xl:px-4 xl:py-4">
         <aside className="hidden xl:flex xl:w-[320px] xl:flex-col">
           <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col overflow-hidden rounded-[34px] border border-white/10 bg-[linear-gradient(180deg,rgba(17,24,39,0.92),rgba(9,12,24,0.96))] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
@@ -2024,7 +2026,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {(!loadingData || homeSnapshot) && visitedTabs.has('home') ? (
                 <div hidden={activeTab !== 'home'}>
-                <MembroHomeTab
+                <CortejoHome
                   resumo={homeSnapshot?.home.resumo ?? resumo}
                   syncStatus={realtimeStatus}
                   member={member}
@@ -2044,7 +2046,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('pendentes') ? (
                 <div hidden={activeTab !== 'pendentes'}>
-                <MembroSolicitacoesTab
+                <CortejoSolicitacoes
                   pendentes={pendentes}
                   onAccept={(item) => updateInviteStatus(item, 'confirmed')}
                   onDecline={(item) => updateInviteStatus(item, 'declined')}
@@ -2055,9 +2057,11 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('escalas') ? (
                 <div hidden={activeTab !== 'escalas'}>
-                <MembroEscalasTab
+                <CortejoAgenda
   member={member}
   confirmados={agendaItems}
+  active={activeTab === 'escalas'}
+  focusEventId={agendaFocus}
   scaleRows={demoScaleRows}
   onOpenRepertoire={handleOpenRepertoireSummary}
   onOpenMaps={openMaps}
@@ -2068,8 +2072,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('repertorios') ? (
                 <div hidden={activeTab !== 'repertorios'}>
-                <MembroRepertoriosTab
+                <CortejoRepertorios
                   repertorios={repertorios}
+                  active={activeTab === 'repertorios'}
                   onOpenRepertoire={handleOpenRepertoireSummary}
                 />
                 </div>

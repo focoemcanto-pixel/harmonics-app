@@ -21,7 +21,7 @@ function Metric({Icon,value,label,style,onClick}){
   </button>;
 }
 
-function EventHero({item,member,scaleRows,onGoRepertoire,onOpenScale,onOpenMaps,ready,today}){
+export function EventHero({item,member,scaleRows,onGoRepertoire,onOpenScale,onOpenMaps,ready,today}){
   const coverage=homeScaleCoverage(item,scaleRows,member);
   const role=(!item.isGlobalAgenda||item.isPersonalInvite)&&item.inviteStatus==='confirmed'?item.suggestedRoleName:'';
   const arrival=item.eventTime?addHoursToTime(item.eventTime,-2):'';
@@ -75,7 +75,7 @@ function TodayCarousel({ items, readyIds, today, ...eventProps }) {
   </div>;
 }
 
-function ResultList({items,member,scaleRows,onOpenScale,onGoRepertoire,onOpenMaps,restored}){
+export function ResultList({items,member,scaleRows,onOpenScale,onGoRepertoire,onOpenMaps,restored}){
   const [expanded,setExpanded]=useState('');
   return <div className="space-y-2">
     {items.length===0&&<p className="rounded-xl bg-white/[.04] p-4 text-sm text-white/55">Nenhum evento encontrado.</p>}

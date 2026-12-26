@@ -13,7 +13,7 @@ import {
   formatTimeShort,
 } from '../../lib/membro/membro-invites';
 
-function getWeekdayLabel(dateValue) {
+export function getWeekdayLabel(dateValue) {
   if (!dateValue) return '';
   const date = new Date(`${dateValue}T12:00:00`);
   if (Number.isNaN(date.getTime())) return '';
@@ -29,7 +29,7 @@ function getWeekdayLabel(dateValue) {
   return weekdays[date.getDay()] || '';
 }
 
-function getDaysDiff(dateValue) {
+export function getDaysDiff(dateValue) {
   if (!dateValue) return null;
 
   const now = new Date();
@@ -56,11 +56,11 @@ function isEventPast(item) {
   return eventDateTime.getTime() < now.getTime();
 }
 
-function isEventDone(item) {
+export function isEventDone(item) {
   return !!item?.isDone || isEventPast(item);
 }
 
-function getCountdown(item) {
+export function getCountdown(item) {
   const days = getDaysDiff(item?.eventDate);
   const done = isEventDone(item);
 
@@ -143,7 +143,7 @@ function MonthChip({ value, label, tone = 'default' }) {
   );
 }
 
-function MonthPicker({
+export function MonthPicker({
   open,
   currentMonth,
   onClose,
@@ -317,7 +317,7 @@ function SectionDivider({ label }) {
   );
 }
 
-function getAgendaVisualMeta(item) {
+export function getAgendaVisualMeta(item) {
   const isCompleted = isEventDone(item);
   if (isCompleted) {
     return {
@@ -506,14 +506,14 @@ export function MemberAgendaEventCard({
   );
 }
 
-function getMonthLabel(date) {
+export function getMonthLabel(date) {
   return new Intl.DateTimeFormat('pt-BR', {
     month: 'long',
     year: 'numeric',
   }).format(date);
 }
 
-function isSameMonth(dateValue, baseDate) {
+export function isSameMonth(dateValue, baseDate) {
   if (!dateValue) return false;
   const date = new Date(`${dateValue}T12:00:00`);
   if (Number.isNaN(date.getTime())) return false;
@@ -524,7 +524,7 @@ function isSameMonth(dateValue, baseDate) {
   );
 }
 
-function sortByEventDateAsc(items = []) {
+export function sortByEventDateAsc(items = []) {
   return [...items].sort((a, b) => {
     const aTime = new Date(
       `${a?.eventDate || ''}T${normalizeTimeStrict(a?.eventTime) || '00:00'}`

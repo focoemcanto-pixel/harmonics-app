@@ -239,7 +239,9 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    // Pendentes bloqueadas (sem confirmação do servidor há mais de 48 h): primeiro a leitura autenticada deste evento.
    // Recusa cai em fail() e apaga tudo; falha passageira não envia nada; aceita, renova a cópia e então envia.
    if(queue.current.length&&(!validAt.current||Date.now()-validAt.current>PACK_MAX_AGE_MS)){const v=await request();if(seq!==generation.current)return;accept(v);}
-   if(queue.current.length)await flushQueue();const j=await request(undefined,knownVersion);if(seq===generation.current){accept(j);setRejected(r=>r&&!r.reconciled?{...r,reconciled:true}:r);}}
+   if(queue.current.length)await flushQueue();const j=await request(undefined,knownVersion);if(seq===generation.current){accept(j);setRejected(r=>r&&!r.reconciled?{...r,reconciled:true}:r);
+    // a sincronização de fundo pode anotar uma recusa depois que esta tela abriu: confere de novo depois do servidor
+    const note=await liveOffline.peekRejected(userId,id);if(note&&seq===generation.current)setRejected(r=>({count:Math.max(r?.count||0,note.count),reason:note.reason||r?.reason||'',reconciled:true}));}}
   catch(e){if(seq===generation.current)fail(e);}
   finally{inflight.current=false;}
  },[routeActive,request,accept,fail,flushQueue]);

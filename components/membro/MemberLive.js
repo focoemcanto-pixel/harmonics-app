@@ -15,7 +15,7 @@ import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
 import MembroPlayerModal from '@/components/membro/MembroPlayerModal';
 import {extractYoutubeId} from '@/lib/membro/membro-invites';
 import {songKey,timing,trackReference} from '@/lib/live/session.mjs';
-import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen,CircleAlert,X} from 'lucide-react';
+import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen,CircleAlert,Check,X} from 'lucide-react';
 
 const pill='min-h-11 rounded-xl border border-white/10 bg-white/[.045] px-3 py-2 font-semibold text-sm disabled:opacity-30 active:scale-[.98]';
 const iconButton='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.045] text-white/80 disabled:opacity-30 active:scale-[.96]';
@@ -389,9 +389,9 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
     <button aria-label="Tela cheia" onClick={toggleFullscreen} className="hidden sm:inline-flex rounded-xl border border-white/10 p-3"><Maximize size={18}/></button>
     <span className={'rounded-full px-3 py-2 text-xs font-bold '+(s?.status==='live'?'bg-emerald-400/15 text-emerald-300':'bg-white/5 text-white/60')}>{s?.status==='live'?'● AO VIVO':s?.status==='finished'?'Encerrado':'Preparação'}</span>
    </div>
-   {rejected&&<div className="px-3 md:px-4"><div role="status" aria-live="polite" data-live-aviso className="mx-auto mb-2 flex max-w-6xl items-start gap-2 rounded-xl border border-white/15 bg-[#1b1526] py-0.5 pl-3 pr-0.5 text-[13px] leading-snug text-[#d9d0e6]">
-     <CircleAlert size={16} aria-hidden="true" className="mt-[11px] shrink-0 text-[#f6f1ff]"/>
-     <p className="min-w-0 flex-1 py-2"><strong className="block text-[14px] font-semibold text-[#f6f1ff]">Alteração não sincronizada</strong>{(rejected.count===1?'Uma alteração feita sem internet não foi aceita':rejected.count+' alterações feitas sem internet não foram aceitas')+(rejected.reason?' ('+rejected.reason+')':'')+'. '+(rejected.reconciled?'O repertório foi atualizado.':'Conferindo o repertório…')}</p>
+   {rejected&&<div className="mx-auto max-w-6xl px-4"><div role="status" aria-live="polite" data-live-aviso className="mb-2 flex items-start gap-2 rounded-xl border border-white/25 bg-[#1b1526] py-0.5 pl-3 pr-0.5 text-[14px] leading-[1.35] text-[#d9d0e6]">
+     <CircleAlert size={18} aria-hidden="true" className="mt-[9px] shrink-0 text-[#f6f1ff]"/>
+     <p className="min-w-0 flex-1 py-1.5"><strong className="block text-[15px] font-semibold text-[#f6f1ff]">{rejected.count===1?'Alteração não sincronizada':rejected.count+' alterações não sincronizadas'}<span className="sr-only">.</span></strong>{rejected.reason?rejected.reason.charAt(0).toUpperCase()+rejected.reason.slice(1)+'.':'A ação feita sem internet não foi aceita.'}<span className="mt-0.5 flex items-center gap-1.5 text-[14px] text-[#cfc5dd]">{rejected.reconciled?<><Check size={15} aria-hidden="true" className="shrink-0 text-[#f6f1ff]"/>Repertório atualizado.</>:'Conferindo o repertório…'}</span></p>
      <button type="button" aria-label="Dispensar aviso" onClick={()=>{setRejected(null);void liveOffline.clearRejected(userId,id);}} className="grid size-11 shrink-0 place-items-center rounded-lg text-[#f6f1ff] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300"><X size={18} aria-hidden="true"/></button>
     </div></div>}
   </header>

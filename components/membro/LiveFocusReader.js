@@ -35,7 +35,7 @@ export default function LiveFocusReader({track,material,kind,font,light,onTheme,
  const button='flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-semibold text-sm disabled:opacity-30 active:scale-[.98] '+(light?'bg-black/[.06] text-black':'bg-white/10 text-white');
  if(typeof document==='undefined')return null;
  return createPortal(<div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Leitura em tela cheia" className={'fixed inset-0 z-[250] flex h-[100dvh] flex-col '+palette}>
-  <div ref={reader} onScroll={e=>{try{if(scrollKey)sessionStorage.setItem(scrollKey,String(e.currentTarget.scrollTop));}catch{}}} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[max(16px,env(safe-area-inset-left))] pt-[max(24px,env(safe-area-inset-top))] pb-4 sm:px-8 md:px-12"
+  <div ref={reader} tabIndex={0} role="region" aria-label="Letra em tela cheia" onScroll={e=>{try{if(scrollKey)sessionStorage.setItem(scrollKey,String(e.currentTarget.scrollTop));}catch{}}} className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-300 px-[max(16px,env(safe-area-inset-left))] pt-[max(24px,env(safe-area-inset-top))] pb-4 sm:px-8 md:px-12"
    onPointerDown={e=>{start.current={x:e.clientX,y:e.clientY};}}
    onPointerCancel={()=>{start.current=null;}}
    onPointerUp={e=>{const p=start.current;start.current=null;if(p&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<12&&!(window.getSelection()?.toString()))toggle();}}>

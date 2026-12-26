@@ -7,7 +7,7 @@ import LivePreparation from '@/components/membro/LivePreparation';
 import {supabase} from '@/lib/supabase';
 import {MemberAnimatedStartup} from '@/components/membro/MemberStartupShell';
 import {takeLiveSeed} from '@/lib/membro/live-prefetch.mjs';
-import {isDenied,liveOffline} from '@/lib/membro/live-offline.mjs';
+import {PACK_MAX_AGE_MS,isDenied,liveOffline,refusalReason} from '@/lib/membro/live-offline.mjs';
 import {QUEUEABLE,enqueue,makeOp,overlay} from '@/lib/live/offline-queue.mjs';
 import {useGlobalPlayerControls} from '@/components/player/GlobalPlayerProvider';
 import {clearLiveCheckpoint,clearLiveResume,isMemberStandalone,liveResumeKey,readLiveResume,restoreLiveCheckpoint,saveLiveCheckpoint,writeLiveResume} from '@/lib/membro/live-resume.mjs';
@@ -15,7 +15,7 @@ import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
 import MembroPlayerModal from '@/components/membro/MembroPlayerModal';
 import {extractYoutubeId} from '@/lib/membro/membro-invites';
 import {songKey,timing,trackReference} from '@/lib/live/session.mjs';
-import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen} from 'lucide-react';
+import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen,CircleAlert,X} from 'lucide-react';
 
 const pill='min-h-11 rounded-xl border border-white/10 bg-white/[.045] px-3 py-2 font-semibold text-sm disabled:opacity-30 active:scale-[.98]';
 const iconButton='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[.045] text-white/80 disabled:opacity-30 active:scale-[.96]';
@@ -62,6 +62,10 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  const inflight=useRef(false),mutating=useRef(false),generation=useRef(0),initialized=useRef(false),readRef=useRef(null),wake=useRef(null);
  const failures=useRef(0),queue=useRef([]),savedJson=useRef('');
  const [waiting,setWaiting]=useState(0);
+ // Ações feitas sem internet que o servidor recusou: {count, reason, reconciled}. Some só quando a pessoa dispensa.
+ const [rejected,setRejected]=useState(null);
+ // Última confirmação autenticada do servidor para esta conta e este evento (ou a da cópia guardada).
+ const validAt=useRef(0);
  const lifetime = useRef(null);
  const playerRef = useRef(null);
  playerRef.current = { eventId: player.currentTrack?.liveEventId, close: playerActions.closeSession };
@@ -135,13 +139,16 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   }
  },[id,userId,resumeKey]);
 
- const accept=useCallback((j,{stored=false,offset}={})=>{
+ const accept=useCallback((j,{stored=false,offset,validAt:at}={})=>{
+  // Só resposta do servidor renova a validade de 48 h; cópia guardada traz a data em que foi confirmada.
+  if(!stored)validAt.current=Date.now();else if(at)validAt.current=at;else if(!validAt.current)validAt.current=Date.now();
   const serverTime=Date.parse(j.serverNow);
   if(offset!==undefined)clock.current=offset;
   else if(Number.isFinite(serverTime)&&!stored)clock.current=serverTime-Date.now();
   if(offset===undefined){setConnected(true);setErr('');}
   if(!stored)failures.current=0;
   if(j.unchanged){
+   if(!stored)void liveOffline.touch(userId,id);
    const previous=confirmed.current;
    if(previous&&(previous.canControl!==j.canControl||previous.role!==j.role)){
     confirmed.current={...previous,canControl:j.canControl,role:j.role,authorizedSourceEnabled:j.canControl&&previous.authorizedSourceEnabled};
@@ -172,14 +179,23 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  useEffect(()=>{
   let alive=true;
   void (async()=>{
-   const [pack,saved]=await Promise.all([liveOffline.read(userId,id),liveOffline.queue(userId,id)]);
+   await liveOffline.expireOld(userId);
+   const [pack,saved,note]=await Promise.all([liveOffline.read(userId,id),liveOffline.queue(userId,id),liveOffline.peekRejected(userId,id)]);
    if(!alive)return;
+   // Recusa anotada (com o Live fechado ou numa montagem anterior): aparece agora e fica até a pessoa dispensar.
+   if(note)setRejected(r=>({count:Math.max(r?.count||0,note.count),reason:note.reason||r?.reason||'',reconciled:false}));
    if(saved.length){queue.current=saved.reduce(enqueue,[]).concat(queue.current.filter(q=>!saved.some(o=>o.opId===q.opId)));setWaiting(queue.current.length);}
-   if(pack&&!confirmed.current)accept(pack.json,{stored:true,offset:pack.offset});
+   if(pack&&!confirmed.current)accept(pack.json,{stored:true,offset:pack.offset,validAt:pack.savedAt});
    else if(saved.length&&confirmed.current)setData(overlay(confirmed.current,queue.current));
   })();
   return()=>{alive=false;};
  },[userId,id,accept]);
+ // Sem confirmação do servidor por mais de 48 h, a cópia não aparece mais, nem com a tela aberta; renovar pede conexão.
+ useEffect(()=>{
+  const check=()=>{if(validAt.current&&Date.now()-validAt.current>PACK_MAX_AGE_MS){validAt.current=0;confirmed.current=null;setData(null);setErr('A cópia guardada venceu. Conecte-se para renovar.');}};
+  const t=setInterval(check,60000);document.addEventListener('visibilitychange',check);check();
+  return()=>{clearInterval(t);document.removeEventListener('visibilitychange',check);};
+ },[]);
  const remember=useCallback(op=>{
   queue.current=enqueue(queue.current,op);setWaiting(queue.current.length);
   if(confirmed.current)setData(overlay(confirmed.current,queue.current));
@@ -190,11 +206,21 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   const sent=(op,result)=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);if(result)accept(result);};
   const send=op=>request(op);
   try{
-   // Ação recusada pelo servidor (deixou de ser líder, música apagada) sai da conta de pendentes; a próxima leitura
-   // devolve o estado real. Falta um aviso visível de "não valeu" (precisa passar pelo portão de design).
-   const dropped=op=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);};
+   // Ação recusada pelo servidor (deixou de ser líder, música apagada, roteiro mudou): sai da conta de pendentes, a tela
+   // volta ao que o servidor tem e o aviso diz que não valeu. Nunca é reenviada.
+   const dropped=(op,e)=>{
+    queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);
+    if(confirmed.current)setData(overlay(confirmed.current,queue.current));
+    setRejected(r=>({count:(r?.count||0)+1,reason:refusalReason(e)||r?.reason||'',reconciled:false}));
+    void liveOffline.noteRejected(userId,id,refusalReason(e)); // sobrevive se a tela montar de novo
+   };
    await liveOffline.flush(userId,id,send,sent,dropped);
-   for(const op of [...queue.current]){const r=await send({...op,queued:true});void liveOffline.drop(userId,id,op.opId);sent(op,r);}
+   for(const op of [...queue.current]){
+    let r;try{r=await send({...op,queued:true});}catch(e){if(!e.denied&&[400,403,404,409].includes(e.status)){void liveOffline.drop(userId,id,op.opId);dropped(op,e);continue;}throw e;}
+    void liveOffline.drop(userId,id,op.opId);sent(op,r);
+    // O servidor ignorou por conflito (outro líder mudou depois, Live já encerrado, passou de 30 dias): avisa, não reenvia.
+    if(r?.ignored)dropped(op,{ignored:r.ignored});
+   }
   }catch(e){
    if(!e.denied)throw e;
    queue.current=[];setWaiting(0);if(confirmed.current)setData(confirmed.current);
@@ -209,7 +235,11 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   const seq=generation.current;
   const knownVersion=Date.now()-lastFull.current<FULL_REFRESH_INTERVAL
    ? confirmed.current?.session?.version : undefined;
-  try{if(queue.current.length)await flushQueue();const j=await request(undefined,knownVersion);if(seq===generation.current)accept(j);}
+  try{
+   // Pendentes bloqueadas (sem confirmação do servidor há mais de 48 h): primeiro a leitura autenticada deste evento.
+   // Recusa cai em fail() e apaga tudo; falha passageira não envia nada; aceita, renova a cópia e então envia.
+   if(queue.current.length&&(!validAt.current||Date.now()-validAt.current>PACK_MAX_AGE_MS)){const v=await request();if(seq!==generation.current)return;accept(v);}
+   if(queue.current.length)await flushQueue();const j=await request(undefined,knownVersion);if(seq===generation.current){accept(j);setRejected(r=>r&&!r.reconciled?{...r,reconciled:true}:r);}}
   catch(e){if(seq===generation.current)fail(e);}
   finally{inflight.current=false;}
  },[routeActive,request,accept,fail,flushQueue]);
@@ -357,6 +387,11 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
     <button aria-label="Tela cheia" onClick={toggleFullscreen} className="hidden sm:inline-flex rounded-xl border border-white/10 p-3"><Maximize size={18}/></button>
     <span className={'rounded-full px-3 py-2 text-xs font-bold '+(s?.status==='live'?'bg-emerald-400/15 text-emerald-300':'bg-white/5 text-white/60')}>{s?.status==='live'?'● AO VIVO':s?.status==='finished'?'Encerrado':'Preparação'}</span>
    </div>
+   {rejected&&<div className="px-3 md:px-4"><div role="status" aria-live="polite" data-live-aviso className="mx-auto mb-2 flex max-w-6xl items-start gap-2 rounded-xl border border-white/15 bg-[#1b1526] py-0.5 pl-3 pr-0.5 text-[13px] leading-snug text-[#d9d0e6]">
+     <CircleAlert size={16} aria-hidden="true" className="mt-[11px] shrink-0 text-[#f6f1ff]"/>
+     <p className="min-w-0 flex-1 py-2"><strong className="block text-[14px] font-semibold text-[#f6f1ff]">Alteração não sincronizada</strong>{(rejected.count===1?'Uma alteração feita sem internet não foi aceita':rejected.count+' alterações feitas sem internet não foram aceitas')+(rejected.reason?' ('+rejected.reason+')':'')+'. '+(rejected.reconciled?'O repertório foi atualizado.':'Conferindo o repertório…')}</p>
+     <button type="button" aria-label="Dispensar aviso" onClick={()=>{setRejected(null);void liveOffline.clearRejected(userId,id);}} className="grid size-11 shrink-0 place-items-center rounded-lg text-[#f6f1ff] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300"><X size={18} aria-hidden="true"/></button>
+    </div></div>}
   </header>
   <div className="mx-auto max-w-6xl px-3 py-3 md:p-6">
 
@@ -391,7 +426,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
      </div>
      {showTools&&<div className="mt-2 flex items-center gap-2 rounded-xl bg-black/20 p-2"><button className={iconButton} onClick={()=>setFont(f=>Math.max(16,f-2))} aria-label="Diminuir fonte">A−</button><button className={iconButton} onClick={()=>setFont(f=>Math.min(52,f+2))} aria-label="Aumentar fonte">A+</button><span className="text-xs text-white/50">{font}px</span><button className={pill+' ml-auto flex items-center gap-2'} onClick={()=>setScrolling(x=>!x)}>{scrolling?<Pause size={16}/>:<ArrowDownToLine size={16}/>} {scrolling?'Pausar':'Rolar'}</button></div>}
      </div>
-     <div ref={readRef} onScroll={e=>{if(routeActive&&scrollKey)writeLiveResume(scrollKey,e.currentTarget.scrollTop);}} className={'min-h-[280px] max-h-[52dvh] overflow-y-auto overscroll-y-contain border-y border-white/10 p-4 md:p-5 '+(lightReader&&!editing&&material&&tab!=='notes'?'bg-white text-[#171717]':'bg-[#0d0b13] text-[#f5f5f5]')}>
+     <div ref={readRef} tabIndex={0} role="region" aria-label="Letra e notas da música" onScroll={e=>{if(routeActive&&scrollKey)writeLiveResume(scrollKey,e.currentTarget.scrollTop);}} className={'min-h-[280px] max-h-[52dvh] overflow-y-auto overscroll-y-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-300 border-y border-white/10 p-4 md:p-5 '+(lightReader&&!editing&&material&&tab!=='notes'?'bg-white text-[#171717]':'bg-[#0d0b13] text-[#f5f5f5]')}>
       {editing?<div className="space-y-3"><textarea aria-label="Material musical autorizado" value={draft} onChange={e=>setDraft(e.target.value)} className="min-h-56 w-full rounded-xl border border-white/15 bg-white/5 p-3 text-base" placeholder="Cole a letra, cifra ou anotação que tem autorização para armazenar."/><div className="flex gap-2"><button className={pill} onClick={()=>setEditing(false)}>Cancelar</button><button disabled={!draft.trim()||busy||!connected} className="rounded-xl bg-violet-600 px-4 py-3 font-bold disabled:opacity-30" onClick={async()=>{if(await command('material',{trackId:track.id,kind:tab,text:draft}))setEditing(false);}}>Salvar no acervo</button></div></div>:material?<div className={'whitespace-pre-wrap break-words leading-relaxed '+(tab==='chords'?'font-mono':'')} style={{fontSize:font}}>{material}</div>:<div className="flex min-h-56 flex-col items-center justify-center gap-3 text-center"><Music2 className="text-violet-400" size={40}/><p className="font-semibold">Material ainda não cadastrado</p><p className="max-w-xs text-sm text-white/50">Consulte a referência externa ou salve um material autorizado para reutilizar em outros eventos.</p>{data.canControl&&track&&<button className={pill} onClick={()=>{setDraft('');setEditing(true);}}>Adicionar material</button>}</div>}
      </div>
      <div className={'fixed inset-x-0 bottom-0 z-30 items-center gap-2 border-t border-white/10 bg-[#14101e]/95 px-3 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:py-2.5 '+(editing||adding?'hidden lg:flex':'flex')}>

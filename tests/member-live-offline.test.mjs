@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLiveOffline, offlineCandidates, bestPack, isDenied, syncOffline, callLive, PACK_MAX_AGE_MS } from '../lib/membro/live-offline.mjs';
+import { createLiveOffline, offlineCandidates, bestPack, isDenied, syncOffline, callLive, PACK_MAX_AGE_MS, refusalReason } from '../lib/membro/live-offline.mjs';
 import { enqueue, makeOp, overlay, resolveQueued } from '../lib/live/offline-queue.mjs';
 import { transition } from '../lib/live/session.mjs';
 
@@ -65,13 +65,14 @@ test('servidor: a mesma ação duas vezes vale uma, o horário real é preservad
   assert.ok(resolveQueued(s3, makeOp('select', { trackId: 't2' }, agora - 100, uid(3)), 'a', agora).at);
   assert.deepEqual(resolveQueued(s3, makeOp('move', { trackId: 't2', direction: 1 }, agora - 900, uid(4)), 'a', agora), { ignored: 'newer' });
   assert.deepEqual(resolveQueued(s3, makeOp('select', { trackId: 'sumiu' }, agora, uid(5)), 'a', agora), { ignored: 'missing' });
-  assert.deepEqual(resolveQueued(s3, makeOp('select', { trackId: 't2' }, agora - 25 * 3600000, uid(6)), 'a', agora), { ignored: 'expired' });
+  assert.deepEqual(resolveQueued(s3, makeOp('select', { trackId: 't2' }, agora - 25 * 3600000, uid(6)), 'a', agora), { ignored: 'newer' }, '25 h: não venceu (30 dias), mas outro líder escolheu depois');
+  assert.deepEqual(resolveQueued(s3, makeOp('select', { trackId: 't2' }, agora - 31 * 86400000, uid(6)), 'a', agora), { ignored: 'expired' }, '31 dias: passou da retenção');
   assert.equal(resolveQueued(s3, makeOp('finish', {}, agora + 3600000, uid(7)), 'a', agora).at, new Date(agora).toISOString(), 'relógio adiantado é limitado');
   assert.deepEqual(resolveQueued({ ...s3, status: 'finished' }, makeOp('select', { trackId: 't2' }, agora, uid(8)), 'a', agora), { ignored: 'finished' });
 });
 
 test('envio: em ordem, sem repetir, para na queda, continua depois e nunca trava', async () => {
-  const o = createLiveOffline({ storage: mem() }); await o.setOwner('u1'); const ops = [makeOp('start', {}, 1, uid(1)), makeOp('move', { trackId: 't2', direction: 1 }, 2, uid(2)), makeOp('finish', {}, 3, uid(3))]; for (const op of ops) await o.push('u1', 'e1', op);
+  const o = createLiveOffline({ storage: mem() }); await o.setOwner('u1'); const t0 = Date.now(); const ops = [makeOp('start', {}, t0 + 1, uid(1)), makeOp('move', { trackId: 't2', direction: 1 }, t0 + 2, uid(2)), makeOp('finish', {}, t0 + 3, uid(3))]; for (const op of ops) await o.push('u1', 'e1', op);
   const visto = []; let queda = true; const send = async (op) => { visto.push([op.opId, op.queued]); if (op.action === 'move' && queda) { queda = false; throw new TypeError('rede'); } return { ok: true }; };
   await assert.rejects(o.flush('u1', 'e1', send)); assert.deepEqual((await o.queue('u1', 'e1')).map((q) => q.opId), [uid(2), uid(3)]);
   await Promise.all([o.flush('u1', 'e1', send), o.flush('u1', 'e1', send)]); assert.deepEqual(visto.map((v) => v[0]), [1, 2, 2, 3].map(uid)); assert.deepEqual(await o.queue('u1', 'e1'), []);
@@ -83,10 +84,11 @@ test('envio: em ordem, sem repetir, para na queda, continua depois e nunca trava
   assert.deepEqual(await o.queue('u1', 'e1'), []); assert.deepEqual(avisos, [['start', 403], ['move', 409], ['finish', 404]], 'a tela fica sabendo de cada ação que não valeu'); assert.ok(await o.read('u1', 'e1'), 'o palco continua'); assert.deepEqual(enviados, ['start', 'move', 'move', 'move', 'finish']);
 });
 
-test('fila parada há mais de 7 dias sai junto com o pacote', async () => {
+test('fila parada além do prazo: a cópia sai, a pendente fica bloqueada (decisão do dono 26/12; antes era apagada)', async () => {
   let agora = Date.parse('2026-12-26T12:00:00Z'); const s = mem(); const o = createLiveOffline({ storage: s, now: () => agora }); await o.setOwner('u1');
   await o.save('u1', 'e1', live()); await o.push('u1', 'e1', makeOp('finish', {}, agora, uid(7)));
-  agora += PACK_MAX_AGE_MS + 1; await o.tidy('u1', '2027-01-02'); assert.equal(s.m.packs.size + s.m.queues.size, 0);
+  agora += PACK_MAX_AGE_MS + 1; await o.tidy('u1', '2027-01-02');
+  assert.equal(s.m.packs.size, 0, 'nada para exibir'); assert.equal(s.m.queues.size, 1, 'a pendente continua, cifrada'); assert.equal(await o.read('u1', 'e1'), null);
 });
 
 test('acesso tirado com o evento fora da agenda: a reconexão confere o que está guardado e apaga', async () => {
@@ -114,4 +116,118 @@ test('pré-carga silenciosa: só eventos próprios, um por vez, e só a recusa d
   const depois = { ...base, now: () => Date.now() + 3600000 };
   await syncOffline({ ...depois, eventIds: ['a'], fetchImpl: async () => ({ ok: false, status: 404, json: async () => { throw new Error('html'); } }) }); assert.ok(await o.read('u1', 'a'), 'página de Wi-Fi não apaga');
   await syncOffline({ ...depois, eventIds: ['a'], fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ ok: false }) }) }); assert.equal(await o.read('u1', 'a'), null);
+});
+
+test('validade de 48 h decidida pelo dono: vence sem validação, renova só com resposta do servidor', async () => {
+  assert.equal(PACK_MAX_AGE_MS, 48 * 3600 * 1000);
+  let agora = Date.parse('2026-12-26T12:00:00Z'); const o = createLiveOffline({ storage: mem(), now: () => agora }); await o.setOwner('u1'); await o.save('u1', 'e1', live());
+  agora += 47 * 3600 * 1000; assert.ok(await o.read('u1', 'e1'), '47 h: ainda vale');
+  assert.equal(await o.touch('u1', 'e1'), true, 'servidor respondeu "sem mudança": renova'); agora += 47 * 3600 * 1000; assert.ok(await o.read('u1', 'e1'), 'renovado conta de novo');
+  agora += 2 * 3600 * 1000; assert.equal(await o.read('u1', 'e1'), null, 'passou de 48 h sem validação: não aparece'); assert.deepEqual(await o.list('u1'), []);
+  assert.equal(await o.touch('u1', 'e1'), false, 'vencido não se renova localmente'); assert.equal(await o.touch('u2', 'e1'), false, 'outra conta não renova');
+  // sem servidor (erro de rede ou 5xx) nada é renovado nem apagado
+  let t = Date.parse('2026-12-26T12:00:00Z'); const o2 = createLiveOffline({ storage: mem(), now: () => t }); await o2.setOwner('u1'); await o2.save('u1', 'e1', live()); t += 3600 * 1000;
+  const base = { userId: 'u1', today: '2026-12-26', store: o2, now: () => t, getSession: async () => ({ access_token: 't', user: { id: 'u1' } }) };
+  for (const f of [async () => { throw new TypeError('rede'); }, async () => ({ ok: false, status: 503, json: async () => ({ ok: false }) }), async () => ({ ok: false, status: 504, json: async () => { throw new Error('html'); } })]) {
+    await syncOffline({ ...base, eventIds: ['e1'], fetchImpl: f }); const p = await o2.read('u1', 'e1'); assert.ok(p, 'falha passageira não apaga'); assert.equal(p.savedAt, Date.parse('2026-12-26T12:00:00Z'), 'nem renova');
+  }
+});
+
+test('motivo da recusa é curto e seguro, sem repetir o texto cru do servidor', () => {
+  assert.match(refusalReason({ status: 403 }), /não controla mais/); assert.match(refusalReason({ status: 404 }), /não existe mais/);
+  assert.match(refusalReason({ status: 409 }), /mudou em outro aparelho/); assert.match(refusalReason({ status: 400 }), /não é mais válida/); assert.equal(refusalReason({ status: 500 }), '');
+});
+
+test('recusa enviada em segundo plano (Live fechado) não some calada: fica anotada até o Live abrir', async () => {
+  const o = createLiveOffline({ storage: mem() }); await o.setOwner('u1'); await o.save('u1', 'e1', live()); await o.push('u1', 'e1', makeOp('start', {}, Date.now(), uid(5)));
+  const base = { userId: 'u1', today: '2026-12-26', store: o, getSession: async () => ({ access_token: 't', user: { id: 'u1' } }) };
+  await syncOffline({ ...base, eventIds: [], fetchImpl: async (u, init) => init?.method === 'POST' ? { ok: false, status: 403, json: async () => ({ ok: false, error: 'Apenas o responsável' }) } : { ok: true, status: 200, json: async () => live() } });
+  assert.deepEqual(await o.queue('u1', 'e1'), [], 'não fica tentando de novo'); assert.ok(await o.read('u1', 'e1'), 'o palco continua');
+  assert.deepEqual(await o.takeRejected('u1', 'e1'), { count: 1, reason: 'você não controla mais esta sessão' }); assert.equal(await o.takeRejected('u1', 'e1'), null, 'mostrada uma vez');
+  await o.noteRejected('u1', 'e1', 'x'); await o.setOwner('u2'); assert.equal(await o.takeRejected('u1', 'e1'), null, 'trocar de conta apaga a anotação');
+});
+
+test('prazo vencido bloqueia, não apaga alteração pendente; só a cópia de exibição sai (dono 26/12)', async () => {
+  let agora = Date.parse('2026-12-26T12:00:00Z'); const st = mem(); const o = createLiveOffline({ storage: st, now: () => agora });
+  await o.setOwner('u1'); await o.save('u1', 'e1', live()); await o.push('u1', 'e1', makeOp('start', {}, agora, uid(7))); await o.save('u1', 'e2', live());
+  agora += 49 * 3600 * 1000;
+  assert.equal(await o.read('u1', 'e1'), null, 'vencida não aparece');
+  assert.equal(await st.get('packs', 'u1:e1'), undefined, 'a cópia de exibição (letras, observações) sai do aparelho');
+  assert.equal((await o.queue('u1', 'e1')).length, 1, 'a alteração pendente continua guardada');
+  assert.ok((await st.get('queues', 'u1:e1')).iv, 'e continua cifrada');
+  assert.deepEqual(await o.list('u1'), [], 'listar não mostra vencida'); assert.equal(await st.get('packs', 'u1:e2'), undefined, 'listar também tira a cópia vencida');
+  await o.tidy('u1', '2026-12-28'); assert.equal((await o.queue('u1', 'e1')).length, 1, 'a limpeza também preserva a pendente');
+  await o.setOwner('u2'); assert.equal(await st.get('queues', 'u1:e1'), undefined, 'outra conta no aparelho: tudo sai');
+  // corrida: cópia nova confirmada pelo servidor chega enquanto a vencida é lida; a nova não pode ser apagada
+  const o3 = createLiveOffline({ storage: mem(), now: () => agora }); await o3.setOwner('u1'); await o3.save('u1', 'e2', live()); agora += 49 * 3600 * 1000;
+  const lendo = o3.read('u1', 'e2'); await o3.save('u1', 'e2', live()); assert.equal(await lendo, null); assert.ok(await o3.read('u1', 'e2'), 'a cópia recém-confirmada continua');
+});
+
+test('fila bloqueada só sai depois de leitura autenticada aceita; recusa apaga; falha passageira guarda', async () => {
+  const H = 3600 * 1000; const inicio = Date.parse('2026-12-26T12:00:00Z');
+  const cenario = async (resposta) => {
+    let agora = inicio; const st = mem(); const o = createLiveOffline({ storage: st, now: () => agora });
+    await o.setOwner('u1'); await o.save('u1', 'e1', live()); await o.push('u1', 'e1', makeOp('start', {}, agora, uid(8))); agora += 49 * H;
+    const ordem = [];
+    const fetchImpl = async (u, init) => { const post = init?.method === 'POST'; ordem.push(post ? 'POST' : 'GET'); return post ? { ok: true, status: 200, json: async () => live() } : resposta(); };
+    await syncOffline({ userId: 'u1', eventIds: [], today: '2026-12-28', store: o, now: () => agora, getSession: async () => ({ access_token: 't', user: { id: 'u1' } }), fetchImpl });
+    return { ordem, fila: await o.queue('u1', 'e1'), pack: await o.read('u1', 'e1') };
+  };
+  const ok = await cenario(() => ({ ok: true, status: 200, json: async () => live() }));
+  assert.equal(ok.ordem[0], 'GET', 'primeiro o servidor confirma o acesso'); assert.ok(ok.ordem.includes('POST'), 'depois a alteração é enviada');
+  assert.deepEqual(ok.fila, [], 'enviada'); assert.ok(ok.pack, 'e a cópia é renovada pela resposta do servidor');
+  const negado = await cenario(() => ({ ok: false, status: 403, json: async () => ({ ok: false, error: 'Sem acesso a este evento.' }) }));
+  assert.ok(!negado.ordem.includes('POST'), 'revogado: nada é enviado'); assert.deepEqual(negado.fila, [], 'revogado: a pendente sai'); assert.equal(negado.pack, null);
+  for (const passageira of [() => { throw new TypeError('rede'); }, () => ({ ok: false, status: 503, json: async () => ({ ok: false }) })]) {
+    const r = await cenario(passageira);
+    assert.ok(!r.ordem.includes('POST'), 'sem confirmação: nada é enviado'); assert.equal(r.fila.length, 1, 'falha passageira: a pendente fica'); assert.equal(r.pack, null, 'e nada aparece');
+  }
+});
+
+test('servidor (dono 26/12): pendência de até 30 dias vale se nada mais novo de outro líder a contradiz', () => {
+  const agora = Date.parse('2027-01-10T20:00:00Z'); const D = 86400000; const s0 = { ...live().session, audit_log: [] };
+  const start = makeOp('start', {}, agora - 10 * D, uid(1)); assert.equal(resolveQueued(s0, start, 'a', agora).at, start.at, '10 dias, Live ainda não começou: aplica no horário real');
+  const s1 = { ...s0, ...transition(s0, makeOp('start', {}, agora - 3600000, uid(2)), 'b', new Date(agora - 3600000).toISOString(), uid(2)) };
+  assert.deepEqual(resolveQueued(s1, start, 'a', agora), { ignored: 'started' }, 'outro líder já começou: não reinicia');
+  const s2 = { ...s1, audit_log: [...s1.audit_log, { action: 'select', actor: 'b', at: new Date(agora - 600000).toISOString() }] };
+  assert.deepEqual(resolveQueued(s2, makeOp('finish', {}, agora - 1800000, uid(3)), 'a', agora), { ignored: 'newer' }, 'encerrar feito sem rede não derruba o Live que outro líder seguiu conduzindo');
+  assert.ok(resolveQueued(s2, makeOp('finish', {}, agora - 300000, uid(4)), 'a', agora).at, 'encerrar depois da última ação dos outros vale');
+  const s3 = { ...s1, audit_log: [...s1.audit_log, { action: 'select', actor: 'a', at: new Date(agora - 600000).toISOString() }] };
+  assert.ok(resolveQueued(s3, makeOp('finish', {}, agora - 1800000, uid(5)), 'a', agora).at, 'ação posterior do próprio líder não bloqueia');
+});
+
+test('retenção máxima de 30 dias: pendência mais velha não aparece, não sai e vira aviso', async () => {
+  const D = 86400000; let agora = Date.parse('2026-12-01T12:00:00Z'); const st = mem(); const o = createLiveOffline({ storage: st, now: () => agora });
+  await o.setOwner('u1'); await o.push('u1', 'e1', makeOp('move', { trackId: 't2', direction: 1 }, agora, uid(1))); await o.push('u1', 'e1', makeOp('add', { title: 'Bis' }, agora + 20 * D, uid(2)));
+  agora += 31 * D;
+  assert.deepEqual((await o.queue('u1', 'e1')).map((q) => q.opId), [uid(2)], 'a de 31 dias não aparece nem seria enviada');
+  assert.equal(await o.expireOld('u1'), 1);
+  assert.deepEqual(await o.takeRejected('u1', 'e1'), { count: 1, reason: 'ficou mais de 30 dias sem conexão' });
+  agora += 21 * D; await o.expireOld('u1'); assert.equal(await st.get('queues', 'u1:e1'), undefined, 'quando todas vencem, a fila sai');
+  assert.equal((await o.takeRejected('u1', 'e1')).count, 1);
+});
+
+test('reconexão: conflito com outro líder vira aviso (sem sobrescrever), repetição vale uma vez e não avisa', async () => {
+  const st = mem(); const o = createLiveOffline({ storage: st }); await o.setOwner('u1'); await o.save('u1', 'e1', live());
+  await o.push('u1', 'e1', makeOp('select', { trackId: 't2' }, Date.now(), uid(1))); await o.push('u1', 'e1', makeOp('add', { title: 'Bis' }, Date.now(), uid(2)));
+  const sent = []; const dropped = [];
+  const respostas = { [uid(1)]: { ok: true, ignored: 'newer', session: live().session }, [uid(2)]: { ok: true, repeated: true, session: live().session } };
+  await o.flush('u1', 'e1', async (op) => respostas[op.opId], (op, r) => sent.push([op.opId, r]), (op, e) => dropped.push([op.opId, e]));
+  assert.deepEqual(await o.queue('u1', 'e1'), [], 'nenhuma é reenviada depois');
+  assert.equal(sent.length, 2, 'a tela recebe o estado do servidor nos dois casos');
+  assert.deepEqual(dropped.map(([id, e]) => [id, refusalReason(e)]), [[uid(1), 'outro líder mudou depois']], 'só o conflito avisa');
+  assert.equal(refusalReason({ ignored: 'finished' }), 'o Live já tinha sido encerrado'); assert.equal(refusalReason({ ignored: 'started' }), 'o Live já tinha começado em outro aparelho');
+  // resposta perdida: o mesmo opId volta a ser enviado e o servidor reconhece (idempotência)
+  await o.push('u1', 'e1', makeOp('move', { trackId: 't2', direction: 1 }, Date.now(), uid(3))); const ids = []; let n = 0;
+  await o.flush('u1', 'e1', async (op) => { ids.push(op.opId); if (!n++) throw new TypeError('resposta perdida'); return { ok: true, repeated: true }; }).catch(() => {});
+  assert.equal((await o.queue('u1', 'e1')).length, 1, 'perdeu a resposta: fica para o próximo envio');
+  await o.flush('u1', 'e1', async (op) => { ids.push(op.opId); return { ok: true, repeated: true }; });
+  assert.deepEqual(ids, [uid(3), uid(3)], 'mesma chave nas duas tentativas'); assert.deepEqual(await o.queue('u1', 'e1'), []);
+});
+
+test('aviso de recusa sobrevive à tela montar de novo e só some quando a pessoa dispensa', async () => {
+  const o = createLiveOffline({ storage: mem() }); await o.setOwner('u1'); await o.noteRejected('u1', 'e1', 'outro líder mudou depois');
+  assert.deepEqual(await o.peekRejected('u1', 'e1'), { count: 1, reason: 'outro líder mudou depois' });
+  assert.deepEqual(await o.peekRejected('u1', 'e1'), { count: 1, reason: 'outro líder mudou depois' }, 'consultar não consome');
+  await o.clearRejected('u1', 'e1'); assert.equal(await o.peekRejected('u1', 'e1'), null, 'dispensado: some');
 });

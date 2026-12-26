@@ -37,6 +37,9 @@ function MemberWorkspace({ eventId, prepare }) {
     window.history.pushState(null, '', href);
   };
 
+  // Assim que a pessoa é identificada (com ou sem rede): cópia vencida sai do aparelho e pendência com mais de 30 dias vira aviso.
+  useEffect(() => { if (userId) { void liveOffline.list(userId); void liveOffline.expireOld(userId); } }, [userId]);
+
   useEffect(() => {
     if (!supabase) return;
     let alive = true;

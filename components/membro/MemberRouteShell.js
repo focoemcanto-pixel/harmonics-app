@@ -11,10 +11,13 @@ import { supabase } from '@/lib/supabase';
 import { clearLiveCheckpoint, clearLiveResume, isMemberStandalone, restoreLiveCheckpoint } from '@/lib/membro/live-resume.mjs';
 import { clearLiveSeeds } from '@/lib/membro/live-prefetch.mjs';
 import { bestPack, liveOffline } from '@/lib/membro/live-offline.mjs';
+import { storedSessionUserId } from '@/lib/auth/stored-session.mjs';
 
 // A sessão do login fica guardada até a pessoa sair. Sem rede e com o acesso vencido, a biblioteca informa "sem sessão"
-// mesmo com ela guardada; nesse caso vale a última conta confirmada neste aparelho, só para ler o que está guardado.
-const hasStoredSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie);
+// mesmo com ela guardada; nesse caso vale a última conta confirmada neste aparelho, só para ler o que está guardado,
+// e só se a sessão guardada for dessa mesma conta (outra pessoa logada no mesmo navegador não lê o que é dela).
+const storedOwner = () => storedSessionUserId(document.cookie);
+const hasStoredSession = () => storedOwner() !== null;
 const localDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date());
 const OFFLINE_WAIT_MS = 2500;
 
@@ -40,7 +43,7 @@ function MemberWorkspace({ eventId, prepare }) {
     const openStored = async () => {
       if (!alive || identity.current !== undefined || !hasStoredSession()) return false;
       const owner = await liveOffline.owner();
-      if (!alive || !owner || identity.current !== undefined) return false;
+      if (!alive || !owner || owner !== storedOwner() || identity.current !== undefined) return false;
       const packs = await liveOffline.list(owner);
       if (!alive || !packs.length || identity.current !== undefined) return false;
       identity.current = owner;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLiveOffline, offlineCandidates, bestPack, isDenied, syncOffline, PACK_MAX_AGE_MS } from '../lib/membro/live-offline.mjs';
+import { createLiveOffline, offlineCandidates, bestPack, isDenied, syncOffline, callLive, PACK_MAX_AGE_MS } from '../lib/membro/live-offline.mjs';
 import { enqueue, makeOp, overlay, resolveQueued } from '../lib/live/offline-queue.mjs';
 import { transition } from '../lib/live/session.mjs';
 
@@ -77,6 +77,30 @@ test('envio: em ordem, sem repetir, para na queda, continua depois e nunca trava
   await Promise.all([o.flush('u1', 'e1', send), o.flush('u1', 'e1', send)]); assert.deepEqual(visto.map((v) => v[0]), [1, 2, 2, 3].map(uid)); assert.deepEqual(await o.queue('u1', 'e1'), []);
   for (const op of ops) await o.push('u1', 'e1', op); let n = 0; await o.flush('u1', 'e1', async (op) => { if (op.action === 'start' && ++n < 3) throw erro(409); if (op.action === 'move') throw erro(400); }); assert.deepEqual(await o.queue('u1', 'e1'), []);
   await o.save('u1', 'e1', live()); await o.push('u1', 'e1', ops[0]); await assert.rejects(o.flush('u1', 'e1', async () => { throw erro(403, true); })); assert.equal(await o.read('u1', 'e1'), null); assert.deepEqual(await o.queue('u1', 'e1'), []);
+  // Ação recusada (deixou de ser líder, música apagada) sai da fila sem apagar o palco; conflito que não passa em 3 tentativas também sai.
+  await o.save('u1', 'e1', live()); for (const op of ops) await o.push('u1', 'e1', op); const enviados = [];
+  const avisos = []; await o.flush('u1', 'e1', async (op) => { enviados.push(op.action); if (op.action === 'start') throw erro(403); if (op.action === 'move') throw erro(409); if (op.action === 'finish') throw erro(404); }, () => {}, (op, e) => avisos.push([op.action, e.status]));
+  assert.deepEqual(await o.queue('u1', 'e1'), []); assert.deepEqual(avisos, [['start', 403], ['move', 409], ['finish', 404]], 'a tela fica sabendo de cada ação que não valeu'); assert.ok(await o.read('u1', 'e1'), 'o palco continua'); assert.deepEqual(enviados, ['start', 'move', 'move', 'move', 'finish']);
+});
+
+test('fila parada há mais de 7 dias sai junto com o pacote', async () => {
+  let agora = Date.parse('2026-12-26T12:00:00Z'); const s = mem(); const o = createLiveOffline({ storage: s, now: () => agora }); await o.setOwner('u1');
+  await o.save('u1', 'e1', live()); await o.push('u1', 'e1', makeOp('finish', {}, agora, uid(7)));
+  agora += PACK_MAX_AGE_MS + 1; await o.tidy('u1', '2027-01-02'); assert.equal(s.m.packs.size + s.m.queues.size, 0);
+});
+
+test('acesso tirado com o evento fora da agenda: a reconexão confere o que está guardado e apaga', async () => {
+  let agora = Date.now(); const o = createLiveOffline({ storage: mem(), now: () => agora }); await o.setOwner('u1');
+  const base = { userId: 'u1', today: '2026-12-26', store: o, now: () => agora, getSession: async () => ({ access_token: 't', user: { id: 'u1' } }) };
+  await o.save('u1', 'fora', live()); await o.save('u1', 'segue', live()); agora += 3600000; const pedidos = [];
+  await syncOffline({ ...base, eventIds: [], fetchImpl: async (u) => { pedidos.push(u); return u.endsWith('fora') ? { ok: false, status: 403, json: async () => ({ ok: false }) } : { ok: true, status: 200, json: async () => live() }; } });
+  assert.deepEqual(pedidos.sort(), ['/api/membro/live/fora', '/api/membro/live/segue']); assert.equal(await o.read('u1', 'fora'), null); assert.ok(await o.read('u1', 'segue'));
+});
+
+test('recusa de uma ação não é perda de acesso: só a leitura recusada apaga', async () => {
+  const getSession = async () => ({ access_token: 't', user: { id: 'u1' } }); const r403 = async () => ({ ok: false, status: 403, json: async () => ({ ok: false, error: 'Apenas o responsável' }) });
+  const e1 = await callLive({ eventId: 'e1', body: { action: 'start' }, getSession, userId: 'u1', fetchImpl: r403 }).catch((e) => e); assert.equal(e1.status, 403); assert.equal(e1.denied, false);
+  const e2 = await callLive({ eventId: 'e1', getSession, userId: 'u1', fetchImpl: r403 }).catch((e) => e); assert.equal(e2.denied, true);
 });
 
 test('pré-carga silenciosa: só eventos próprios, um por vez, e só a recusa do nosso servidor apaga', async () => {

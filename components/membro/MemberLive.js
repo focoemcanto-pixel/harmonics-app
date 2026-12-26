@@ -106,7 +106,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    signal.throwIfAborted();
    const j=await r.json().catch(()=>({}));
    signal.throwIfAborted();
-   if(!r.ok||!j.ok)throw Object.assign(Error(j.error||'Falha na conexão.'),{status:r.status,denied:isDenied(r.status,j)});
+   // Só a leitura recusada é perda de acesso; uma ação recusada não apaga o palco guardado.
+   if(!r.ok||!j.ok)throw Object.assign(Error(j.error||'Falha na conexão.'),{status:r.status,denied:!body&&isDenied(r.status,j)});
    return j;
   }finally{
    if(read){clearTimeout(timeout);signal.removeEventListener('abort',abort);}
@@ -189,7 +190,10 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   const sent=(op,result)=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);if(result)accept(result);};
   const send=op=>request(op);
   try{
-   await liveOffline.flush(userId,id,send,sent);
+   // Ação recusada pelo servidor (deixou de ser líder, música apagada) sai da conta de pendentes; a próxima leitura
+   // devolve o estado real. Falta um aviso visível de "não valeu" (precisa passar pelo portão de design).
+   const dropped=op=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);};
+   await liveOffline.flush(userId,id,send,sent,dropped);
    for(const op of [...queue.current]){const r=await send({...op,queued:true});void liveOffline.drop(userId,id,op.opId);sent(op,r);}
   }catch(e){
    if(!e.denied)throw e;

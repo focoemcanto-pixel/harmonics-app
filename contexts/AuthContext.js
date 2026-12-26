@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { carregarSupabase } from '@/lib/supabase-sob-demanda';
 import { definirDonoDaSessao } from '@/lib/cache-sessao';
 import { redirectToLogin } from '@/lib/auth/logoutRedirect';
+import { forgetStoredSession } from '@/lib/auth/stored-session.mjs';
 import AppShellSkeleton from '@/components/layout/AppShellSkeleton';
 
 export const AuthContext = createContext(null);
@@ -180,6 +181,9 @@ export function AuthProvider({ children }) {
           return;
         }
 
+        // Conta confirmada: outra conta que tenha usado o Live neste aparelho perde o que guardou.
+        if (session?.user?.id && typeof indexedDB !== 'undefined') void import('@/lib/membro/live-offline.mjs').then((m) => m.liveOffline.setOwner(session.user.id)).catch(() => {});
+
         if (event === 'SIGNED_OUT' && !session?.user) {
           // Sair por qualquer tela apaga também o que o Live guardou neste aparelho.
           if (typeof indexedDB !== 'undefined') void import('@/lib/membro/live-offline.mjs').then((m) => m.liveOffline.wipe()).catch(() => {});
@@ -260,10 +264,17 @@ export function AuthProvider({ children }) {
         }
       }
       const supabase = await carregarSupabase();
-      await supabase.auth.signOut();
+      const out = await supabase.auth.signOut().catch((error) => ({ error }));
+      // Sem rede a biblioteca não apaga a sessão guardada nem avisa SIGNED_OUT: apaga aqui, com o que o Live guardou.
+      if (out?.error) {
+        try { await supabase.auth.stopAutoRefresh?.(); } catch { /* segue */ }
+        forgetStoredSession();
+        if (typeof indexedDB !== 'undefined') await import('@/lib/membro/live-offline.mjs').then((m) => m.liveOffline.wipe()).catch(() => {});
+      }
       success = true;
     } catch (error) {
       console.error('Erro ao fazer logout:', error);
+      forgetStoredSession();
     } finally {
       setUser(null);
       setProfile(null);

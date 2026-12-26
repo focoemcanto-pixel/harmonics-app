@@ -31,6 +31,7 @@ import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs'
 import { offlineCandidates, syncOffline } from '@/lib/membro/live-offline.mjs';
 import MemberAvailability from '../../components/membro/MemberAvailability';
 import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
+import { signOutHere } from '@/lib/membro/local-session.mjs';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
 const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
 const OnboardingTourOverlay = dynamic(() => import('../../components/onboarding/OnboardingTourOverlay'), { loading: () => null });
@@ -1656,7 +1657,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     resolvedUserIdRef.current = null;
     try {
       // Só esta sessão: sair do portal do membro não derruba o acesso administrativo em outros aparelhos.
-      await supabase.auth.signOut({ scope: 'local' });
+      // Apaga o que o Live guardou antes de falar com o servidor; sem rede, a sessão guardada também sai daqui
+      // e a casca recarrega do zero (fica em cache), para nada da conta seguir na memória.
+      if (!await signOutHere(supabase.auth, { scope: 'local' })) window.location.replace('/membro');
     } catch (e) {
       console.error('Erro ao sair:', e);
     } finally {

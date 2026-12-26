@@ -41,7 +41,7 @@ export default function AmethystPortal({ dados, acoes }) {
   const membroId = dados.member?.id || ''; const workspaceId = dados.member?.workspace_id || dados.member?.workspaceId || '';
   useEffect(() => {
     if (!membroId || !workspaceId) return undefined;
-    let vivo = true, t = 0, emCurso = null, denovo = false;
+    let vivo = true, t = 0, emCurso = null, denovo = false, espera = 60000;
     const ciclo = async () => {
       const getSession = acoesRef.current?.sessao; if (!getSession) return;
       const core = () => window.__AM_CORE;
@@ -49,7 +49,7 @@ export default function AmethystPortal({ dados, acoes }) {
         workspaceId, getSession, vigente: () => vivo && core()?.D.membro.id === membroId, ler: () => core().S(),
         aplicar: (p) => { const antes = JSON.stringify(core().S().estudadas); core().set(p); if (pronto.current && window.LAB && JSON.stringify(p.estudadas) !== antes) window.LAB.L.sincroniza(); },
       });
-      if (!ok && vivo && navigator.onLine !== false && Object.keys(core()?.S().estudoFila || {}).length) pede(60000);
+      if (ok) espera = 60000; else if (vivo && navigator.onLine !== false && Object.keys(core()?.S().estudoFila || {}).length) { pede(espera); espera = Math.min(espera * 2, 15 * 60000); }
     };
     const agora = () => { clearTimeout(t); if (emCurso) { denovo = true; return emCurso; } emCurso = ciclo().finally(() => { emCurso = null; if (denovo && vivo) { denovo = false; void agora(); } }); return emCurso; };
     const pede = (ms = 700) => { clearTimeout(t); t = setTimeout(agora, ms); };

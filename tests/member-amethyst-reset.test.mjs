@@ -26,11 +26,11 @@ test('o reset do portal cobre cada propriedade que o preflight do Tailwind insta
   assert.deepEqual(faltas, [], 'propriedades do preflight sem revert no portal');
 });
 
-test('o reset não tem especificidade, não usa all e deixa o SVG de fora', () => {
+test('o reset não tem especificidade, não usa all, não toca no desenho do SVG e evita seletor caro', () => {
   const css = amethystResetCss();
   assert.ok(!/\ball\s*:/.test(css));
-  assert.ok(css.includes(':where(:not(svg, svg *))'));
-  for (const [seletor] of regras(css)) for (const s of seletor.split(/,(?![^()]*\))/)) assert.match(s.trim(), /^:where\(#app, #aviso\)( :where\(.+\)| ::before| ::after)?$/);
+  assert.doesNotMatch(css, /:not\(/); assert.deepEqual(PREFLIGHT_UNIVERSAL, ['box-sizing', 'margin', 'padding', 'border']); assert.doesNotMatch(css, /fill|stroke/);
+  for (const [seletor] of regras(css)) for (const s of seletor.split(/,(?![^()]*\))/)) assert.match(s.trim(), /^:where\(#app, #aviso\)( \*| :where\(.+\)| ::before| ::after)?$/);
 });
 
 test('nenhuma classe do artefato tem nome de utilitário do Tailwind (a camada utilities voltaria a valer dentro do portal)', () => {

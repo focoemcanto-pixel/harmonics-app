@@ -83,3 +83,13 @@ test('movimento reduzido e economia de dados caem no modo leve', () => {
   assert.ok(s.includes('prefers-reduced-motion: reduce') && s.includes('saveData') && s.includes('2g'));
   assert.ok(s.includes('im.close?.()'));
 });
+
+test('CSS da cena só referencia imagens públicas por caminho absoluto que existe (o build resolve url() relativo como módulo)', () => {
+  const css = src('components/membro/cortejo/cortejo.css');
+  const urls = [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1].replace(/["']/g, '')).filter(u => !u.startsWith('data:'));
+  assert.ok(urls.length > 0);
+  for (const u of urls) {
+    assert.ok(u.startsWith('/membro/cortejo/'), u);
+    assert.ok(statSync(new URL('../public' + u, import.meta.url)).isFile(), u);
+  }
+});

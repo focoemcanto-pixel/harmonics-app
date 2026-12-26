@@ -139,9 +139,9 @@
 @media (prefers-reduced-motion:reduce){.am-bok{transform:none}}
 /* ===== rodada 2 (crítica 78): objetos reconhecíveis em print parado ===== */
 /* Solicitações: envelope de papel com selo de cera real; ao aceitar, o selo se parte em duas metades */
-.am-env{position:relative;height:168px;background:url(obj/envelope.webp) 50% 52%/cover;overflow:hidden}.am-env::before{display:none}
+.am-env{position:relative;height:168px;background:url(/membro/cortejo/obj/envelope.webp) 50% 52%/cover;overflow:hidden}.am-env::before{display:none}
 .am-env::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 60%,#22163066)}
-.am-metade{position:absolute;left:calc(50% - 74px);top:calc(52% - 74px);width:148px;height:148px;border-radius:50%;background:url(obj/envelope.webp) center/cover;opacity:0}
+.am-metade{position:absolute;left:calc(50% - 74px);top:calc(52% - 74px);width:148px;height:148px;border-radius:50%;background:url(/membro/cortejo/obj/envelope.webp) center/cover;opacity:0}
 .am-h{position:absolute;left:0;right:0;top:calc(52% - 30px);z-index:2;text-align:center;font:600 46px/60px var(--sf);color:#4A2390;text-shadow:0 1px 0 #B48BEA,0 -1px 1px #2a0f5a;pointer-events:none}
 .am-cc{padding:18px}.am-conv{transform-origin:50% 0}
 .am-conv[data-r=sim] .am-h{animation:amHq .5s ease-in forwards}@keyframes amHq{to{opacity:0;transform:scale(1.3)}}
@@ -157,7 +157,7 @@
 .am-root[data-tema=claro] .am-violino::after{background:linear-gradient(180deg,transparent 60%,#100B1B 100%),radial-gradient(ellipse at 50% 45%,transparent 55%,#100B1B99)}
 /* Repertórios: capa com arte (tom por evento), disco grande saindo 45%, braço de agulha, anel com trilho visível */
 .am-lp{width:300px!important}.am-discos{padding-left:calc(50vw - 150px)!important;padding-right:calc(50vw - 150px)!important}
-.am-capa{background:#2a1745!important;overflow:hidden;width:200px;height:200px}.am-arte{position:absolute;inset:0;background:url(obj/capa.webp) center/cover;filter:hue-rotate(var(--h,0deg));z-index:-1}.am-capa::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,#100B1Bd9 92%)}
+.am-capa{background:#2a1745!important;overflow:hidden;width:200px;height:200px}.am-arte{position:absolute;inset:0;background:url(/membro/cortejo/obj/capa.webp) center/cover;filter:hue-rotate(var(--h,0deg));z-index:-1}.am-capa::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,transparent 35%,#100B1Bd9 92%)}
 .am-vin{width:190px!important;height:190px!important;left:5px!important;top:5px!important;transform:translateX(calc((1 - min(1, abs(var(--t)) * 2.2)) * 88px)) rotate(var(--g,0deg))!important;background:repeating-radial-gradient(circle,#0c0c0f 0 1.5px,#1b1b21 1.5px 2.6px)!important}
 .am-vin::after{content:"";position:absolute;inset:-5px;border-radius:50%;box-shadow:inset 0 0 0 3px #D5B6FF40}
 .am-vin::before{-webkit-mask:radial-gradient(circle,transparent 69%,#000 70%,#000 74%,transparent 75%)!important;mask:radial-gradient(circle,transparent 69%,#000 70%,#000 74%,transparent 75%)!important;background:conic-gradient(from 0deg,#D5B6FF calc(var(--p) * 360deg),#D5B6FF33 0)!important}
@@ -169,7 +169,7 @@
 /* Busca: foco visível */
 .am-bq:focus-within{box-shadow:inset 0 0 0 1px var(--fio),0 0 0 3px #D5B6FF}
 /* iPad e desktop: fundo com a própria cena, desfocada, em vez de preto */
-@media (min-width:768px){body[data-dir=amethyst]{background:radial-gradient(ellipse at 50% 30%,#2a1745,#100B1B 70%) fixed}body[data-dir=amethyst]::before{content:"";position:fixed;inset:-40px;background:url(quadros/poster-mini.jpg) center/cover;filter:blur(36px) saturate(1.2);opacity:.45;z-index:-1}#app.am-root{box-shadow:0 30px 80px #000a,0 0 0 1px #D5B6FF26;border-radius:28px;height:min(100dvh,932px)}}
+@media (min-width:768px){body[data-dir=amethyst]{background:radial-gradient(ellipse at 50% 30%,#2a1745,#100B1B 70%) fixed}body[data-dir=amethyst]::before{content:"";position:fixed;inset:-40px;background:url(/membro/cortejo/poster-mini.jpg) center/cover;filter:blur(36px) saturate(1.2);opacity:.45;z-index:-1}#app.am-root{box-shadow:0 30px 80px #000a,0 0 0 1px #D5B6FF26;border-radius:28px;height:min(100dvh,932px)}}
 @media (prefers-reduced-motion:reduce){.am-arco2,.am-agulha{transition:none}.am-brilho.on,.am-conv[data-r=sim] *{animation:none}}
 /* ===== rodada 3 (crítica 84) ===== */
 /* geometria relativa ao app, não à janela (iPad/desktop) */

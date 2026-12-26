@@ -1,4 +1,4 @@
--- Prova local (banco descartável). Depois de supabase/local/*.sql, do esquema storage mínimo e da migração 20261226150000.
+-- Prova local (banco descartável). Depois de supabase/local/*.sql, do esquema storage mínimo e da migração 20261226154107.
 begin;
 insert into workspaces(id,key,name,slug) values ('00000000-0000-4000-8000-00000000a001','ws-a','A','ws-a'),('00000000-0000-4000-8000-00000000b001','ws-b','B','ws-b');
 insert into events(id,workspace_id,client_name,event_date,status) values ('00000000-0000-4000-8000-00000000a003','00000000-0000-4000-8000-00000000a001','Evento A','2094-05-20','confirmado'),('00000000-0000-4000-8000-00000000b003','00000000-0000-4000-8000-00000000b001','Evento B','2094-05-20','confirmado');

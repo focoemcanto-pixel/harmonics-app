@@ -1,5 +1,5 @@
 -- Músicas estudadas: marca pessoal de cada membro, por evento, sincronizada entre aparelhos.
--- NÃO aplicada em produção: depende da homologação do proprietário (PR #921).
+-- Aplicada em 26/12/2026 com autorização do proprietário (só o banco; o portal novo segue sem publicar, PR #921).
 -- Mesmo padrão de contact_availability_blocks: RLS ligada, sem política e sem grant para anon/authenticated;
 -- só as rotas autenticadas do servidor (service_role) leem e gravam, sempre com o contato verificado da sessão.
 -- A chave é a MÚSICA (título|artista), não repertoire_items.id: o repertório é apagado e recriado a cada envio do cliente.

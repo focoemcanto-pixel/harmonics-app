@@ -1,5 +1,5 @@
 -- Prova local (banco descartável): service_role grava; anon/authenticated não leem nem gravam; a mudança mais recente vence.
--- Depois de aplicar supabase/local/*.sql e a migração 20261226140000. Falha = exceção.
+-- Depois de aplicar supabase/local/*.sql e a migração 20261226154106. Falha = exceção.
 begin;
 insert into workspaces(id,key,name,slug) values ('00000000-0000-4000-8000-00000000a001','ws-a','A','ws-a'),('00000000-0000-4000-8000-00000000b001','ws-b','B','ws-b');
 insert into contacts(id,workspace_id,name,contact_type,email) values ('00000000-0000-4000-8000-00000000a002','00000000-0000-4000-8000-00000000a001','Membro A','musician','a@example.test');

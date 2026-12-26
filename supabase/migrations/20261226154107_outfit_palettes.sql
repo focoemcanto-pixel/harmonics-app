@@ -1,5 +1,5 @@
 -- Trajes: paletas/combinações do workspace, vínculo com o evento e referências visuais com aprovação.
--- NÃO aplicada em produção: depende da homologação do proprietário (PR #921).
+-- Aplicada em 26/12/2026 com autorização do proprietário (só o banco; o portal novo segue sem publicar, PR #921).
 -- RLS ligada, sem política e sem grant para anon/authenticated: só as rotas autenticadas do servidor leem e gravam.
 begin;
 create table public.outfit_palettes (

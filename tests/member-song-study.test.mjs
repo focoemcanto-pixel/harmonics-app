@@ -52,7 +52,7 @@ test('núcleo: a marca sobrevive ao repertório recriado, a antiga por id é con
 });
 test('rota e banco: contato vem da sessão; tabela fechada a anon/authenticated', () => {
   const ler = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  const rota = ler('app/api/membro/song-study/route.js'), sql = ler('supabase/migrations/20261226140000_member_song_study.sql');
+  const rota = ler('app/api/membro/song-study/route.js'), sql = ler('supabase/migrations/20261226154106_member_song_study.sql');
   assert.ok(rota.includes('resolveOwnAvailabilityContact(db, request, { write })')); assert.ok(rota.includes('p_contact_id: contact.id')); assert.ok(rota.includes(".eq('contact_id', contact.id)")); assert.ok(!/body\.contact|searchParams\.get\('contact/.test(rota));
   assert.ok(sql.includes('enable row level security')); assert.ok(sql.includes('revoke all on public.member_song_study from public,anon,authenticated')); assert.ok(sql.includes('revoke all on function public.member_song_study_put(uuid,jsonb) from public,anon,authenticated')); assert.ok(!/create policy/i.test(sql));
 });

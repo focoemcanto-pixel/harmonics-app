@@ -1,4 +1,4 @@
--- Desfaz 20261226150000_outfit_palettes.sql. Apaga paletas, vínculos e referências. As imagens do bucket precisam ser
+-- Desfaz 20261226154107_outfit_palettes.sql. Apaga paletas, vínculos e referências. As imagens do bucket precisam ser
 -- removidas antes pela API de Storage; o bucket só sai se estiver vazio.
 begin;
 drop table if exists public.outfit_references,public.event_outfits,public.outfit_palettes;

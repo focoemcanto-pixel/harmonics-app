@@ -155,7 +155,7 @@ export default function MembroPerfilTab({member,workspaceId,events=[],repertorio
       <div className={card+' p-4'}>
         <div className="flex items-center justify-between"><div><p className="text-xs text-white/60">Eventos anteriores em {model.year}</p><p className="mt-1 text-2xl font-black text-white">{model.yearCount} <span className="text-base font-medium text-violet-200">eventos</span></p></div><CalendarCheck size={29} className="text-violet-300"/></div>
         <Piano months={model.months} max={max} year={model.year} sel={pianoMonth} onSel={m=>{setPianoMonth(v=>v===m?null:m);setHistoryOpen(true);}}/>
-        <p className="mt-3 text-[11px] leading-4 text-white/45">Histórico de escalas confirmadas em datas anteriores; não comprova presença.</p>
+        <p className="mt-3 text-xs leading-4 text-white/60">Histórico de escalas confirmadas em datas anteriores; não comprova presença.</p>
         <button type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/10 pt-2 text-sm font-bold text-violet-200">Histórico de participações <ChevronRight size={18} className={historyOpen?'rotate-90':''}/></button>
         {historyOpen&&<div className="mt-2 space-y-2">
           {!model.previous.length&&<p className="py-2 text-sm text-white/55">Nenhum evento anterior confirmado.</p>}

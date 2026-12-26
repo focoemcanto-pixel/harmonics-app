@@ -53,7 +53,7 @@ export default function AppModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[170] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[170] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={typeof title === 'string' && title ? title : 'Janela'}>
       <div
         className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
         onClick={closeOnOverlay ? (onClose || onCancel) : undefined}

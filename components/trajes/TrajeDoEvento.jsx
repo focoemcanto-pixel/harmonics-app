@@ -30,7 +30,7 @@ export default function TrajeDoEvento({ eventId }) {
   const mudou = JSON.stringify(f) !== JSON.stringify(salvo); const arquivada = f.palette_id && paletas && !paletas.some((p) => p.id === f.palette_id);
   return (
     <section className="hx-tr hx-tr-evento" aria-labelledby="traje-do-evento">
-      <h4 id="traje-do-evento">Traje dos músicos</h4>
+      <h3 id="traje-do-evento">Traje dos músicos</h3>
       {!eventId ? <p>Salve o evento primeiro. Depois é só escolher o traje aqui.</p> : null}
       {eventId && !paletas && !erro ? <div aria-busy="true"><Arara rotulo="Carregando combinações" itens={[]} vazia /></div> : null}
       {paletas ? paletas.length || f.palette_id ? <>

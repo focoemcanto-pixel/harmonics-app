@@ -19,6 +19,7 @@ function Formulario({ form, setForm, sugestoes, original, salvando, erro, aoSalv
           {sugestoes.map((s) => <button key={s.name} type="button" className="hx-tr-sugestao" onClick={() => setForm(formDaPaleta(s))}><Tecido colors={s.colors} />{s.name}</button>)}
         </div>
       ) : null}
+      <div className="hx-tr-lado">
       <label className="hx-campo">Nome da combinação<input value={form.name} maxLength={60} required onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
       <fieldset className="hx-tr-cores">
         <legend>Cores, de cima para baixo</legend>
@@ -31,8 +32,11 @@ function Formulario({ form, setForm, sugestoes, original, salvando, erro, aoSalv
         ))}
         {form.colors.length < 5 ? <button type="button" className="hx-liga" onClick={() => setForm((f) => ({ ...f, colors: [...f.colors, { name: '', hex: '#D9C4A3' }] }))}>Mais uma cor</button> : null}
       </fieldset>
+      </div>
+      <div className="hx-tr-lado">
       <label className="hx-campo">Peças masculinas, uma por linha<textarea rows={4} value={form.mens} onChange={(e) => setForm((f) => ({ ...f, mens: e.target.value }))} /></label>
       <label className="hx-campo">Orientação feminina<textarea rows={2} maxLength={300} value={form.womens_note} onChange={(e) => setForm((f) => ({ ...f, womens_note: e.target.value }))} /></label>
+      </div>
       {fotosCaem(original, corpoDaPaleta(form)) ? <p className="hx-aviso" role="status">Ao salvar, as fotos atuais saem do ar: elas mostram as cores ou peças antigas.</p> : null}
       {erro ? <p className="hx-aviso erro" role="alert">{erro}</p> : null}
       <div className="hx-acoes">

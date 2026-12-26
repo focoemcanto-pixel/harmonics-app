@@ -2,7 +2,7 @@
 
 // Home do Portal do Membro 2.0 · Cortejo Amethyst. Mesmos props, dados e ações da MembroHomeTab:
 // só a camada visual muda. "Data é movimento": trocar a data move o cortejo na sequência real de quadros.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, MapPin, Users, Radio, PlayCircle, MessageCircle, Search, X, CalendarDays, AlertTriangle, Music2 } from 'lucide-react';
 import MemberLink from '../MemberLink';
 import { ResultList } from '../MembroHomeTab';
@@ -62,12 +62,19 @@ export default function CortejoHome({ member, workspaceId, syncStatus, agendaIte
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [limit, setLimit] = useState(12);
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
+  // Relógio de 60 s só com o app visível; ao voltar, atualiza na hora (HM-27).
+  useEffect(() => {
+    const tick = () => { if (!document.hidden) setNow(new Date()); };
+    const id = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, []);
   const model = useMemo(() => buildHome({ agendaItems, repertorios, scaleRows, member, now }), [agendaItems, repertorios, scaleRows, member, now]);
   const { today, study, attention } = model;
   // dia escolhido persiste na sessão só enquanto "hoje" não muda (retomada sem voltar a uma data velha)
-  const [day, setDay] = useState(today);
-  useEffect(() => { try { const s = JSON.parse(sessionStorage.getItem(DAY_KEY) || 'null'); if (s?.ref === today && s.day) setDay(s.day); else setDay(today); } catch { setDay(today); } }, [today]);
+  const [picked, setPicked] = useState(() => { try { return JSON.parse(sessionStorage.getItem(DAY_KEY) || 'null'); } catch { return null; } });
+  const day = picked?.ref === today && picked.day ? picked.day : today;
+  const setDay = d => setPicked({ ref: today, day: d });
   useEffect(() => { try { sessionStorage.setItem(DAY_KEY, JSON.stringify({ ref: today, day })); } catch {} }, [day, today]);
 
   const readyIds = useMemo(() => new Set(repertorios.map(i => i.eventId)), [repertorios]);
@@ -87,7 +94,8 @@ export default function CortejoHome({ member, workspaceId, syncStatus, agendaIte
 
   // motor da cena: monta uma vez; cada troca de dia move o alvo (mesma semana anima, outra semana corta)
   const secRef = useRef(null), cvRef = useRef(null), engRef = useRef(null), weekRef = useRef(week[0].iso), pillRef = useRef(null);
-  const dayRef = useRef(day); dayRef.current = day;
+  const dayRef = useRef(day);
+  useLayoutEffect(() => { dayRef.current = day; }, [day]);
   useEffect(() => {
     if (showResults || !secRef.current || !cvRef.current) return;
     const eng = new CortejoEngine({

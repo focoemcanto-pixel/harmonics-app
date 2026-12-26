@@ -28,6 +28,5 @@ export default function MemberStartupShell({embedded=false,section='home',member
 export function MemberAnimatedStartup({live=false,memberName='',error='',onRetry,onBack}){
  const first=String(memberName||'').trim().split(/\s+/)[0];
  return <CortejoAbertura label={live?'Harmonics Live':'Harmonics Member'} title={live?'Preparando seu palco':'Preparando sua agenda'}
-  message={live?'Sincronizando roteiro, letras, cifras e referências.':(first?'Só um instante, '+first+'. ':'')+'Organizando seus eventos e repertórios.'}
-  elapsedMs={typeof performance!=='undefined'&&typeof window!=='undefined'?performance.now():0} error={error} onRetry={onRetry} onBack={onBack}/>;
+  message={live?'Sincronizando roteiro, letras, cifras e referências.':(first?'Só um instante, '+first+'. ':'')+'Organizando seus eventos e repertórios.'} error={error} onRetry={onRetry} onBack={onBack}/>;
 }

@@ -417,6 +417,10 @@ function MemberBootScreen({ memberName = '' }) {
   return <MemberAnimatedStartup memberName={memberName} />;
 }
 
+// Toda etapa assíncrona do portal termina: sucesso ou erro explícito, nunca carregamento infinito.
+const MEMBER_AUTH_TIMEOUT_MS = 20000;
+const MEMBER_DATA_TIMEOUT_MS = 25000;
+
 function withTimeout(promise, ms, label) {
   let timer = null;
   const timeout = new Promise((_, reject) => {

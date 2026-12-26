@@ -76,8 +76,11 @@ export default function CortejoAgenda({ member, confirmados = [], scaleRows, onO
   const now = new Date(); const isThisMonth = now.getFullYear() === month.getFullYear() && now.getMonth() === month.getMonth();
   const byDay = useMemo(() => { const m = {}; items.forEach(i => { (m[dayOf(i)] = m[dayOf(i)] || []).push(i); }); return m; }, [items]);
   const strings = [0, 1, 2, 3].filter(k => k !== 2 || items.some(i => agendaString(i) === 'geral') || member?.canViewAllEvents || member?.canManageSchedules);
-  const [sel, setSel] = useState(isThisMonth ? now.getDate() : 1);
-  useEffect(() => { setSel(isThisMonth ? new Date().getDate() : (items[0] ? dayOf(items[0]) : 1)); }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  // dia escolhido pertence ao mês: ao trocar de mês volta ao padrão (hoje, ou o 1º evento) sem efeito extra
+  const monthKey = month.getFullYear() * 12 + month.getMonth();
+  const [picked, setPicked] = useState(null);
+  const sel = picked && picked.mk === monthKey ? picked.d : (isThisMonth ? now.getDate() : (items[0] ? dayOf(items[0]) : 1));
+  const setSel = d => setPicked({ mk: monthKey, d });
 
   const rootRef = useRef(null), neckRef = useRef(null), bowRef = useRef(null), lock = useRef(0);
   // posiciona o arco e o violino no dia, e centraliza o traste na faixa
@@ -106,12 +109,22 @@ export default function CortejoAgenda({ member, confirmados = [], scaleRows, onO
     if (prefersLight() || !visible) run(); else setTimeout(run, 750);
   };
   // convite aceito: abre o mês do evento e mostra o cartão
+  // (troca de mês durante a renderização, padrão do React para estado derivado de prop; o destaque roda uma vez por convite)
+  const focusEv = focusEventId && active ? confirmados.find(i => String(i.eventId) === String(focusEventId)) : null;
+  const [focusSeen, setFocusSeen] = useState(null);
+  if (focusEv?.eventDate && focusSeen !== focusEventId) {
+    setFocusSeen(focusEventId);
+    const fd = new Date(focusEv.eventDate + 'T12:00:00'); const fm = new Date(fd.getFullYear(), fd.getMonth(), 1);
+    if (fm.getTime() !== month.getTime()) setMonth(fm);
+  }
+  const focusDone = useRef(null);
   useEffect(() => {
-    if (!focusEventId || !active) return; const ev = confirmados.find(i => String(i.eventId) === String(focusEventId)); if (!ev?.eventDate) return;
-    const d = new Date(ev.eventDate + 'T12:00:00'); const m = new Date(d.getFullYear(), d.getMonth(), 1);
-    if (m.getTime() !== month.getTime()) { setMonth(m); return; }
+    if (!focusEv?.eventDate || focusDone.current === focusEventId) return;
+    const d = new Date(focusEv.eventDate + 'T12:00:00');
+    if (d.getFullYear() !== month.getFullYear() || d.getMonth() !== month.getMonth()) return;
+    focusDone.current = focusEventId;
     const t = setTimeout(() => goDay(d.getDate(), { highlightId: focusEventId }), 450); return () => clearTimeout(t);
-  }, [focusEventId, active, month, confirmados]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusEv, focusEventId, month]); // eslint-disable-line react-hooks/exhaustive-deps
   // rolar a lista acompanha o arco
   useEffect(() => {
     if (!active) return; let raf = 0;

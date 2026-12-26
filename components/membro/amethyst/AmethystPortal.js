@@ -35,6 +35,12 @@ export default function AmethystPortal({ dados, acoes }) {
 
   useEffect(() => {
     let vivo = true;
+    // O artefato foi desenhado sobre os padrões do navegador; o app carrega o reset do Tailwind (@layer base: ol sem recuo,
+    // margens zeradas, bordas 'solid'…). Esta regra sem especificidade e fora de camada anula só esse reset dentro do portal:
+    // qualquer regra do artefato (especificidade ≥ 0 e carregada depois) continua vencendo. SVG fica de fora: 'revert'
+    // descartaria os atributos de apresentação (fill/stroke) dos ícones.
+    let reset = document.querySelector('style[data-amethyst="reset"]');
+    if (!reset) { reset = document.createElement('style'); reset.dataset.amethyst = 'reset'; reset.textContent = ':where(#app, #aviso), :where(#app, #aviso) :where(:not(svg, svg *)), :where(#app, #aviso) ::before, :where(#app, #aviso) ::after { all: revert; }'; document.head.appendChild(reset); }
     const links = CSS.map((f) => { let l = document.querySelector(`link[data-amethyst="${f}"]`); if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE + f + '?v=' + VERSAO; l.dataset.amethyst = f; document.head.appendChild(l); } return l; });
     window.HXN = { create: () => new Proxy({}, { get: (_, k) => window.__AM_CORE[k] }) };
     // ponte das ações do artefato → funções reais. Devolve true quando a ação real substitui a simulação.
@@ -70,11 +76,12 @@ export default function AmethystPortal({ dados, acoes }) {
       if (!vivo || !raiz.current) return;
       window.LAB.inicia(); pronto.current = true;
     })().catch((err) => { console.error('[AMETHYST][CARGA]', err); acoesRef.current.falhaCarga?.(err); });
-    return () => { vivo = false; pronto.current = false; links.forEach((l) => l.remove()); document.querySelectorAll('script[data-amethyst]').forEach((s) => s.remove()); document.documentElement.style.background = ''; delete window.__AM_ACOES; };
+    return () => { vivo = false; pronto.current = false; links.forEach((l) => l.remove()); reset.remove(); document.querySelectorAll('script[data-amethyst]').forEach((s) => s.remove()); document.documentElement.style.background = ''; delete window.__AM_ACOES; };
   }, []);
 
   return (<>
-    <div id="app" ref={raiz} className="app amethyst" />
-    <div id="aviso" role="status" aria-live="polite" />
+    {/* line-height: o html do app herda 1.5 do Tailwind; o artefato foi desenhado com 'normal' */}
+    <div id="app" ref={raiz} className="app amethyst" style={{ lineHeight: 'normal' }} />
+    <div id="aviso" role="status" aria-live="polite" style={{ lineHeight: 'normal' }} />
   </>);
 }

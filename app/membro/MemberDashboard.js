@@ -1417,14 +1417,30 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     } catch { /* sem rede: mantém a última lista */ }
   }, [amWorkspaceId, isMemberPanelDemoGuide]);
   useEffect(() => { void loadAmBloqueios(); }, [loadAmBloqueios]);
+  // trajes dos eventos que o membro pode ver; renova a cada 45 min porque o endereço das imagens vale 1 h
+  const [amTrajes, setAmTrajes] = useState([]);
+  useEffect(() => {
+    if (!member?.id || !amWorkspaceId || isMemberPanelDemoGuide || !supabase) return undefined;
+    let vivo = true, lidoEm = 0;
+    const ler = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lidoEm < 5 * 60 * 1000) return; lidoEm = Date.now();
+      try {
+        const { data } = await supabase.auth.getSession(); const token = data?.session?.access_token; if (!token) { lidoEm = 0; return; }
+        const res = await fetch('/api/membro/outfits?workspace=' + encodeURIComponent(amWorkspaceId), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } });
+        const r = res.ok ? await res.json() : null; if (vivo && Array.isArray(r?.outfits)) setAmTrajes((antes) => (JSON.stringify(antes) === JSON.stringify(r.outfits) ? antes : r.outfits)); else if (!r) lidoEm = 0;
+      } catch { lidoEm = 0; /* sem rede: mantém os últimos */ }
+    };
+    void ler(); const iv = setInterval(ler, 45 * 60 * 1000); document.addEventListener('visibilitychange', ler);
+    return () => { vivo = false; clearInterval(iv); document.removeEventListener('visibilitychange', ler); setAmTrajes([]); };
+  }, [member?.id, amWorkspaceId, isMemberPanelDemoGuide]);
   const amDados = useMemo(() => {
     const snap = loadingData && homeSnapshot ? homeSnapshot.home : null;
     return {
       member: member ? { ...member, workspace_id: amWorkspaceId } : null,
       agendaItems: snap?.agendaItems ?? agendaItems, repertorios: snap?.repertorios ?? repertorios,
-      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios,
+      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios, trajes: amTrajes,
     };
-  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios]);
+  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios, amTrajes]);
   // Pré-leitura do Live do próximo evento do membro (só memória, mesma conta; leitura pura): a entrada quente abre o palco direto.
   const amLerLive = useCallback((eventId) => prefetchLive({ eventId, getSession: async () => (supabase ? (await supabase.auth.getSession()).data.session : null) }), []);
   const amLiveAlvo = useMemo(() => nextLiveCandidate(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())), [agendaItems]);

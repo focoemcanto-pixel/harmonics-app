@@ -19,11 +19,11 @@ test('semana começa na segunda e atravessa mês e ano', () => {
   assert.equal(addDays('2026-12-27', 1), '2026-12-28');
 });
 
-test('orçamento de memória: modo leve só quadros-chave; normal ≤ 48 MB decodificados em qualquer dia', () => {
+test('orçamento de memória: modo leve só quadros-chave; normal ≤ 46 MB (decimal) decodificados em qualquer dia, folga sob o teto de 48 MB', () => {
   assert.equal(wantedFrames(48, { light: true }).size, 7);
   const engine = readFileSync(new URL('../components/membro/cortejo/cortejo-engine.js', import.meta.url), 'utf8');
   const [, w, h] = engine.match(/DECODE_W = (\d+), DECODE_H = (\d+)/).map(Number);
-  for (let t = 0; t < FRAMES; t++) assert.ok(wantedFrames(t).size * w * h * 4 <= 48 * 1024 * 1024, `quadro ${t}: ${wantedFrames(t).size}`);
+  for (let t = 0; t < FRAMES; t++) assert.ok(wantedFrames(t).size * w * h * 4 <= 46e6, `quadro ${t}: ${wantedFrames(t).size}`);
   const normal = wantedFrames(48);
   for (const t of [0, 96]) assert.ok([...wantedFrames(t)].every(i => i >= 0 && i < FRAMES));
 });
@@ -82,6 +82,23 @@ test('movimento reduzido e economia de dados caem no modo leve', () => {
   const s = src('components/membro/cortejo/cortejo-engine.js');
   assert.ok(s.includes('prefers-reduced-motion: reduce') && s.includes('saveData') && s.includes('2g'));
   assert.ok(s.includes('im.close?.()'));
+});
+
+test('motor: residentes nunca passam do conjunto desejado (geração cancela filas antigas, quadro tardio é liberado, 3 em voo)', () => {
+  const s = src('components/membro/cortejo/cortejo-engine.js');
+  assert.ok(s.includes('const g = this.gen = (this.gen || 0) + 1;'));
+  assert.ok(s.includes('!this.want?.has(i)') && s.includes('im.close?.(); return;'));
+  assert.ok(s.includes('g === this.gen && this.active < 3'));
+});
+
+test('orçamento de peso declarado: chaves ≤ 500 KB, poster ≤ 60 KB, sequência ≤ 6,5 MB', () => {
+  const dir = new URL('../public/membro/cortejo/', import.meta.url);
+  const size = f => statSync(new URL(f, dir)).size;
+  const chaves = keyFrames().reduce((a, i) => a + size(frameUrl(i).split('/').pop()), 0);
+  const seq = readdirSync(dir).filter(f => /^q\d{3}\.webp$/.test(f)).reduce((a, f) => a + size(f), 0);
+  assert.ok(chaves <= 500 * 1024, `chaves ${chaves}`);
+  assert.ok(size('poster-mini.jpg') <= 60 * 1024);
+  assert.ok(seq <= 6.5 * 1024 * 1024, `sequência ${seq}`);
 });
 
 test('CSS da cena só referencia imagens públicas por caminho absoluto que existe (o build resolve url() relativo como módulo)', () => {

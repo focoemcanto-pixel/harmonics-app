@@ -4,7 +4,7 @@
 // Modo leve (movimento reduzido, Save-Data ou 2g): só quadros-chave, troca por corte.
 import { FRAMES, frameUrl, targetFrame, keyFrames, wantedFrames } from '@/lib/membro/cortejo-scene.mjs';
 
-const DECODE_W = 630, DECODE_H = 945;
+export const DECODE_W = 616, DECODE_H = 924; // 20 residentes × 616×924×4 B = 45,5 MB (teto 48 MB decimal, com folga)
 
 export function prefersLight() {
   if (typeof window === 'undefined') return true;
@@ -69,19 +69,23 @@ export class CortejoEngine {
   }
 
   load() {
-    const want = wantedFrames(this.target, { light: this.light }); const keys = keyFrames();
+    // geração: uma carga nova cancela as filas antigas; quadro que chega fora do conjunto atual é liberado na hora
+    const g = this.gen = (this.gen || 0) + 1;
+    const want = this.want = wantedFrames(this.target, { light: this.light }); const keys = keyFrames();
     this.img.forEach((im, i) => { if (im && !want.has(i)) { im.close?.(); this.img[i] = null; } });
     const queue = [...want].filter(i => !this.img[i] && !this.pend.has(i))
       .sort((a, b) => (keys.includes(b) - keys.includes(a)) || Math.abs(a - this.target) - Math.abs(b - this.target));
-    let active = 0;
+    // concorrência global (3), somando gerações: nunca mais de 3 decodificações em voo
+    this.active = this.active || 0;
     const one = i => {
       this.pend.add(i);
       return fetch(frameUrl(i)).then(r => r.blob())
         .then(b => createImageBitmap(b, { resizeWidth: DECODE_W, resizeHeight: DECODE_H, resizeQuality: 'high' }))
-        .then(im => { if (this.destroyed) { im.close?.(); return; } this.img[i] = im; if (Math.abs(i - this.pos) < 2 || Math.abs(i - this.target) < 1) this.request(); })
+        .then(im => { if (this.destroyed || !this.want?.has(i) || this.img[i]) { im.close?.(); return; } this.img[i] = im; if (Math.abs(i - this.pos) < 2 || Math.abs(i - this.target) < 1) this.request(); })
         .catch(() => {}).finally(() => this.pend.delete(i));
     };
-    const next = () => { while (active < 3 && queue.length) { const i = queue.shift(); active++; one(i).finally(() => { active--; next(); }); } };
+    const next = () => { while (g === this.gen && this.active < 3 && queue.length) { const i = queue.shift(); if (this.img[i] || this.pend.has(i)) continue; this.active++; one(i).finally(() => { this.active--; this.pump?.(); }); } };
+    this.pump = next;
     next();
   }
 

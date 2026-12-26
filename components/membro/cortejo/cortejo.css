@@ -232,3 +232,6 @@
 @keyframes amAbTexto{from{opacity:0;transform:translateY(16px)}}
 @keyframes amAbFio{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){.am-ab-cena,.am-ab-c,.am-ab-fio i{animation:none}}
+.am-hoje{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
+.am-h2l{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.am-h2l .am-h2{min-width:0}
+.am-lk{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:600;color:var(--dest,#D5B6FF);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#D5B6FF66}

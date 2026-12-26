@@ -124,7 +124,7 @@ export default function CortejoHome({ member, workspaceId, syncStatus, agendaIte
         <span className="am-marca"><b>Harmonics</b><small>Central do membro{syncStatus === 'live' ? <span className="am-sync" role="img" aria-label="Conectado em tempo real" /> : null}{syncStatus === 'offline' ? ' · Offline' : ''}</small></span>
         {showSupport ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" aria-label="Suporte pelo WhatsApp" className="am-r"><MessageCircle className="ic" aria-hidden="true" /></a> : null}
       </header>
-      <div className="am-ola"><h1>{greeting(member?.name, now).replace(/!$/, '')}</h1><p>Cada data, um novo encontro.</p></div>
+      <div className="am-ola"><p className="am-hoje">{new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(today + 'T12:00:00Z'))}</p><h1>{greeting(member?.name, now).replace(/!$/, '')}</h1><p>Cada data, um novo encontro.</p></div>
       <div className="am-bq"><Search className="ic" aria-hidden="true" /><input aria-label="Buscar evento por data, nome ou local" value={query} onChange={e => changeQuery(e.target.value)} placeholder="Buscar por data, nome ou local" />{showResults ? <button type="button" aria-label="Limpar busca" className="am-r" onClick={() => selectFilter('')}><X className="ic" aria-hidden="true" /></button> : null}</div>
       <label className="am-bq-data"><CalendarDays className="ic" aria-hidden="true" />Escolher data<input type="date" aria-label="Escolher data no cortejo" value={day} onChange={e => { if (e.target.value) { changeQuery(''); choose(e.target.value); } }} /></label>
     </div>
@@ -158,10 +158,10 @@ export default function CortejoHome({ member, workspaceId, syncStatus, agendaIte
       </section>
       <div className="am-pad">
         <section key={swap} className={'am-dia' + (swap && !prefersLight() ? ' troca' : '')} aria-live="polite">
-          <h2 className="am-h2">{day === today ? 'Hoje' : `${DIAS[d.getUTCDay()]}, ${longDate(day)}`}</h2>
+          <div className="am-h2l"><h2 className="am-h2">{day === today ? 'Hoje' : `${DIAS[d.getUTCDay()]}, ${longDate(day)}`}</h2><button type="button" className="am-lk" onClick={onGoAgenda}>Ver agenda</button></div>
           {dayEvents.length ? dayEvents.map((item, i) => <DayCard key={item.eventId} item={item} big={i === 0} ready={readyIds.has(item.eventId)} {...eventProps} />) : <p className="am-vazio">Nenhum compromisso neste dia.</p>}
           {next && !dayEvents.some(e => e.eventId === next.eventId) ? <section className="am-prox"><h2 className="am-h2">Próximo evento</h2><DayCard item={next} big ready={readyIds.has(next.eventId)} {...eventProps} /></section> : null}
-          {!next && !dayEvents.length ? <button type="button" className="am-b3 am-w" onClick={onGoAgenda}>Abrir agenda</button> : null}
+          {!next && !dayEvents.length ? <><p className="am-vazio">Nenhum evento futuro na sua agenda.</p><button type="button" className="am-b3 am-w" onClick={onGoAgenda}>Abrir agenda</button></> : null}
         </section>
         <div className="am-ind">
           <button type="button" onClick={onGoPendentes}><b>{resumo?.pendentes || 0}</b><span>Convites</span></button>

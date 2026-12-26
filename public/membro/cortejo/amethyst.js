@@ -94,5 +94,24 @@ DIR.amethyst = {
     if (k === 'am-sem') { const d = this.dataDe(this.sel(L)); d.setDate(d.getDate() + 7 * +a.dataset.n); this.escolhe(L, this.iso(d)); return true; }
     return false;
   },
+  // (porte) sincronização de dados com a Home aberta: a cena continua montada (mesmo canvas, mesmos quadros, sem fade e sem
+  // remontar o arraste). Compara o HTML novo com o da última renderização e troca só os blocos que mudaram.
+  mantem(L, t, s, ant, html) {
+    if (t !== 'home' || !ant) return false; const sec = L.$('.am-cortejo', s); const c = this.cena; if (!sec || !c.cv || !sec.contains(c.cv)) return false;
+    const A = document.createElement('template'), B = document.createElement('template'); A.innerHTML = ant; B.innerHTML = html;
+    const a = [...A.content.children], b = [...B.content.children], v = [...s.children]; const iS = v.indexOf(sec);
+    if (a.length !== b.length || v.length !== b.length || !a[iS].matches('.am-cortejo') || !b[iS].matches('.am-cortejo')) return false;
+    const foco = document.activeElement; const tr = [];
+    const troca = (vv, aa, bb) => { if (!vv || !aa || !bb || aa.outerHTML === bb.outerHTML) return; let cam = null;
+      if (foco && vv.contains(foco)) { cam = []; for (let n = foco; n !== vv; n = n.parentElement) cam.unshift([...n.parentElement.children].indexOf(n)); }
+      vv.replaceWith(bb); tr.push(bb); if (cam) { let n = bb; for (const i of cam) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); } };
+    v.forEach((vv, i) => { const aa = a[i], bb = b[i];
+      if (i === iS) { ['.am-quando', '.am-sem'].forEach((q) => troca(vv.querySelector(q), aa.querySelector(q), bb.querySelector(q))); vv.dataset.k = bb.dataset.k; vv.dataset.cena = bb.dataset.cena; vv.style.setProperty('--k', bb.dataset.k); return; }
+      if (aa.outerHTML === bb.outerHTML) return; const fv = [...vv.children], fa = [...aa.children], fb = [...bb.children];
+      if (fb.length && fv.length === fb.length && fa.length === fb.length && aa.cloneNode(false).outerHTML === bb.cloneNode(false).outerHTML) fv.forEach((f, j) => troca(f, fa[j], fb[j])); else troca(vv, aa, bb); });
+    tr.forEach((n) => { L.conta(n); const di = n.matches('[data-a-in=data]') ? n : n.querySelector('[data-a-in=data]'); if (di) di.addEventListener('change', (e) => { if (e.target.value) { e.stopPropagation(); this.escolhe(L, e.target.value); } }, true); });
+    const al = this.alvoDe(+sec.dataset.k); if (!c.arrasto && al !== c.alvo) { c.alvo = al; if (L.reduz()) c.pos = al; this.carregar(L); this.pede(); }
+    return true;
+  },
   depois(L, t, s) { if (t === 'home') { L.conta(s); this.monta(L, s); const di = L.$('[data-a-in=data]', s); if (di) di.addEventListener('change', (e) => { if (e.target.value) { e.stopPropagation(); this.escolhe(L, e.target.value); } }, true); } }
 };

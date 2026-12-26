@@ -6,6 +6,7 @@ import LiveFocusReader from '@/components/membro/LiveFocusReader';
 import LivePreparation from '@/components/membro/LivePreparation';
 import {supabase} from '@/lib/supabase';
 import {MemberAnimatedStartup} from '@/components/membro/MemberStartupShell';
+import {takeLiveSeed} from '@/lib/membro/live-prefetch.mjs';
 import {useGlobalPlayerControls} from '@/components/player/GlobalPlayerProvider';
 import {clearLiveCheckpoint,clearLiveResume,isMemberStandalone,liveResumeKey,readLiveResume,restoreLiveCheckpoint,saveLiveCheckpoint,writeLiveResume} from '@/lib/membro/live-resume.mjs';
 import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
@@ -149,6 +150,9 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
  },[]);
 
+ // Entrada quente: se o portal já pré-leu este Live (memória, mesma conta), o primeiro quadro já é o palco, sem a abertura.
+ // A leitura seguinte confere a versão no servidor como sempre.
+ useLayoutEffect(()=>{const seed=takeLiveSeed(userId,id);if(seed&&!confirmed.current)accept(seed);},[userId,id,accept]);
  const refresh=useCallback(async({force=false}={})=>{
   if(!routeActive||inflight.current||mutating.current||document.visibilityState==='hidden')return;
   if(!force&&Date.now()-lastRefresh.current<POLL_INTERVAL)return;

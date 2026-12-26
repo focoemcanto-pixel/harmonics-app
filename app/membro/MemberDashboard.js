@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark, shouldShowMemberStartup } from '@/lib/membro/startup-performance.mjs';
@@ -26,6 +26,8 @@ import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerPro
 // Load core tabs before revealing the portal; defer only optional overlays.
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 import AmethystPortal from '../../components/membro/amethyst/AmethystPortal';
+import { MemberNavigation } from '../../components/membro/MemberLink';
+import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs';
 import MemberAvailability from '../../components/membro/MemberAvailability';
 import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
@@ -587,6 +589,7 @@ function MemberPanelDemoIntro({ demoEventId, demoItem, demoScale }) {
 export default function MemberDashboard({ routeActive = true } = {}) {
   const authBootstrappedRef = useRef(false);
   const router = useRouter();
+  const navigateMember = useContext(MemberNavigation);
   const searchParams = useSearchParams();
   const guide = String(searchParams?.get('guide') || '').trim().toLowerCase();
   const demoEventId = String(searchParams?.get('eventId') || '').trim();
@@ -1422,11 +1425,27 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios,
     };
   }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios]);
+  // Pré-leitura do Live do próximo evento do membro (só memória, mesma conta; leitura pura): a entrada quente abre o palco direto.
+  const amLerLive = useCallback((eventId) => prefetchLive({ eventId, getSession: async () => (supabase ? (await supabase.auth.getSession()).data.session : null) }), []);
+  const amLiveAlvo = useMemo(() => nextLiveCandidate(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())), [agendaItems]);
+  useEffect(() => {
+    if (!routeActive || !member?.id || !amLiveAlvo) return undefined;
+    const ler = () => { if (document.visibilityState === 'visible') void amLerLive(amLiveAlvo); };
+    const t = setTimeout(ler, 2500); const iv = setInterval(ler, 4 * 60 * 1000); document.addEventListener('visibilitychange', ler);
+    return () => { clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', ler); };
+  }, [routeActive, member?.id, amLiveAlvo, amLerLive]);
   const amAcoesRef = useRef({});
   useLayoutEffect(() => { amAcoesRef.current = {
     responder: (item, acao, onResult) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined', { onResult }); },
     rota: (item) => openMaps(item),
-    live: (item) => router.push('/membro/live/' + encodeURIComponent(item.eventId)),
+    // Live pela navegação interna do portal (pushState): o painel continua montado e não há carga de rota nem tela de abertura.
+    // router.push fazia o Next recarregar a rota e mostrar "Preparando…" a cada entrada. Se este Live ainda não foi pré-lido,
+    // espera a leitura por até 1,2 s para o palco já abrir pronto; passou disso, entra assim mesmo.
+    live: (item) => {
+      const href = '/membro/live/' + encodeURIComponent(item.eventId); if (!navigateMember) { router.push(href); return; }
+      let foi = false; const vai = () => { if (foi) return; foi = true; navigateMember(href); };
+      const t = setTimeout(vai, 1200); void amLerLive(item.eventId).finally(() => { clearTimeout(t); vai(); });
+    },
     gerirEscala: (item) => handleOpenScale(item),
     player: (item) => openRepertoire(item, { autoplay: false, source: 'amethyst_repertorio' }),
     pdf: (item) => openPdf(item),
@@ -1883,10 +1902,13 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     return <MemberBootError message={bootError} onRetry={() => loadDashboardData(member)} onLogout={handleLogout} />;
   }
 
+  // O portal literal fica FORA de .am-root: as regras do primeiro porte (cortejo.css, mesmas classes am-*) só valem dentro
+  // dela. No modo literal a .am-root não gera caixa (display: contents) e só entrega cor e variáveis às folhas e modais.
   return (
-    <div className="am-root min-h-screen text-white" data-tema="escuro">
+    <>
+    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} /> : null}
+    <div className={amethystLiteral ? 'am-root text-white' : 'am-root min-h-screen text-white'} data-tema="escuro" style={amethystLiteral ? { display: 'contents' } : undefined}>
       {amethystLiteral ? (<>
-        <AmethystPortal dados={amDados} acoes={amAcoes} />
         {amDisponibilidade ? (
           <div className="amethyst" data-tema={amDisponibilidade} style={{ display: 'contents' }}><div className="veu" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setAmDisponibilidade(false); void loadAmBloqueios(); } }}>
             <section className="folha am-folha" role="dialog" aria-modal="true" aria-label="Minha disponibilidade">
@@ -2249,5 +2271,6 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       />
 
     </div>
+    </>
   );
 }

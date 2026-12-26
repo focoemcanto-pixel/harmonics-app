@@ -56,7 +56,9 @@ test('painel usa as abas Cortejo sobre as mesmas ações reais', () => {
   assert.ok(s.includes("onDecline={(item) => updateInviteStatus(item, 'declined')}"));
   assert.ok(s.includes('/api/member/invites/${item.id}/respond'));
   assert.ok(s.includes('setAgendaFocus(item.eventId || null)'));
-  assert.ok(s.includes('className="am-root'));
+  // o painel de demonstração continua dentro de .am-root; o portal literal fica fora dela (as regras do primeiro porte não o alcançam)
+  assert.ok(s.includes("className={amethystLiteral ? 'am-root text-white' : 'am-root min-h-screen text-white'}"));
+  assert.ok(s.indexOf('<AmethystPortal dados={amDados}') < s.indexOf("className={amethystLiteral ? 'am-root"));
 });
 
 test('cartão da Agenda mantém cada função do cartão anterior', () => {

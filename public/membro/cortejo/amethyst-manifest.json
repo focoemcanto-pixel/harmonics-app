@@ -14,8 +14,15 @@
    "de": "amethyst.css",
    "para": "amethyst.css",
    "sha256_original": "7a15891f4101209794b8db4ec4cebe6090938993282e75d7d0e3e4904c1f78fc",
-   "sha256_final": "7a15891f4101209794b8db4ec4cebe6090938993282e75d7d0e3e4904c1f78fc",
-   "ajustes": []
+   "sha256_final": "3cb641a67963085e60822b88e9d7ab45d9374986cda24dfd3f8e5bda925e6b00",
+   "ajustes": [
+    {
+     "motivo": "caminho: pôster desfocado do fundo (o caminho relativo do artefato dava 404 a cada abertura)",
+     "procurar": "url(quadros/poster-mini.jpg)",
+     "trocar": "url(poster-mini.jpg)",
+     "ocorrencias": 1
+    }
+   ]
   },
   {
    "de": "comum3.js",
@@ -28,7 +35,7 @@
    "de": "amethyst.js",
    "para": "amethyst.js",
    "sha256_original": "1149d0671254314fe07179d9e7ba745657837b4cfc7edbbeda636c93e28936a2",
-   "sha256_final": "4f72fac19150100202ca2871a49d33f7ca4c60cb95d4194472e728964dc7b150",
+   "sha256_final": "a4f677a324c28afda95b1c1f282232ab8f7e05474c807f73710d10d349c9c932",
    "ajustes": [
     {
      "motivo": "caminho: quadros servidos em /membro/cortejo/",
@@ -70,6 +77,12 @@
      "motivo": "ação real: sino abre as notificações reais",
      "procurar": "data-a=\"simula\" data-t=\"Notificações\"",
      "trocar": "data-a=\"notificacoes\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: na sincronização de dados a cena fica montada; só os blocos que mudaram são trocados",
+     "procurar": "  depois(L, t, s) { if (t === 'home') {",
+     "trocar": "  // (porte) sincronização de dados com a Home aberta: a cena continua montada (mesmo canvas, mesmos quadros, sem fade e sem\n  // remontar o arraste). Compara o HTML novo com o da última renderização e troca só os blocos que mudaram.\n  mantem(L, t, s, ant, html) {\n    if (t !== 'home' || !ant) return false; const sec = L.$('.am-cortejo', s); const c = this.cena; if (!sec || !c.cv || !sec.contains(c.cv)) return false;\n    const A = document.createElement('template'), B = document.createElement('template'); A.innerHTML = ant; B.innerHTML = html;\n    const a = [...A.content.children], b = [...B.content.children], v = [...s.children]; const iS = v.indexOf(sec);\n    if (a.length !== b.length || v.length !== b.length || !a[iS].matches('.am-cortejo') || !b[iS].matches('.am-cortejo')) return false;\n    const foco = document.activeElement; const tr = [];\n    const troca = (vv, aa, bb) => { if (!vv || !aa || !bb || aa.outerHTML === bb.outerHTML) return; let cam = null;\n      if (foco && vv.contains(foco)) { cam = []; for (let n = foco; n !== vv; n = n.parentElement) cam.unshift([...n.parentElement.children].indexOf(n)); }\n      vv.replaceWith(bb); tr.push(bb); if (cam) { let n = bb; for (const i of cam) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); } };\n    v.forEach((vv, i) => { const aa = a[i], bb = b[i];\n      if (i === iS) { ['.am-quando', '.am-sem'].forEach((q) => troca(vv.querySelector(q), aa.querySelector(q), bb.querySelector(q))); vv.dataset.k = bb.dataset.k; vv.dataset.cena = bb.dataset.cena; vv.style.setProperty('--k', bb.dataset.k); return; }\n      if (aa.outerHTML === bb.outerHTML) return; const fv = [...vv.children], fa = [...aa.children], fb = [...bb.children];\n      if (fb.length && fv.length === fb.length && fa.length === fb.length && aa.cloneNode(false).outerHTML === bb.cloneNode(false).outerHTML) fv.forEach((f, j) => troca(f, fa[j], fb[j])); else troca(vv, aa, bb); });\n    tr.forEach((n) => { L.conta(n); const di = n.matches('[data-a-in=data]') ? n : n.querySelector('[data-a-in=data]'); if (di) di.addEventListener('change', (e) => { if (e.target.value) { e.stopPropagation(); this.escolhe(L, e.target.value); } }, true); });\n    const al = this.alvoDe(+sec.dataset.k); if (!c.arrasto && al !== c.alvo) { c.alvo = al; if (L.reduz()) c.pos = al; this.carregar(L); this.pede(); }\n    return true;\n  },\n  depois(L, t, s) { if (t === 'home') {",
      "ocorrencias": 1
     }
    ]
@@ -122,12 +135,42 @@
    "de": "lab7.js",
    "para": "casca.js",
    "sha256_original": "010d7b638295375c51db6eb15ae4575c0cf5f411afe25be0c604214d12e26561",
-   "sha256_final": "90cc3b849df4e8e1b32bf2f2705f97e7bf0ed090590f81a69e8e655e856b6dc6",
+   "sha256_final": "5de161e462b3b27e43c41f5287bede7fb4bd005c7a920f944f9073b3bf3b3ad3",
    "ajustes": [
     {
      "motivo": "caminho: fotos",
      "procurar": "'fotos/'",
      "trocar": "'/membro/cortejo/fotos/'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "dado real: funções do cadastro (Vocal Masculino, Tecladista, Percussão…) ganham o ícone certo; função desconhecida ou vazia usa a nota, não a bateria",
+     "procurar": "/voz|coro/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello/.test(n) ? 'cordas' : /piano|teclado/.test(n) ? 'piano' : /flauta|sax/.test(n) ? 'sopro' : 'bateria'",
+     "trocar": "/flauta|sax|trompete|trombone|clarinet|trompa|oboe/.test(n) ? 'sopro' : /voz|coro|vocal|cant|sopran|tenor|bariton|contralto/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello|harpa|cavaqu|bandolim|ukulele/.test(n) ? 'cordas' : /piano|teclad|orgao/.test(n) ? 'piano' : /bateri|percuss|cajon|pandeiro|tambor/.test(n) ? 'bateria' : 'nota'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: guarda o HTML da última renderização de cada aba",
+     "procurar": "const sujo = new Set(); let primeira = true;",
+     "trocar": "const sujo = new Set(); let primeira = true; const fonte = {}; const sinc = new Set();",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: sincronização não redesenha aba igual nem remonta a cena",
+     "procurar": "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const top = s.scrollTop; s.innerHTML = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]()); s.dataset.on = '1';",
+     "trocar": "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const html = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]());\n    // (porte) sincronização de dados: aba com o mesmo HTML não é tocada; na Home a cena fica montada (DIR.mantem)\n    if (sinc.delete(t) && s.dataset.on && (fonte[t] === html || (D0().mantem && D0().mantem(L, t, s, fonte[t], html)))) { fonte[t] = html; sujo.delete(t); return; }\n    const top = s.scrollTop; s.innerHTML = html; fonte[t] = html; s.dataset.on = '1';",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: entrada própria para dados novos do servidor (sincroniza)",
+     "procurar": "function atualiza() { sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }",
+     "trocar": "function atualiza() { sinc.clear(); sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }\n  // (porte) dados novos do servidor: marca as abas para conferir; só redesenha o que mudou de fato\n  function sincroniza() { ABAS.forEach(([k]) => { sujo.add(k); sinc.add(k); }); render(aba()); contaConv(); }",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: sincroniza exposto ao portal",
+     "procurar": "const L = { render, atualiza, ",
+     "trocar": "const L = { render, atualiza, sincroniza, ",
      "ocorrencias": 1
     },
     {

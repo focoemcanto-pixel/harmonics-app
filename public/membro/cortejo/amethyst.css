@@ -157,7 +157,7 @@
 /* Busca: foco visível */
 .am-bq:focus-within{box-shadow:inset 0 0 0 1px var(--fio),0 0 0 3px #D5B6FF}
 /* iPad e desktop: fundo com a própria cena, desfocada, em vez de preto */
-@media (min-width:768px){body[data-dir=amethyst]{background:radial-gradient(ellipse at 50% 30%,#2a1745,#100B1B 70%) fixed}body[data-dir=amethyst]::before{content:"";position:fixed;inset:-40px;background:url(quadros/poster-mini.jpg) center/cover;filter:blur(36px) saturate(1.2);opacity:.45;z-index:-1}#app.amethyst{box-shadow:0 30px 80px #000a,0 0 0 1px #D5B6FF26;border-radius:28px;height:min(100dvh,932px)}}
+@media (min-width:768px){body[data-dir=amethyst]{background:radial-gradient(ellipse at 50% 30%,#2a1745,#100B1B 70%) fixed}body[data-dir=amethyst]::before{content:"";position:fixed;inset:-40px;background:url(poster-mini.jpg) center/cover;filter:blur(36px) saturate(1.2);opacity:.45;z-index:-1}#app.amethyst{box-shadow:0 30px 80px #000a,0 0 0 1px #D5B6FF26;border-radius:28px;height:min(100dvh,932px)}}
 @media (prefers-reduced-motion:reduce){.am-arco2,.am-agulha{transition:none}.am-brilho.on,.am-conv[data-r=sim] *{animation:none}}
 /* ===== rodada 3 (crítica 84) ===== */
 /* geometria relativa ao app, não à janela (iPad/desktop) */

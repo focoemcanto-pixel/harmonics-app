@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRealCore, paraEvento, agoraLocal } from '../lib/membro/amethyst-nucleo.mjs';
+import { createRealCore, paraEvento, agoraLocal, norm } from '../lib/membro/amethyst-nucleo.mjs';
 
 const ev = (n, date, time, o = {}) => ({
   id: 'c' + n, eventId: 'e' + n, clientName: o.name || 'Cliente ' + n, eventDate: date, eventTime: time, locationName: o.local || 'Espaço Tropicália',
@@ -105,4 +105,24 @@ test('escala do evento vem das linhas reais (ativas) do evento', () => {
   const C = createRealCore(base(musico, { scaleRows: rows }), {}, null);
   assert.deepEqual(C.ev('e1').escala, [{ nome: 'Ana Souza', funcao: 'Voz', tel: '71 99999-0000', st: 'confirmado' }]);
   assert.equal(C.ev('e2').escala.length, 1);
+});
+
+test('escala no formato real do painel: função, nome e telefone de cada músico', () => {
+  const linhas = [
+    { id: 1, event_id: 'e1', musician_id: 'm1', role: 'Vocal Masculino', status: 'confirmed', name: 'Rafa Lima', musician_name: 'Rafa Lima', musician_phone: '11900000007', contact_tag_text: 'Cantor', is_active: true },
+    { id: 2, event_id: 'e1', musician_id: 'm2', role: '', status: 'pending', name: 'Duda Reis', musician_phone: '', contact_tag_text: 'Tecladista', is_active: true },
+  ];
+  const ev = paraEvento({ id: 'c1', eventId: 'e1', clientName: 'Ana & Leo', eventDate: '2027-01-10', eventTime: '16:00', inviteStatus: 'confirmed' }, { scaleRows: linhas, member: null, repIds: new Set() });
+  assert.deepEqual(ev.escala, [
+    { nome: 'Rafa Lima', funcao: 'Vocal Masculino', tel: '11900000007', st: 'confirmado' },
+    { nome: 'Duda Reis', funcao: 'Tecladista', tel: '', st: 'pendente' },
+  ]);
+});
+
+test('ícone por função: vocabulário real do cadastro não cai na bateria', async () => {
+  const fs = await import('node:fs'); const casca = fs.readFileSync(new URL('../public/membro/cortejo/casca.js', import.meta.url), 'utf8');
+  const corpo = casca.match(/const instr = \(f\) => \{ const n = C\.norm\(f\); return ([^;]+); \};/)[1];
+  const instr = new Function('C', 'f', `const n = C.norm(f); return ${corpo};`).bind(null, { norm });
+  const casos = { 'Vocal Masculino': 'voz', 'Vocal Feminino': 'voz', Voz: 'voz', 'Voz e violão': 'voz', Cantora: 'voz', Teclado: 'piano', Tecladista: 'piano', Piano: 'piano', Violino: 'cordas', Cello: 'cordas', 'Violão': 'cordas', Flauta: 'sopro', 'Sax tenor': 'sopro', 'Percussão': 'bateria', Bateria: 'bateria', 'Técnico de som': 'nota', '': 'nota' };
+  for (const [f, esperado] of Object.entries(casos)) assert.equal(instr(f), esperado, f);
 });

@@ -3,15 +3,19 @@
 // Uso: node scripts/amethyst-sync.mjs <pasta-do-artefato>   (fonte: dos/propostas/2026-12-25-hx-membro2/cortejo, commit 2dade0e)
 // Gera public/membro/cortejo/amethyst-manifest.json com o sha256 original (conferível com list_files do artefato) e o final.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-const SRC = path.resolve(process.argv[2] || ''); const OUT = path.resolve('public/membro/cortejo');
+const SRC = path.resolve(process.argv[2] || ''); const OUT = path.resolve(process.argv[3] || 'public/membro/cortejo'); // 3º argumento: pasta de ensaio
 if (!fs.existsSync(path.join(SRC, 'amethyst.js'))) { console.error('pasta do artefato inválida:', SRC); process.exit(1); }
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const R = '/membro/cortejo/';
 
+const MANTEM = "  // (porte) sincronização de dados com a Home aberta: a cena continua montada (mesmo canvas, mesmos quadros, sem fade e sem\n  // remontar o arraste). Compara o HTML novo com o da última renderização e troca só os blocos que mudaram.\n  mantem(L, t, s, ant, html) {\n    if (t !== 'home' || !ant) return false; const sec = L.$('.am-cortejo', s); const c = this.cena; if (!sec || !c.cv || !sec.contains(c.cv)) return false;\n    const A = document.createElement('template'), B = document.createElement('template'); A.innerHTML = ant; B.innerHTML = html;\n    const a = [...A.content.children], b = [...B.content.children], v = [...s.children]; const iS = v.indexOf(sec);\n    if (a.length !== b.length || v.length !== b.length || !a[iS].matches('.am-cortejo') || !b[iS].matches('.am-cortejo')) return false;\n    const foco = document.activeElement; const tr = [];\n    const troca = (vv, aa, bb) => { if (!vv || !aa || !bb || aa.outerHTML === bb.outerHTML) return; let cam = null;\n      if (foco && vv.contains(foco)) { cam = []; for (let n = foco; n !== vv; n = n.parentElement) cam.unshift([...n.parentElement.children].indexOf(n)); }\n      vv.replaceWith(bb); tr.push(bb); if (cam) { let n = bb; for (const i of cam) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); } };\n    v.forEach((vv, i) => { const aa = a[i], bb = b[i];\n      if (i === iS) { ['.am-quando', '.am-sem'].forEach((q) => troca(vv.querySelector(q), aa.querySelector(q), bb.querySelector(q))); vv.dataset.k = bb.dataset.k; vv.dataset.cena = bb.dataset.cena; vv.style.setProperty('--k', bb.dataset.k); return; }\n      if (aa.outerHTML === bb.outerHTML) return; const fv = [...vv.children], fa = [...aa.children], fb = [...bb.children];\n      if (fb.length && fv.length === fb.length && fa.length === fb.length && aa.cloneNode(false).outerHTML === bb.cloneNode(false).outerHTML) fv.forEach((f, j) => troca(f, fa[j], fb[j])); else troca(vv, aa, bb); });\n    tr.forEach((n) => { L.conta(n); const di = n.matches('[data-a-in=data]') ? n : n.querySelector('[data-a-in=data]'); if (di) di.addEventListener('change', (e) => { if (e.target.value) { e.stopPropagation(); this.escolhe(L, e.target.value); } }, true); });\n    const al = this.alvoDe(+sec.dataset.k); if (!c.arrasto && al !== c.alvo) { c.alvo = al; if (L.reduz()) c.pos = al; this.carregar(L); this.pede(); }\n    return true;\n  },\n";
+
 // [arquivo de origem, arquivo final, ajustes: [motivo, procurar, trocar, ocorrências esperadas]]
 const PLANO = [
   ['base7.css', 'base7.css', []],
-  ['amethyst.css', 'amethyst.css', []],
+  ['amethyst.css', 'amethyst.css', [
+    ['caminho: pôster desfocado do fundo (o caminho relativo do artefato dava 404 a cada abertura)', 'url(quadros/poster-mini.jpg)', 'url(poster-mini.jpg)', 1],
+  ]],
   ['comum3.js', 'comum3.js', []],
   ['amethyst.js', 'amethyst.js', [
     // os 97 quadros, o pôster e a cena neutra já estão em /membro/cortejo/ (idênticos byte a byte aos de quadros/ do artefato)
@@ -22,6 +26,7 @@ const PLANO = [
     ['memória: guarda o conjunto desejado atual', 'c.img.forEach((im, i) => { if (im && !quer.has(i))', 'this.quer = quer; c.img.forEach((im, i) => { if (im && !quer.has(i))', 1],
     ['memória: quadro que chega fora do conjunto é liberado na hora', '.then((im) => { c.img[i] = im;', '.then((im) => { if (!this.quer || !this.quer.has(i) || c.img[i]) { im.close && im.close(); return; } c.img[i] = im;', 1],
     ['ação real: sino abre as notificações reais', 'data-a="simula" data-t="Notificações"', 'data-a="notificacoes"', 1],
+    ['fluidez: na sincronização de dados a cena fica montada; só os blocos que mudaram são trocados', "  depois(L, t, s) { if (t === 'home') {", MANTEM + "  depois(L, t, s) { if (t === 'home') {", 1],
   ]],
   ['amethyst-abas.js', 'amethyst-abas.js', [
     ['caminho: violino e arco', '"obj/', '"' + R + 'obj/', 2],
@@ -32,6 +37,11 @@ const PLANO = [
   ]],
   ['lab7.js', 'casca.js', [
     ['caminho: fotos', "'fotos/'", "'" + R + "fotos/'", 1],
+    ['dado real: funções do cadastro (Vocal Masculino, Tecladista, Percussão…) ganham o ícone certo; função desconhecida ou vazia usa a nota, não a bateria', "/voz|coro/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello/.test(n) ? 'cordas' : /piano|teclado/.test(n) ? 'piano' : /flauta|sax/.test(n) ? 'sopro' : 'bateria'", "/flauta|sax|trompete|trombone|clarinet|trompa|oboe/.test(n) ? 'sopro' : /voz|coro|vocal|cant|sopran|tenor|bariton|contralto/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello|harpa|cavaqu|bandolim|ukulele/.test(n) ? 'cordas' : /piano|teclad|orgao/.test(n) ? 'piano' : /bateri|percuss|cajon|pandeiro|tambor/.test(n) ? 'bateria' : 'nota'", 1],
+    ['fluidez: guarda o HTML da última renderização de cada aba', 'const sujo = new Set(); let primeira = true;', 'const sujo = new Set(); let primeira = true; const fonte = {}; const sinc = new Set();', 1],
+    ['fluidez: sincronização não redesenha aba igual nem remonta a cena', "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const top = s.scrollTop; s.innerHTML = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]()); s.dataset.on = '1';", "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const html = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]());\n    // (porte) sincronização de dados: aba com o mesmo HTML não é tocada; na Home a cena fica montada (DIR.mantem)\n    if (sinc.delete(t) && s.dataset.on && (fonte[t] === html || (D0().mantem && D0().mantem(L, t, s, fonte[t], html)))) { fonte[t] = html; sujo.delete(t); return; }\n    const top = s.scrollTop; s.innerHTML = html; fonte[t] = html; s.dataset.on = '1';", 1],
+    ['fluidez: entrada própria para dados novos do servidor (sincroniza)', "function atualiza() { sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }", "function atualiza() { sinc.clear(); sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }\n  // (porte) dados novos do servidor: marca as abas para conferir; só redesenha o que mudou de fato\n  function sincroniza() { ABAS.forEach(([k]) => { sujo.add(k); sinc.add(k); }); render(aba()); contaConv(); }", 1],
+    ['fluidez: sincroniza exposto ao portal', 'const L = { render, atualiza, ', 'const L = { render, atualiza, sincroniza, ', 1],
     ['eventos presos ao app (não ao documento inteiro)', "document.addEventListener('submit'", "app.addEventListener('submit'", 1],
     ['eventos presos ao app', "document.addEventListener('change'", "app.addEventListener('change'", 1],
     ['eventos presos ao app', "document.addEventListener('click'", "app.addEventListener('click'", 1],

@@ -9,6 +9,7 @@ import { MemberAnimatedStartup } from './MemberStartupShell';
 import { useGlobalPlayerControls } from '@/components/player/GlobalPlayerProvider';
 import { supabase } from '@/lib/supabase';
 import { clearLiveCheckpoint, clearLiveResume, isMemberStandalone, restoreLiveCheckpoint } from '@/lib/membro/live-resume.mjs';
+import { clearLiveSeeds } from '@/lib/membro/live-prefetch.mjs';
 
 function MemberWorkspace({ eventId, prepare }) {
   const [lastEventId, setLastEventId] = useState(eventId);
@@ -34,6 +35,7 @@ function MemberWorkspace({ eventId, prepare }) {
       if (next === previous) return;
       if (previous || event === 'SIGNED_OUT') {
         clearLiveResume();
+        clearLiveSeeds();
         clearLiveCheckpoint();
         stopPlayer();
         scroll.current.clear();

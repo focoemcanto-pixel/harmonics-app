@@ -1424,7 +1424,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios]);
   const amAcoesRef = useRef({});
   useLayoutEffect(() => { amAcoesRef.current = {
-    responder: (item, acao) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined'); },
+    responder: (item, acao, onResult) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined', { onResult }); },
     rota: (item) => openMaps(item),
     live: (item) => router.push('/membro/live/' + encodeURIComponent(item.eventId)),
     gerirEscala: (item) => handleOpenScale(item),
@@ -1617,7 +1617,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     }
   }
 
-  async function updateInviteStatus(item, nextStatus) {
+  // opts.onResult (portal Amethyst): o resultado aparece no aviso do próprio artefato, no lugar do toast do app
+  async function updateInviteStatus(item, nextStatus, opts = {}) {
     const key = `${item.id}:${nextStatus === 'confirmed' ? 'accept' : 'decline'}`;
 
     try {
@@ -1648,7 +1649,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
       await loadDashboardData(member);
 
-      if (nextStatus === 'confirmed') {
+      if (opts.onResult) opts.onResult(true, nextStatus === 'confirmed' ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');
+      else if (nextStatus === 'confirmed') {
         toast.success('Convite aceito com sucesso.');
         setAgendaFocus(item.eventId || null);
         setActiveTab('escalas');
@@ -1658,7 +1660,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     } catch (e) {
       console.error('Erro ao responder convite:', e);
       setError(e?.message || 'Não foi possível responder o convite.');
-      toast.error(e?.message || 'Não foi possível responder o convite.');
+      if (opts.onResult) opts.onResult(false, e?.message || 'Não foi possível responder o convite.');
+      else toast.error(e?.message || 'Não foi possível responder o convite.');
     } finally {
       setLoadingKey('');
     }

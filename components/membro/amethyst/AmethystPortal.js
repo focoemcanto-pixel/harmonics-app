@@ -27,7 +27,7 @@ export default function AmethystPortal({ dados, acoes }) {
     dadosRef.current = dados;
     const m = dados.member || {}; const chave = (m.id || 'anon') + ':' + (m.workspace_id || m.workspaceId || '');
     if (!estados.has(chave)) estados.set(chave, null);
-    const core = createRealCore(dados, { responder: (item, a) => acoesRef.current.responder?.(item, a) }, typeof localStorage !== 'undefined' ? localStorage : null, estados.get(chave));
+    const core = createRealCore(dados, { responder: (item, a) => acoesRef.current.responder?.(item, a, (ok, msg) => { const L = window.LAB && window.LAB.L; if (!L) return; L.aviso(msg); if (!ok) L.atualiza(); }) }, typeof localStorage !== 'undefined' ? localStorage : null, estados.get(chave));
     estados.set(chave, core.S());
     window.__AM_CORE = core;
     if (pronto.current && window.LAB) window.LAB.L.atualiza();

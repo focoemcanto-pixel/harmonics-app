@@ -1452,6 +1452,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     referencia: (item, rowId, liga) => { if (liga) openRepertoire(item, { autoplay: true, startItemId: rowId, openModal: false, source: 'amethyst_referencia' }); else pause(); },
     fechaReferencia: () => handleClosePlayerSession(),
     sair: () => { void handleLogout(); },
+    sessao: async () => (supabase && !isMemberPanelDemoGuide ? (await supabase.auth.getSession()).data.session : null),
     disponibilidade: () => setAmDisponibilidade(document.getElementById('app')?.dataset.tema || 'escuro'),
   }; });
   // objeto estável: o portal lê sempre a versão mais nova das funções

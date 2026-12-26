@@ -10,6 +10,13 @@ import { useGlobalPlayerControls } from '@/components/player/GlobalPlayerProvide
 import { supabase } from '@/lib/supabase';
 import { clearLiveCheckpoint, clearLiveResume, isMemberStandalone, restoreLiveCheckpoint } from '@/lib/membro/live-resume.mjs';
 import { clearLiveSeeds } from '@/lib/membro/live-prefetch.mjs';
+import { bestPack, liveOffline } from '@/lib/membro/live-offline.mjs';
+
+// A sessão do login fica guardada até a pessoa sair. Sem rede e com o acesso vencido, a biblioteca informa "sem sessão"
+// mesmo com ela guardada; nesse caso vale a última conta confirmada neste aparelho, só para ler o que está guardado.
+const hasStoredSession = () => /(?:^|;\s*)sb-[^=;]*-auth-token/.test(document.cookie);
+const localDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date());
+const OFFLINE_WAIT_MS = 2500;
 
 function MemberWorkspace({ eventId, prepare }) {
   const [lastEventId, setLastEventId] = useState(eventId);
@@ -29,13 +36,36 @@ function MemberWorkspace({ eventId, prepare }) {
 
   useEffect(() => {
     if (!supabase) return;
+    let alive = true;
+    const openStored = async () => {
+      if (!alive || identity.current !== undefined || !hasStoredSession()) return false;
+      const owner = await liveOffline.owner();
+      if (!alive || !owner || identity.current !== undefined) return false;
+      const packs = await liveOffline.list(owner);
+      if (!alive || !packs.length || identity.current !== undefined) return false;
+      identity.current = owner;
+      if (window.location.pathname.replace(/\/$/, '') === '/membro') {
+        const resume = restoreLiveCheckpoint(owner) || bestPack(packs, localDay());
+        if (resume) window.history.replaceState(null, '', '/membro/live/' + encodeURIComponent(resume));
+      }
+      setUserId(owner);
+      return true;
+    };
+    const timer = setTimeout(() => { void openStored(); }, navigator.onLine === false ? 0 : OFFLINE_WAIT_MS);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const next = session?.user?.id ?? null;
       const previous = identity.current;
+      if (!next && event !== 'SIGNED_OUT' && hasStoredSession()) {
+        void openStored().then(opened => {
+          if (alive && !opened && identity.current === undefined) { identity.current = null; setUserId(null); }
+        });
+        return;
+      }
       if (next === previous) return;
       if (previous || event === 'SIGNED_OUT') {
         clearLiveResume();
         clearLiveSeeds();
+        void liveOffline.wipe();
         clearLiveCheckpoint();
         stopPlayer();
         scroll.current.clear();
@@ -43,13 +73,15 @@ function MemberWorkspace({ eventId, prepare }) {
       identity.current = next;
       setUserId(next);
     });
-    return () => subscription.unsubscribe();
+    return () => { alive = false; clearTimeout(timer); subscription.unsubscribe(); };
   }, []);
 
   useLayoutEffect(() => {
     if (restoredOnLaunch.current || userId === undefined) return;
     restoredOnLaunch.current = true;
-    if (!userId || eventId || window.location.search || window.location.hash || !isMemberStandalone()) return;
+    // O app instalado abre em /membro?source=pwa: essa marca não impede retomar o Live.
+    const search = window.location.search;
+    if (!userId || eventId || (search && search !== '?source=pwa') || window.location.hash || !isMemberStandalone()) return;
     const resume = restoreLiveCheckpoint(userId);
     if (resume) window.history.replaceState(null, '', '/membro/live/' + encodeURIComponent(resume));
   }, [userId, eventId]);

@@ -181,6 +181,8 @@ export function AuthProvider({ children }) {
         }
 
         if (event === 'SIGNED_OUT' && !session?.user) {
+          // Sair por qualquer tela apaga também o que o Live guardou neste aparelho.
+          if (typeof indexedDB !== 'undefined') void import('@/lib/membro/live-offline.mjs').then((m) => m.liveOffline.wipe()).catch(() => {});
           setSessionEndReason(manualSignOutRef.current ? 'manual' : 'expired');
           manualSignOutRef.current = false;
         }

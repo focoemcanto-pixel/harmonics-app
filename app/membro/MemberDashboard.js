@@ -28,6 +28,7 @@ import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 import AmethystPortal from '../../components/membro/amethyst/AmethystPortal';
 import { MemberNavigation } from '../../components/membro/MemberLink';
 import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs';
+import { offlineCandidates, syncOffline } from '@/lib/membro/live-offline.mjs';
 import MemberAvailability from '../../components/membro/MemberAvailability';
 import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
@@ -1450,6 +1451,27 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     const t = setTimeout(ler, 2500); const iv = setInterval(ler, 4 * 60 * 1000); document.addEventListener('visibilitychange', ler);
     return () => { clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', ler); };
   }, [routeActive, member?.id, amLiveAlvo, amLerLive]);
+  // Live sem internet: com o portal aberto e em silêncio, guarda os próximos eventos do membro e envia o que ficou pendente.
+  const amOfflineIds = useMemo(() => offlineCandidates(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())).join(','), [agendaItems]);
+  useEffect(() => {
+    if (!routeActive || !member?.id || loadingData || isMemberPanelDemoGuide || !supabase) return undefined;
+    let vivo = true; let ocupado = false;
+    const guardar = async () => {
+      if (!vivo || ocupado || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+      ocupado = true;
+      try {
+        const sessao = async () => (await supabase.auth.getSession()).data.session;
+        const userId = (await sessao())?.user?.id; if (!vivo || !userId || userId !== resolvedUserIdRef.current) return;
+        await syncOffline({ userId, eventIds: amOfflineIds ? amOfflineIds.split(',') : [], today: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date()), getSession: sessao, active: () => vivo && resolvedUserIdRef.current === userId });
+        // A página do membro (sem dados de ninguém) e os arquivos em uso, para o app abrir sem rede.
+        const arquivos = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin + '/_next/static/'));
+        navigator.serviceWorker?.controller?.postMessage({ guardarMembro: [...new Set(arquivos)] });
+      } catch { /* o portal com rede não depende disso */ } finally { ocupado = false; }
+    };
+    const t = setTimeout(guardar, 6000); const iv = setInterval(guardar, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', guardar); window.addEventListener('online', guardar);
+    return () => { vivo = false; clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', guardar); window.removeEventListener('online', guardar); };
+  }, [routeActive, member?.id, loadingData, isMemberPanelDemoGuide, amOfflineIds]);
   const amAcoesRef = useRef({});
   useLayoutEffect(() => { amAcoesRef.current = {
     responder: (item, acao, onResult) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined', { onResult }); },

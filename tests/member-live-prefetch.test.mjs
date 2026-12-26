@@ -57,7 +57,7 @@ test('candidato à pré-leitura: próximo evento próprio confirmado, nunca canc
 test('Live usa a semente no primeiro quadro; o painel entra pelo portal sem carga de rota; troca de conta esvazia', () => {
   const ler = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   const liveSrc = ler('components/membro/MemberLive.js');
-  assert.ok(liveSrc.includes('const seed=takeLiveSeed(userId,id);if(seed&&!confirmed.current)accept(seed);'));
+  assert.ok(liveSrc.includes('const seed=takeLiveSeed(userId,id);if(seed&&!confirmed.current)accept(seed,{stored:true});'));
   const painel = ler('app/membro/MemberDashboard.js');
   assert.ok(painel.includes('navigateMember(href)') && !painel.includes("live: (item) => router.push('/membro/live/'"));
   assert.ok(ler('components/membro/MemberRouteShell.js').includes('clearLiveSeeds();'));

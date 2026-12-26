@@ -376,7 +376,7 @@
 .hx-capa strong,.hx-capa small{position:relative;z-index:2;font-size:20px;line-height:1.12;font-weight:600;overflow-wrap:anywhere}.hx-capa small{font-size:15px;font-weight:500;text-shadow:0 1px 3px #000}
 .hx-palcos details[open] .hx-palco{max-width:250px;margin-inline:auto}.hx-palcos details[open] summary{text-align:center}
 .hx-indice>summary small{margin-left:auto;margin-right:10px;font-size:15px;font-weight:400;color:var(--t2)}
-body:has(.hx-admin) .pointer-events-auto.bg-red-500{background:#b3261e}
+body:has(.hx-admin) .pointer-events-auto.bg-red-500{background:#b3261e}body:has(.hx-admin) .pointer-events-auto.bg-emerald-500{background:#1f6f48}
 @media(max-width:480px){.hx-abas:has(>:nth-child(5)) button{padding-inline:4px;font-size:14px}}
 
 /* ===== Segunda leitura do Critic ===== */

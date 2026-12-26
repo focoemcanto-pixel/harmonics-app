@@ -1,0 +1,428 @@
+{
+ "artefato": "Portal do Membro 2.0 · Cortejo Amethyst",
+ "versao": "1798248271-da0b",
+ "fonte": "dos 2dade0e propostas/2026-12-25-hx-membro2/cortejo",
+ "arquivos": [
+  {
+   "de": "base7.css",
+   "para": "base7.css",
+   "sha256_original": "a5a053ebc48384ebae368311989a31625ded1461e2f2d6d3164a951180c8535b",
+   "sha256_final": "a5a053ebc48384ebae368311989a31625ded1461e2f2d6d3164a951180c8535b",
+   "ajustes": []
+  },
+  {
+   "de": "amethyst.css",
+   "para": "amethyst.css",
+   "sha256_original": "7a15891f4101209794b8db4ec4cebe6090938993282e75d7d0e3e4904c1f78fc",
+   "sha256_final": "3cb641a67963085e60822b88e9d7ab45d9374986cda24dfd3f8e5bda925e6b00",
+   "ajustes": [
+    {
+     "motivo": "caminho: pôster desfocado do fundo (o caminho relativo do artefato dava 404 a cada abertura)",
+     "procurar": "url(quadros/poster-mini.jpg)",
+     "trocar": "url(poster-mini.jpg)",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "comum3.js",
+   "para": "comum3.js",
+   "sha256_original": "44f58b69663554a72be7921c9d0548e3adeb6330046cda6ab2f2d7e9ad58e87a",
+   "sha256_final": "44f58b69663554a72be7921c9d0548e3adeb6330046cda6ab2f2d7e9ad58e87a",
+   "ajustes": []
+  },
+  {
+   "de": "amethyst.js",
+   "para": "amethyst.js",
+   "sha256_original": "1149d0671254314fe07179d9e7ba745657837b4cfc7edbbeda636c93e28936a2",
+   "sha256_final": "4f2383833f85e65fc1bbdf6ed836c8978c50b5490645a43e4184364a35d51b1b",
+   "ajustes": [
+    {
+     "motivo": "caminho: quadros servidos em /membro/cortejo/",
+     "procurar": "`quadros/q${",
+     "trocar": "`/membro/cortejo/q${",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "caminho: pôster e cena neutra",
+     "procurar": "src=\"quadros/",
+     "trocar": "src=\"/membro/cortejo/",
+     "ocorrencias": 2
+    },
+    {
+     "motivo": "memória (teto 48 MB): janela de 6 quadros em vez de 7",
+     "procurar": "const JAN = 7;",
+     "trocar": "const JAN = 6;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória (teto 48 MB): decodifica a 616×924",
+     "procurar": "resizeWidth: 630, resizeHeight: 945",
+     "trocar": "resizeWidth: 616, resizeHeight: 924",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória: guarda o conjunto desejado atual",
+     "procurar": "c.img.forEach((im, i) => { if (im && !quer.has(i))",
+     "trocar": "this.quer = quer; c.img.forEach((im, i) => { if (im && !quer.has(i))",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "memória: quadro que chega fora do conjunto é liberado na hora",
+     "procurar": ".then((im) => { c.img[i] = im;",
+     "trocar": ".then((im) => { if (!this.quer || !this.quer.has(i) || c.img[i]) { im.close && im.close(); return; } c.img[i] = im;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: sino abre as notificações reais",
+     "procurar": "data-a=\"simula\" data-t=\"Notificações\"",
+     "trocar": "data-a=\"notificacoes\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "cena: mede o corredor quando ele aparece ou muda de tamanho (Home desenhada escondida nascia com 0 px e a cena não aparecia)",
+     "procurar": "const dpr = Math.min(2, devicePixelRatio || 1); const r = sec.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);",
+     "trocar": "let pxPorDia = 130; const mede = () => { const r = sec.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return; pxPorDia = r.width * .34; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; this.desenha(); } };\n    cv.width = cv.height = 0; mede(); if (c.ro) c.ro.disconnect(); c.ro = new ResizeObserver(mede); c.ro.observe(sec);",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "cena: largura do arraste acompanha a medida",
+     "procurar": "let x0 = 0, p0 = 0, mov = false, id = null; const pxPorDia = r.width * .34;",
+     "trocar": "let x0 = 0, p0 = 0, mov = false, id = null;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "cena: sem área visível não desenha",
+     "procurar": "const W = cv.width, H = cv.height; const f =",
+     "trocar": "const W = cv.width, H = cv.height; if (!W || !H) return; const f =",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: na sincronização de dados a cena fica montada; só os blocos que mudaram são trocados",
+     "procurar": "  depois(L, t, s) { if (t === 'home') {",
+     "trocar": "  // (porte) sincronização de dados com a Home aberta: a cena continua montada (mesmo canvas, mesmos quadros, sem fade e sem\n  // remontar o arraste). Compara o HTML novo com o da última renderização e troca só os blocos que mudaram.\n  mantem(L, t, s, ant, html) {\n    if (t !== 'home' || !ant) return false; const sec = L.$('.am-cortejo', s); const c = this.cena; if (!sec || !c.cv || !sec.contains(c.cv)) return false;\n    const A = document.createElement('template'), B = document.createElement('template'); A.innerHTML = ant; B.innerHTML = html;\n    const a = [...A.content.children], b = [...B.content.children], v = [...s.children]; const iS = v.indexOf(sec);\n    if (a.length !== b.length || v.length !== b.length || !a[iS].matches('.am-cortejo') || !b[iS].matches('.am-cortejo')) return false;\n    const foco = document.activeElement; const tr = [];\n    const troca = (vv, aa, bb) => { if (!vv || !aa || !bb || aa.outerHTML === bb.outerHTML) return; let cam = null;\n      if (foco && vv.contains(foco)) { cam = []; for (let n = foco; n !== vv; n = n.parentElement) cam.unshift([...n.parentElement.children].indexOf(n)); }\n      vv.replaceWith(bb); tr.push(bb); if (cam) { let n = bb; for (const i of cam) n = n && n.children[i]; if (n && n.focus) n.focus({ preventScroll: true }); } };\n    v.forEach((vv, i) => { const aa = a[i], bb = b[i];\n      if (i === iS) { ['.am-quando', '.am-sem'].forEach((q) => troca(vv.querySelector(q), aa.querySelector(q), bb.querySelector(q))); vv.dataset.k = bb.dataset.k; vv.dataset.cena = bb.dataset.cena; vv.style.setProperty('--k', bb.dataset.k); return; }\n      if (aa.outerHTML === bb.outerHTML) return; const fv = [...vv.children], fa = [...aa.children], fb = [...bb.children];\n      if (fb.length && fv.length === fb.length && fa.length === fb.length && aa.cloneNode(false).outerHTML === bb.cloneNode(false).outerHTML) fv.forEach((f, j) => troca(f, fa[j], fb[j])); else troca(vv, aa, bb); });\n    tr.forEach((n) => { L.conta(n); const di = n.matches('[data-a-in=data]') ? n : n.querySelector('[data-a-in=data]'); if (di) di.addEventListener('change', (e) => { if (e.target.value) { e.stopPropagation(); this.escolhe(L, e.target.value); } }, true); });\n    const al = this.alvoDe(+sec.dataset.k); if (!c.arrasto && al !== c.alvo) { c.alvo = al; if (L.reduz()) c.pos = al; this.carregar(L); this.pede(); }\n    return true;\n  },\n  depois(L, t, s) { if (t === 'home') {",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "amethyst-abas.js",
+   "para": "amethyst-abas.js",
+   "sha256_original": "1e90e8bc75923cf72c13806a3705be86e27eba000269dc0a22f3ccf93031e47c",
+   "sha256_final": "74a601b91504eabfbd137a654211015ae63f2203afa41a31af2e38af82f95cf5",
+   "ajustes": [
+    {
+     "motivo": "caminho: violino e arco",
+     "procurar": "\"obj/",
+     "trocar": "\"/membro/cortejo/obj/",
+     "ocorrencias": 2
+    },
+    {
+     "motivo": "ação real: Montar/Editar abre a gestão real da escala",
+     "procurar": "data-a=\"simula\" data-t=\"Montar escala\"",
+     "trocar": "data-a=\"gerir-escala\" data-id=\"${o.id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: WhatsApp com o telefone real do músico",
+     "procurar": "href=\"#\" data-a=\"wa\" aria-label",
+     "trocar": "href=\"#\" data-a=\"wa\" data-tel=\"${esc(x.tel)}\" aria-label",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: a janela busca a equipe real ao abrir e não afirma \"sem escala\" antes da resposta",
+     "procurar": "function escala(L, id) {\n    const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length;\n    L.folha('Escala', `",
+     "trocar": "function escala(L, id, cg) {\n    const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length; const busca = !cg && window.__AM_ACOES && window.__AM_ACOES.equipe; const E = cg || (busca ? { lendo: 1 } : {}); const antes = JSON.stringify(eq);\n    const html = `",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: posição de cada pessoa na lista (mensagem pronta do WhatsApp)",
+     "procurar": "eq.map((x) => `<li>${L.ic(L.instr(x.funcao))}",
+     "trocar": "eq.map((x, i) => `<li>${L.ic(L.instr(x.funcao))}",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: WhatsApp sabe o evento e a pessoa",
+     "procurar": "data-tel=\"${esc(x.tel)}\" aria-label",
+     "trocar": "data-tel=\"${esc(x.tel)}\" data-id=\"${o.id}\" data-i=\"${i}\" aria-label",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: telefone vazio não deixa separador solto",
+     "procurar": "${esc(x.funcao)} · ${esc(x.tel)}",
+     "trocar": "${esc([x.funcao, x.tel].filter(Boolean).join(' · '))}",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: recusado e reserva com o nome certo",
+     "procurar": "${x.st === 'confirmado' ? 'Confirmado' : 'Pendente'}",
+     "trocar": "${{ confirmado: 'Confirmado', recusado: 'Recusado', reserva: 'Reserva' }[x.st] || 'Pendente'}",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: carregando e erro",
+     "procurar": ": '<p><b>Sem escala montada até o momento.</b>",
+     "trocar": ": E.lendo ? '<p role=\"status\">Buscando a equipe…</p>' : E.erro ? `<p role=\"alert\"><b>${esc(E.erro)}</b></p><button type=\"button\" class=\"bt-l f-w\" data-a=\"escala\" data-id=\"${o.id}\">Tentar de novo</button>` : '<p><b>Sem escala montada até o momento.</b>",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: Editar/Montar segue a permissão real de montar escala (como no portal atual), não a de ver alertas",
+     "procurar": "${L.C.gestor() ? `<button type=\"button\" class=\"bt-l f-w\" data-a=\"gerir-escala\"",
+     "trocar": "${L.C.montaEscala() && !(!n && (E.lendo || E.erro)) ? `<button type=\"button\" class=\"bt-l f-w\" data-a=\"gerir-escala\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "escala: atualiza a janela aberta sem reabrir",
+     "procurar": "${n ? 'Editar' : 'Montar'}</button>` : ''}`, 'am-folha');",
+     "trocar": "${n ? 'Editar' : 'Montar'}</button>` : ''}`; const F = L.$('.folha.am-folha');\n    if (cg && F) { [...F.children].slice(1).forEach((x) => x.remove()); F.insertAdjacentHTML('beforeend', html); } else { L.folha('Escala', html, 'am-folha'); L.$('.folha.am-folha').dataset.ev = id; }\n    if (busca) window.__AM_ACOES.equipe(id).then((r) => { const f = L.$('.folha.am-folha'); if (f && f.dataset.ev === id && (!n || r.erro || JSON.stringify(L.op(L.C.ev(id)).eq) !== antes)) { if (!r.erro || !L.op(L.C.ev(id)).eq.length) escala(L, id, r); else L.aviso(r.erro); } });",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "texto: a referência toca de verdade (não é simulada)",
+     "procurar": "Referência simulada · ",
+     "trocar": "Referência · ",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "sem painel de demonstração no app real",
+     "procurar": "<div class=\"am-sec\">${L.demo()}</div>",
+     "trocar": "",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "convite: o aviso de sucesso vem do servidor",
+     "procurar": "L.atualiza(); L.aviso(ok ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');",
+     "trocar": "L.atualiza();",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "lab7.js",
+   "para": "casca.js",
+   "sha256_original": "010d7b638295375c51db6eb15ae4575c0cf5f411afe25be0c604214d12e26561",
+   "sha256_final": "942a092f79cf998bb291705d8f82cc090ff8b3981d833dc256c434f6c5db2943",
+   "ajustes": [
+    {
+     "motivo": "caminho: fotos",
+     "procurar": "'fotos/'",
+     "trocar": "'/membro/cortejo/fotos/'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "dado real: funções do cadastro (Vocal Masculino, Tecladista, Percussão…) ganham o ícone certo; função desconhecida ou vazia usa a nota, não a bateria",
+     "procurar": "/voz|coro/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello/.test(n) ? 'cordas' : /piano|teclado/.test(n) ? 'piano' : /flauta|sax/.test(n) ? 'sopro' : 'bateria'",
+     "trocar": "/flauta|sax|trompete|trombone|clarinet|trompa|oboe/.test(n) ? 'sopro' : /voz|coro|vocal|cant|sopran|tenor|bariton|contralto/.test(n) ? 'voz' : /violao|guitarra|baixo|viol|cello|harpa|cavaqu|bandolim|ukulele/.test(n) ? 'cordas' : /piano|teclad|orgao/.test(n) ? 'piano' : /bateri|percuss|cajon|pandeiro|tambor/.test(n) ? 'bateria' : 'nota'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: guarda o HTML da última renderização de cada aba",
+     "procurar": "const sujo = new Set(); let primeira = true;",
+     "trocar": "const sujo = new Set(); let primeira = true; const fonte = {}; const sinc = new Set();",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: sincronização não redesenha aba igual nem remonta a cena",
+     "procurar": "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const top = s.scrollTop; s.innerHTML = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]()); s.dataset.on = '1';",
+     "trocar": "function render(t) { const s = $(`.aba[data-aba=\"${t}\"]`, app); if (!s) return; const html = D0()[t](L, M[t === 'escalas' ? 'agenda' : t]());\n    // (porte) sincronização de dados: aba com o mesmo HTML não é tocada; na Home a cena fica montada (DIR.mantem)\n    if (sinc.delete(t) && s.dataset.on && (fonte[t] === html || (D0().mantem && D0().mantem(L, t, s, fonte[t], html)))) { fonte[t] = html; sujo.delete(t); return; }\n    const top = s.scrollTop; s.innerHTML = html; fonte[t] = html; s.dataset.on = '1';",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: entrada própria para dados novos do servidor (sincroniza)",
+     "procurar": "function atualiza() { sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }",
+     "trocar": "function atualiza() { sinc.clear(); sujo.clear(); ABAS.forEach(([k]) => sujo.add(k)); render(aba()); contaConv(); }\n  // (porte) dados novos do servidor: marca as abas para conferir; só redesenha o que mudou de fato\n  function sincroniza() { ABAS.forEach(([k]) => { sujo.add(k); sinc.add(k); }); render(aba()); contaConv(); }",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "fluidez: sincroniza exposto ao portal",
+     "procurar": "const L = { render, atualiza, ",
+     "trocar": "const L = { render, atualiza, sincroniza, ",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app (não ao documento inteiro)",
+     "procurar": "document.addEventListener('submit'",
+     "trocar": "app.addEventListener('submit'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app",
+     "procurar": "document.addEventListener('change'",
+     "trocar": "app.addEventListener('change'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "eventos presos ao app",
+     "procurar": "document.addEventListener('click'",
+     "trocar": "app.addEventListener('click'",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "teclado só com o app na tela",
+     "procurar": "document.addEventListener('keydown', (e) => { if (e.key",
+     "trocar": "document.addEventListener('keydown', (e) => { if (!app.isConnected) return; if (e.key",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ações reais (rota, Live, WhatsApp, escala, PDF/player, notificações, sair, disponibilidade) passam por __AM_ACOES antes da simulação",
+     "procurar": "    if (D && D.acao && D.acao(k, a, L)) return;",
+     "trocar": "    if (D && D.acao && D.acao(k, a, L)) return;\n    if (window.__AM_ACOES && window.__AM_ACOES.trata(k, a, L)) return;",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "convite: o aviso de sucesso vem do servidor (não antes da resposta)",
+     "procurar": "atualiza(); aviso(k === 'aceitar' ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');",
+     "trocar": "atualiza();",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "traje: foto de referência aprovada no Admin (event_outfits); sem foto, a folha fica como no artefato",
+     "procurar": ".join('')}</div><h3>${esc(t.p.nome)}</h3><p><b>${t.tipo ===",
+     "trocar": ".join('')}</div>${['masculino', 'feminino'].filter((k) => (t.imagens || {})[k]).length ? `<div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px\">${['masculino', 'feminino'].filter((k) => t.imagens[k]).map((k) => `<img src=\"${esc(t.imagens[k])}\" alt=\"Referência de traje ${k}: ${esc(t.p.nome)}\" loading=\"lazy\" decoding=\"async\" style=\"display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 30%;border-radius:12px\">`).join('')}</div>` : ''}<h3>${esc(t.p.nome)}</h3><p><b>${t.tipo ===",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "traje: orientação feminina vem do cadastro",
+     "procurar": "<dd>Vestido, macacão, saia ou conjunto dentro da paleta</dd>",
+     "trocar": "<dd>${esc(t.p.nota || 'Vestido, macacão, saia ou conjunto dentro da paleta')}</dd>",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "sem painel de demonstração",
+     "procurar": "const demo = () => `",
+     "trocar": "const demo = () => ''; const demo0 = () => `",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "texto real: autor e data da nota da banda (o protótipo tinha um texto fictício fixo)",
+     "procurar": "<p class=\"f-peq\">Atualizada em 22/12 por Marques (fictício).</p>",
+     "trocar": "${o.e.notaEm ? `<p class=\"f-peq\">Atualizada em ${esc(String(o.e.notaEm).slice(8, 10) + \"/\" + String(o.e.notaEm).slice(5, 7))}${o.e.notaPor ? \" por \" + esc(o.e.notaPor) : \"\"}</p>` : \"\"}",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: player e PDF sabem de qual evento são",
+     "procurar": "data-a=\"simula\" data-t=\"Abrir player\"",
+     "trocar": "data-a=\"simula\" data-t=\"Abrir player\" data-id=\"${id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "ação real: player e PDF sabem de qual evento são",
+     "procurar": "data-a=\"simula\" data-t=\"Visualizar PDF\"",
+     "trocar": "data-a=\"simula\" data-t=\"Visualizar PDF\" data-id=\"${id}\"",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "âncora (#) de outra parte do app não desliga a direção única",
+     "procurar": "if ((DIR[n] ? n : null) !== S().d7) { C.set({ d7: DIR[n] ? n : null }); casca(); }",
+     "trocar": "if ((DIR[n] ? n : um) !== S().d7) { C.set({ d7: DIR[n] ? n : um }); casca(); }",
+     "ocorrencias": 1
+    }
+   ]
+  },
+  {
+   "de": "fotos/CREDITOS.md",
+   "para": "fotos/CREDITOS.md",
+   "sha256_original": "defb30c426b5d1ce0f1f2a449494c8621fc0712e26d83b1b25db98f56ece232c",
+   "sha256_final": "defb30c426b5d1ce0f1f2a449494c8621fc0712e26d83b1b25db98f56ece232c",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/campo.jpg",
+   "para": "fotos/campo.jpg",
+   "sha256_original": "827a91e7090099bfc44700b55ac377219262d728c98a7f8818981740fa3b2517",
+   "sha256_final": "827a91e7090099bfc44700b55ac377219262d728c98a7f8818981740fa3b2517",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/capela.jpg",
+   "para": "fotos/capela.jpg",
+   "sha256_original": "807eebf9a0514a28827eefb4d39dffa070c7fc931ac4c700f19b88392c3a425a",
+   "sha256_final": "807eebf9a0514a28827eefb4d39dffa070c7fc931ac4c700f19b88392c3a425a",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/casa.jpg",
+   "para": "fotos/casa.jpg",
+   "sha256_original": "28b225deac1fbd29e20654ea371c0e1bc5e031642ff4cac70593631963bd1a0e",
+   "sha256_final": "28b225deac1fbd29e20654ea371c0e1bc5e031642ff4cac70593631963bd1a0e",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/cordas.jpg",
+   "para": "fotos/cordas.jpg",
+   "sha256_original": "b8f0eb1182fbfc9299972f0f3d2ab4d9b814c42db00e273735d3bd453bb6aba5",
+   "sha256_final": "b8f0eb1182fbfc9299972f0f3d2ab4d9b814c42db00e273735d3bd453bb6aba5",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/igreja.jpg",
+   "para": "fotos/igreja.jpg",
+   "sha256_original": "1ce3e53f437f520af3d58d88909e4043fe4aaf0f2a426b4286e7d3e66a05e4b1",
+   "sha256_final": "1ce3e53f437f520af3d58d88909e4043fe4aaf0f2a426b4286e7d3e66a05e4b1",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/lago.jpg",
+   "para": "fotos/lago.jpg",
+   "sha256_original": "42f5ae29043a0ed59bcf7a5c813d63d08a9111092d262d0bb005709b5c789397",
+   "sha256_final": "42f5ae29043a0ed59bcf7a5c813d63d08a9111092d262d0bb005709b5c789397",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/lustre.jpg",
+   "para": "fotos/lustre.jpg",
+   "sha256_original": "fedc605ee34e8b8f122074ada2bf6a0b5060dabbd92699a4cad7555792aa37b6",
+   "sha256_final": "fedc605ee34e8b8f122074ada2bf6a0b5060dabbd92699a4cad7555792aa37b6",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/nave.jpg",
+   "para": "fotos/nave.jpg",
+   "sha256_original": "8457e7fc5d68f2dd6f226642d02480dd7af8ccd251b9b28609b64da4ca1e5d80",
+   "sha256_final": "8457e7fc5d68f2dd6f226642d02480dd7af8ccd251b9b28609b64da4ca1e5d80",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/neblina.jpg",
+   "para": "fotos/neblina.jpg",
+   "sha256_original": "f03d6705d9f6486cb01766c70747ca8582c918d7c2a5f7b2d5a405f5df0fa1ca",
+   "sha256_final": "f03d6705d9f6486cb01766c70747ca8582c918d7c2a5f7b2d5a405f5df0fa1ca",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/palco.jpg",
+   "para": "fotos/palco.jpg",
+   "sha256_original": "10f7e3439eac8c0f389998a5d8c1cf165f2cddb69ac4310e63015617cfec3564",
+   "sha256_final": "10f7e3439eac8c0f389998a5d8c1cf165f2cddb69ac4310e63015617cfec3564",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/piano.jpg",
+   "para": "fotos/piano.jpg",
+   "sha256_original": "b06a2e6bf58692d4586595a0dc738c7a02d43b8fdc2e3d202e98d7086bd8af55",
+   "sha256_final": "b06a2e6bf58692d4586595a0dc738c7a02d43b8fdc2e3d202e98d7086bd8af55",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/salao.jpg",
+   "para": "fotos/salao.jpg",
+   "sha256_original": "dceaff0dfa064e1525e6d23d02ad87a54cf2bc3349ea5fe9c147bdc50a6b8914",
+   "sha256_final": "dceaff0dfa064e1525e6d23d02ad87a54cf2bc3349ea5fe9c147bdc50a6b8914",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/vinhedo.jpg",
+   "para": "fotos/vinhedo.jpg",
+   "sha256_original": "4d182d8c1d6e9dcb669c44ffd04eaf49a01964362de4c59b773764ec1f017a35",
+   "sha256_final": "4d182d8c1d6e9dcb669c44ffd04eaf49a01964362de4c59b773764ec1f017a35",
+   "ajustes": []
+  },
+  {
+   "de": "fotos/violao.jpg",
+   "para": "fotos/violao.jpg",
+   "sha256_original": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
+   "sha256_final": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
+   "ajustes": []
+  }
+ ]
+}

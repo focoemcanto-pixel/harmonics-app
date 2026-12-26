@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { memberPerfStart, memberPerfEnd, memberPerfMark, shouldShowMemberStartup } from '@/lib/membro/startup-performance.mjs';
@@ -9,12 +9,14 @@ import { clearHomeSnapshot, getHomeStorage, isHomeSnapshotAuthorized, makeHomeSn
 import { MEMBER_EVENT_FIELDS } from '@/lib/membro/dashboard-fields.mjs';
 import { useMemberRealtime } from '@/lib/membro/use-member-realtime';
 import { supabase } from '../../lib/supabase';
-import MembroHomeTab from '../../components/membro/MembroHomeTab';
-import MembroEscalasTab from '../../components/membro/MembroEscalasTab';
+import CortejoHome from '../../components/membro/cortejo/CortejoHome';
+import CortejoSolicitacoes from '../../components/membro/cortejo/CortejoSolicitacoes';
+import CortejoAgenda from '../../components/membro/cortejo/CortejoAgenda';
+import CortejoRepertorios from '../../components/membro/cortejo/CortejoRepertorios';
 import MembroBottomNav from '../../components/membro/MembroBottomNav';
 import MiniPlayerBar from '../../components/membro/MiniPlayerBar';
 import MembroPlayerModal from '../../components/membro/MembroPlayerModal';
-import MemberStartupShell from '../../components/membro/MemberStartupShell';
+import MemberStartupShell, { MemberAnimatedStartup } from '../../components/membro/MemberStartupShell';
 import { canImportRepertoire } from '@/lib/repertorio/import-permissions.mjs';
 import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
 import { useAppToast } from '../../components/ui/ToastProvider';
@@ -22,9 +24,14 @@ import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerPro
 
 
 // Load core tabs before revealing the portal; defer only optional overlays.
-import MembroSolicitacoesTab from '../../components/membro/MembroSolicitacoesTab';
-import MembroRepertoriosTab from '../../components/membro/MembroRepertoriosTab';
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
+import AmethystPortal from '../../components/membro/amethyst/AmethystPortal';
+import { MemberNavigation } from '../../components/membro/MemberLink';
+import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs';
+import { offlineCandidates, syncOffline } from '@/lib/membro/live-offline.mjs';
+import MemberAvailability from '../../components/membro/MemberAvailability';
+import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
+import { signOutHere } from '@/lib/membro/local-session.mjs';
 const MembroEscalaModal = dynamic(() => import('../../components/membro/MembroEscalaModal'), { loading: MemberModalLoading });
 const MembroRepertorioResumoModal = dynamic(() => import('../../components/membro/MembroRepertorioResumoModal'), { loading: MemberModalLoading });
 const OnboardingTourOverlay = dynamic(() => import('../../components/onboarding/OnboardingTourOverlay'), { loading: () => null });
@@ -414,47 +421,7 @@ function DesktopNavButton({
 }
 
 function MemberBootScreen({ memberName = '' }) {
-  const firstName = String(memberName || '').split(' ')[0];
-  const message = firstName
-    ? 'Só um instante, ' + firstName + '. Estamos organizando seus eventos e repertórios.'
-    : 'Organizando seus eventos, escalas e repertórios para deixar tudo pronto.';
-
-  return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#050814] px-6 text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(124,58,237,.28),transparent_34%),radial-gradient(circle_at_50%_78%,rgba(59,130,246,.12),transparent_32%)]" />
-      <div className="absolute inset-0 opacity-40 [background-image:linear-gradient(rgba(255,255,255,.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.025)_1px,transparent_1px)] [background-size:34px_34px]" />
-
-      <div className="relative z-10 flex w-full max-w-[430px] flex-col items-center text-center">
-        <div className="relative flex h-28 w-28 items-center justify-center">
-          <div className="absolute inset-0 rounded-full border border-violet-400/20 bg-violet-500/10 blur-[1px]" />
-          <div className="absolute inset-2 animate-ping rounded-full border border-violet-400/10 [animation-duration:2.4s]" />
-          <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/10 bg-black shadow-[0_20px_55px_rgba(124,58,237,.28)]">
-            <span className="font-serif text-[38px] italic text-white">H</span>
-          </div>
-        </div>
-
-        <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-500/10 px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-violet-200">
-          Harmonics Member
-        </div>
-
-        <h1 className="mt-6 text-[30px] font-black tracking-[-0.05em] text-white">
-          Preparando sua agenda
-        </h1>
-        <p className="mt-3 max-w-[320px] text-[14px] font-semibold leading-6 text-white/55">
-          {message}
-        </p>
-
-        <div className="mt-8 h-1.5 w-44 overflow-hidden rounded-full bg-white/8">
-          <div className="h-full w-2/3 animate-pulse rounded-full bg-[linear-gradient(90deg,#7c3aed,#a78bfa,#7c3aed)] shadow-[0_0_20px_rgba(139,92,246,.65)]" />
-        </div>
-
-        <div className="mt-5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/35">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-300" />
-          Sincronizando painel
-        </div>
-      </div>
-    </div>
-  );
+  return <MemberAnimatedStartup memberName={memberName} />;
 }
 
 // Toda etapa assíncrona do portal termina: sucesso ou erro explícito, nunca carregamento infinito.
@@ -624,6 +591,7 @@ function MemberPanelDemoIntro({ demoEventId, demoItem, demoScale }) {
 export default function MemberDashboard({ routeActive = true } = {}) {
   const authBootstrappedRef = useRef(false);
   const router = useRouter();
+  const navigateMember = useContext(MemberNavigation);
   const searchParams = useSearchParams();
   const guide = String(searchParams?.get('guide') || '').trim().toLowerCase();
   const demoEventId = String(searchParams?.get('eventId') || '').trim();
@@ -690,6 +658,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     setVisitedTabs(previous => previous.has(tab) ? previous : new Set([...previous, tab]));
   }, [activeTab, routeActive]);
   const [loadingKey, setLoadingKey] = useState('');
+  const [agendaFocus, setAgendaFocus] = useState(null);
 
   const [isPlayerModalOpen, setIsPlayerModalOpen] = useState(false);
   const [isMiniPlayerVisible, setIsMiniPlayerVisible] = useState(false);
@@ -1436,6 +1405,108 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     setScaleModalOpen(true);
   }, [demoScaleRows]);
 
+  // ---- Portal do Membro 2.0 · Cortejo Amethyst: dados reais (já autorizados pelo servidor) e ações reais
+  const [amBloqueios, setAmBloqueios] = useState([]);
+  const [amDisponibilidade, setAmDisponibilidade] = useState(false);
+  const amWorkspaceId = member?.workspace_id || member?.workspaceId || dashboardWorkspaceId || '';
+  const loadAmBloqueios = useCallback(async () => {
+    if (!memberAvailabilityEnabled() || !amWorkspaceId || isMemberPanelDemoGuide) return;
+    try {
+      const { data } = await supabase.auth.getSession(); const token = data?.session?.access_token; if (!token) return;
+      const res = await fetch('/api/membro/availability?workspace=' + encodeURIComponent(amWorkspaceId), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) return; const result = await res.json().catch(() => ({}));
+      setAmBloqueios((result.blocks || []).map((b) => [b.start_date, b.end_date !== b.start_date ? b.end_date : '']));
+    } catch { /* sem rede: mantém a última lista */ }
+  }, [amWorkspaceId, isMemberPanelDemoGuide]);
+  useEffect(() => { void loadAmBloqueios(); }, [loadAmBloqueios]);
+  // trajes dos eventos que o membro pode ver; renova a cada 45 min porque o endereço das imagens vale 1 h
+  const [amTrajes, setAmTrajes] = useState([]);
+  useEffect(() => {
+    if (!member?.id || !amWorkspaceId || isMemberPanelDemoGuide || !supabase) return undefined;
+    let vivo = true, lidoEm = 0;
+    const ler = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lidoEm < 5 * 60 * 1000) return; lidoEm = Date.now();
+      try {
+        const { data } = await supabase.auth.getSession(); const token = data?.session?.access_token; if (!token) { lidoEm = 0; return; }
+        const res = await fetch('/api/membro/outfits?workspace=' + encodeURIComponent(amWorkspaceId), { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } });
+        const r = res.ok ? await res.json() : null; if (vivo && Array.isArray(r?.outfits)) setAmTrajes((antes) => (JSON.stringify(antes) === JSON.stringify(r.outfits) ? antes : r.outfits)); else if (!r) lidoEm = 0;
+      } catch { lidoEm = 0; /* sem rede: mantém os últimos */ }
+    };
+    void ler(); const iv = setInterval(ler, 45 * 60 * 1000); document.addEventListener('visibilitychange', ler);
+    return () => { vivo = false; clearInterval(iv); document.removeEventListener('visibilitychange', ler); setAmTrajes([]); };
+  }, [member?.id, amWorkspaceId, isMemberPanelDemoGuide]);
+  const amDados = useMemo(() => {
+    const snap = loadingData && homeSnapshot ? homeSnapshot.home : null;
+    return {
+      member: member ? { ...member, workspace_id: amWorkspaceId } : null,
+      agendaItems: snap?.agendaItems ?? agendaItems, repertorios: snap?.repertorios ?? repertorios,
+      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios, trajes: amTrajes,
+    };
+  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios, amTrajes]);
+  // Pré-leitura do Live do próximo evento do membro (só memória, mesma conta; leitura pura): a entrada quente abre o palco direto.
+  const amLerLive = useCallback((eventId) => prefetchLive({ eventId, getSession: async () => (supabase ? (await supabase.auth.getSession()).data.session : null) }), []);
+  const amLiveAlvo = useMemo(() => nextLiveCandidate(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())), [agendaItems]);
+  useEffect(() => {
+    if (!routeActive || !member?.id || !amLiveAlvo) return undefined;
+    const ler = () => { if (document.visibilityState === 'visible') void amLerLive(amLiveAlvo); };
+    const t = setTimeout(ler, 2500); const iv = setInterval(ler, 4 * 60 * 1000); document.addEventListener('visibilitychange', ler);
+    return () => { clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', ler); };
+  }, [routeActive, member?.id, amLiveAlvo, amLerLive]);
+  // Live sem internet: com o portal aberto e em silêncio, guarda os próximos eventos do membro e envia o que ficou pendente.
+  const amOfflineIds = useMemo(() => offlineCandidates(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())).join(','), [agendaItems]);
+  useEffect(() => {
+    if (!routeActive || !member?.id || loadingData || isMemberPanelDemoGuide || !supabase) return undefined;
+    let vivo = true; let ocupado = false;
+    const guardar = async () => {
+      if (!vivo || ocupado || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+      ocupado = true;
+      try {
+        const sessao = async () => (await supabase.auth.getSession()).data.session;
+        const userId = (await sessao())?.user?.id; if (!vivo || !userId || userId !== resolvedUserIdRef.current) return;
+        await syncOffline({ userId, eventIds: amOfflineIds ? amOfflineIds.split(',') : [], today: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date()), getSession: sessao, active: () => vivo && resolvedUserIdRef.current === userId });
+        // A página do membro (sem dados de ninguém) e os arquivos em uso, para o app abrir sem rede.
+        const arquivos = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin + '/_next/static/'));
+        navigator.serviceWorker?.controller?.postMessage({ guardarMembro: [...new Set(arquivos)] });
+      } catch { /* o portal com rede não depende disso */ } finally { ocupado = false; }
+    };
+    const t = setTimeout(guardar, 6000); const iv = setInterval(guardar, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', guardar); window.addEventListener('online', guardar);
+    return () => { vivo = false; clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', guardar); window.removeEventListener('online', guardar); };
+  }, [routeActive, member?.id, loadingData, isMemberPanelDemoGuide, amOfflineIds]);
+  const amAcoesRef = useRef({});
+  useLayoutEffect(() => { amAcoesRef.current = {
+    responder: (item, acao, onResult) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined', { onResult }); },
+    rota: (item) => openMaps(item),
+    // Live pela navegação interna do portal (pushState): o painel continua montado e não há carga de rota nem tela de abertura.
+    // router.push fazia o Next recarregar a rota e mostrar "Preparando…" a cada entrada. Se este Live ainda não foi pré-lido,
+    // espera a leitura por até 1,2 s para o palco já abrir pronto; passou disso, entra assim mesmo.
+    live: (item) => {
+      const href = '/membro/live/' + encodeURIComponent(item.eventId); if (!navigateMember) { router.push(href); return; }
+      let foi = false; const vai = () => { if (foi) return; foi = true; navigateMember(href); };
+      const t = setTimeout(vai, 1200); void amLerLive(item.eventId).finally(() => { clearTimeout(t); vai(); });
+    },
+    gerirEscala: (item) => handleOpenScale(item),
+    equipe: async (item) => {
+      const eventId = String(item.eventId); const guarda = (rows) => setDemoScaleRows((old) => [...old.filter((row) => String(row.event_id) !== eventId), ...rows]);
+      const controle = new AbortController(); const prazo = setTimeout(() => controle.abort(), 8000);
+      try {
+        const r = await fetch('/api/membro/escala/by-client?eventId=' + encodeURIComponent(eventId), { cache: 'no-store', signal: controle.signal, headers: amWorkspaceId ? { 'x-workspace-id': String(amWorkspaceId) } : undefined });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j?.ok || j.event?.id !== eventId || !Array.isArray(j.musicians)) { if ([401, 403, 404].includes(r.status)) guarda([]); throw Object.assign(new Error(j?.error || 'Não foi possível confirmar a escala.'), { status: r.status }); }
+        guarda(j.musicians); return j.musicians;
+      } finally { clearTimeout(prazo); }
+    },
+    player: (item) => openRepertoire(item, { autoplay: false, source: 'amethyst_repertorio' }),
+    pdf: (item) => openPdf(item),
+    referencia: (item, rowId, liga) => { if (liga) openRepertoire(item, { autoplay: true, startItemId: rowId, openModal: false, source: 'amethyst_referencia' }); else pause(); },
+    fechaReferencia: () => handleClosePlayerSession(),
+    sair: () => { void handleLogout(); },
+    sessao: async () => (supabase && !isMemberPanelDemoGuide ? (await supabase.auth.getSession()).data.session : null),
+    disponibilidade: () => setAmDisponibilidade(document.getElementById('app')?.dataset.tema || 'escuro'),
+  }; });
+  // objeto estável: o portal lê sempre a versão mais nova das funções
+  const amAcoes = useMemo(() => new Proxy({}, { get: (_, k) => amAcoesRef.current[k] }), []);
+
   useEffect(() => {
     if (activeTab !== 'home') pendingHomeDetail.current = null;
     if (loadingData || !pendingHomeDetail.current) return;
@@ -1586,7 +1657,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     resolvedUserIdRef.current = null;
     try {
       // Só esta sessão: sair do portal do membro não derruba o acesso administrativo em outros aparelhos.
-      await supabase.auth.signOut({ scope: 'local' });
+      // Apaga o que o Live guardou antes de falar com o servidor; sem rede, a sessão guardada também sai daqui
+      // e a casca recarrega do zero (fica em cache), para nada da conta seguir na memória.
+      if (!await signOutHere(supabase.auth, { scope: 'local' })) window.location.replace('/membro');
     } catch (e) {
       console.error('Erro ao sair:', e);
     } finally {
@@ -1615,7 +1688,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     }
   }
 
-  async function updateInviteStatus(item, nextStatus) {
+  // opts.onResult (portal Amethyst): o resultado aparece no aviso do próprio artefato, no lugar do toast do app
+  async function updateInviteStatus(item, nextStatus, opts = {}) {
     const key = `${item.id}:${nextStatus === 'confirmed' ? 'accept' : 'decline'}`;
 
     try {
@@ -1646,8 +1720,10 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
       await loadDashboardData(member);
 
-      if (nextStatus === 'confirmed') {
+      if (opts.onResult) opts.onResult(true, nextStatus === 'confirmed' ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');
+      else if (nextStatus === 'confirmed') {
         toast.success('Convite aceito com sucesso.');
+        setAgendaFocus(item.eventId || null);
         setActiveTab('escalas');
       } else {
         toast.info('Convite recusado com sucesso.');
@@ -1655,7 +1731,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     } catch (e) {
       console.error('Erro ao responder convite:', e);
       setError(e?.message || 'Não foi possível responder o convite.');
-      toast.error(e?.message || 'Não foi possível responder o convite.');
+      if (opts.onResult) opts.onResult(false, e?.message || 'Não foi possível responder o convite.');
+      else toast.error(e?.message || 'Não foi possível responder o convite.');
     } finally {
       setLoadingKey('');
     }
@@ -1851,6 +1928,10 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     return <MemberStartupShell />;
   }
 
+  // Portal do Membro 2.0 · Cortejo Amethyst (porte literal do artefato aprovado). O guia de demonstração do painel
+  // continua no desenho anterior, porque o tour aponta para aqueles elementos.
+  const amethystLiteral = !isMemberPanelDemoGuide;
+
   if (!member) {
     return (
       <div>
@@ -1873,8 +1954,22 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     return <MemberBootError message={bootError} onRetry={() => loadDashboardData(member)} onLogout={handleLogout} />;
   }
 
+  // O portal literal fica FORA de .am-root: as regras do primeiro porte (cortejo.css, mesmas classes am-*) só valem dentro
+  // dela. No modo literal a .am-root não gera caixa (display: contents) e só entrega cor e variáveis às folhas e modais.
   return (
-    <div className="min-h-screen bg-[#050814] text-white">
+    <>
+    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} /> : null}
+    <div className={amethystLiteral ? 'am-root text-white' : 'am-root min-h-screen text-white'} data-tema="escuro" style={amethystLiteral ? { display: 'contents' } : undefined}>
+      {amethystLiteral ? (<>
+        {amDisponibilidade ? (
+          <div className="amethyst" data-tema={amDisponibilidade} style={{ display: 'contents' }}><div className="veu" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setAmDisponibilidade(false); void loadAmBloqueios(); } }}>
+            <section className="folha am-folha" role="dialog" aria-modal="true" aria-label="Minha disponibilidade">
+              <header><h2>Minha disponibilidade</h2><button type="button" className="fx" aria-label="Fechar" onClick={() => { setAmDisponibilidade(false); void loadAmBloqueios(); }}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
+              <MemberAvailability key={String(member?.id) + '|' + amWorkspaceId} workspaceId={amWorkspaceId} />
+            </section>
+          </div></div>
+        ) : null}
+      </>) : (<>
       <div className="mx-auto flex min-h-screen w-full max-w-[1560px] gap-0 xl:px-4 xl:py-4">
         <aside className="hidden xl:flex xl:w-[320px] xl:flex-col">
           <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col overflow-hidden rounded-[34px] border border-white/10 bg-[linear-gradient(180deg,rgba(17,24,39,0.92),rgba(9,12,24,0.96))] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
@@ -2024,7 +2119,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {(!loadingData || homeSnapshot) && visitedTabs.has('home') ? (
                 <div hidden={activeTab !== 'home'}>
-                <MembroHomeTab
+                <CortejoHome
                   resumo={homeSnapshot?.home.resumo ?? resumo}
                   syncStatus={realtimeStatus}
                   member={member}
@@ -2044,7 +2139,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('pendentes') ? (
                 <div hidden={activeTab !== 'pendentes'}>
-                <MembroSolicitacoesTab
+                <CortejoSolicitacoes
                   pendentes={pendentes}
                   onAccept={(item) => updateInviteStatus(item, 'confirmed')}
                   onDecline={(item) => updateInviteStatus(item, 'declined')}
@@ -2055,9 +2150,11 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('escalas') ? (
                 <div hidden={activeTab !== 'escalas'}>
-                <MembroEscalasTab
+                <CortejoAgenda
   member={member}
   confirmados={agendaItems}
+  active={activeTab === 'escalas'}
+  focusEventId={agendaFocus}
   scaleRows={demoScaleRows}
   onOpenRepertoire={handleOpenRepertoireSummary}
   onOpenMaps={openMaps}
@@ -2068,8 +2165,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
               {!loadingData && visitedTabs.has('repertorios') ? (
                 <div hidden={activeTab !== 'repertorios'}>
-                <MembroRepertoriosTab
+                <CortejoRepertorios
                   repertorios={repertorios}
+                  active={activeTab === 'repertorios'}
                   onOpenRepertoire={handleOpenRepertoireSummary}
                 />
                 </div>
@@ -2102,6 +2200,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
           pendingCount={resumo?.pendentes || 0}
         />
       </div>
+      </>)}
 
       {(scaleModalOpen || scaleModalMounted) && <MembroEscalaModal
         open={routeActive && scaleModalOpen}
@@ -2224,5 +2323,6 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       />
 
     </div>
+    </>
   );
 }

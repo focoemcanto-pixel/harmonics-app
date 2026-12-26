@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Building2, CircleUser, Compass, CreditCard, Plug, ShieldCheck, Users } from 'lucide-react';
+import { Building2, CircleUser, Compass, CreditCard, Plug, ShieldCheck, Shirt, Users } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import useWorkspaceMe from '@/hooks/useWorkspaceMe';
 import useCurrentWorkspace from '@/hooks/useCurrentWorkspace';
@@ -14,6 +14,7 @@ const ITENS = [
   { chave: 'workspace', title: 'Workspace', icone: Building2, href: '/settings/workspace', description: 'Nome, identidade e suporte' },
   { chave: 'onboarding', title: 'Onboarding', icone: Compass, href: '/settings/onboarding', description: 'Primeiros passos e progresso' },
   { chave: 'equipe', title: 'Equipe', icone: Users, href: '/configuracoes/equipe', description: 'Convites, cargos e permissões' },
+  { chave: 'trajes', title: 'Trajes', icone: Shirt, href: '/configuracoes/trajes', description: 'Combinações, peças e fotos' },
   { chave: 'assinatura', title: 'Assinatura', icone: CreditCard, href: '/settings/billing', description: 'Plano, cobrança e situação' },
   { chave: 'seguranca', title: 'Segurança', icone: ShieldCheck, href: '/settings/security', description: 'Sessões, auditoria e proteção' },
   { chave: 'integracoes', title: 'Integrações', icone: Plug, href: '/settings/integrations', description: 'WhatsApp e canais de envio' },

@@ -2,3 +2,8 @@
 # https://opennext.js.org/cloudflare/caching#static-assets-caching
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
+
+# Cena do Portal do Membro (arte pública, sem dados de conta): reabrir não baixa de novo os quadros.
+# Nomes sem hash: ao trocar a arte, trocar a pasta (ex.: /membro/cortejo2/) para não servir quadro velho.
+/membro/cortejo/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=86400

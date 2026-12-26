@@ -2,7 +2,8 @@
  * - Cacheia apenas assets imutáveis com hash (/_next/static/*) e ícones: carregamento rápido
  *   em visitas seguintes e app instalável.
  * - NUNCA cacheia HTML do servidor, /api ou dados de workspace (sem risco de mostrar dados de outra conta).
- *   As únicas páginas guardadas são estáticas e sem dados: a página offline e a casca da abertura.
+ *   As únicas páginas guardadas são estáticas e sem dados: a página offline, a casca da abertura e a página do membro
+ *   (pedida sem login; os dados do Live sem rede ficam cifrados por conta, fora daqui: lib/membro/live-offline.mjs).
  * - Atualização: cada versão nova assume imediatamente e apaga caches antigos.
  */
 const CACHE = 'harmonics-static-v1';
@@ -68,7 +69,32 @@ function iniciarHoje(event, url) {
   return id;
 }
 
+// Página do membro para abrir sem rede. É estática e pedida SEM credenciais: não tem dados de nenhuma conta.
+const MEMBRO = '/membro';
+const ehMembro = (caminho) => /^\/membro(?:\/live\/[^/]+)?\/?$/.test(caminho);
+let guardando = null;
+async function guardarMembro(extras) {
+  const cache = await caches.open(CACHE);
+  const resposta = await fetch(MEMBRO, { cache: 'reload', credentials: 'omit' });
+  if (!resposta.ok || !/text\/html/.test(resposta.headers.get('Content-Type') || '')) return;
+  const html = await resposta.text();
+  const citados = html.match(/\/_next\/static\/[^"'\\\s)]+/g) || [];
+  const urls = [...new Set([...citados, ...extras].map((u) => new URL(u, self.location.origin)).filter((u) => u.origin === self.location.origin && u.pathname.startsWith('/_next/static/')).map((u) => u.href))].slice(0, 300);
+  for (const url of urls) {
+    if (await cache.match(url)) continue;
+    const r = await fetch(url).catch(() => null);
+    if (!r || !r.ok) return; // só troca a página guardada quando todos os arquivos dela já estão aqui
+    await cache.put(url, r);
+  }
+  await cache.put(MEMBRO, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+}
+
 self.addEventListener('message', (event) => {
+  if (event.data && Array.isArray(event.data.guardarMembro)) {
+    guardando ||= guardarMembro(event.data.guardarMembro.filter((u) => typeof u === 'string')).catch(() => {}).finally(() => { guardando = null; });
+    event.waitUntil?.(guardando);
+    return;
+  }
   const id = event.data && event.data.hxab;
   if (typeof id !== 'string' || !event.source) return;
   const item = emTransito.get(id);
@@ -92,6 +118,15 @@ async function navegar(event, request, url) {
         const html = (await casca.text()).replace('<head>', `<head><meta name="hxab" content="${marcador}">`);
         return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
+    }
+  }
+  if (ehMembro(url.pathname)) {
+    const guardada = await caches.match(MEMBRO);
+    if (guardada) {
+      // Rede ruim de salão: espera 4 s pela página nova; passou disso, abre a guardada.
+      const rede = fetch(request).catch(() => null);
+      const prazo = new Promise((ok) => setTimeout(() => ok(null), 4000));
+      return (await Promise.race([rede, prazo])) || guardada;
     }
   }
   try {

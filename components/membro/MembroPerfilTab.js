@@ -118,16 +118,29 @@ function Panel({Icon,title,subtitle,children}){
 function Info({label,value}){
   return <div><p className="text-[11px] font-medium uppercase tracking-wide text-white/50">{label}</p><p className="mt-1 break-words text-sm font-semibold text-white">{value||'Não informado'}</p></div>;
 }
+const MONTH_NAMES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+// Trajetória como teclado: uma tecla por mês (dois manuais de 6), altura do traço = eventos anteriores confirmados.
+function Piano({months,max,year,sel,onSel}){
+  const total=months.reduce((a,b)=>a+b,0);
+  return <div className="mt-4">
+    {[0,6].map(start=><div key={start} className="am-tec" role="group" aria-label={'Meses de '+MONTH_NAMES[start]+' a '+MONTH_NAMES[start+5]+' de '+year}>
+      <span className="am-pretas" aria-hidden="true">{[0,1,3,4].map(i=><i key={i} style={{'--i':i}}/>)}</span>
+      {months.slice(start,start+6).map((v,j)=>{const m=start+j;return <button key={m} type="button" aria-pressed={sel===m} onClick={()=>onSel(m)} aria-label={MONTH_NAMES[m]+' de '+year+': '+v+' evento'+(v===1?'':'s')} style={{'--v':(v/max).toFixed(3)}}><i aria-hidden="true"/><b>{v}</b><small>{MONTH_NAMES[m]}</small></button>;})}
+    </div>)}
+    <p className="am-tecr" aria-live="polite">{sel===null?<><b>{total}</b> eventos anteriores em {year}. Toque num mês para ver o histórico.</>:<><b>{months[sel]}</b> em {MONTH_NAMES[sel]} de {year}.</>}</p>
+  </div>;
+}
 export default function MembroPerfilTab({member,workspaceId,events=[],repertorios=[],scaleRows=[],onLogout,onGoAgenda,onGoPendentes,onGoRepertoire}){
   const [historyOpen,setHistoryOpen]=useState(false);
   const [historyLimit,setHistoryLimit]=useState(12);
+  const [pianoMonth,setPianoMonth]=useState(null);
   const model=useMemo(()=>buildMemberProfile({member,events,repertorios,scaleRows}),[member,events,repertorios,scaleRows]);
   const max=Math.max(1,...model.months);
   const support=resolveSupportWhatsAppConfig();
   const canShowSupport=workspaceId==='f36dcd9b-22a9-487a-bf2e-691d17bd6294';
   const role=member?.tag||'Membro';
-  return <section className="space-y-5">
-    <header><p className="text-[11px] font-bold uppercase tracking-[.14em] text-violet-200/65">Harmonics Member</p><h1 className="mt-1 text-[28px] font-black tracking-tight text-white">Meu perfil</h1><p className="mt-1 text-sm text-white/55">Sua identidade e trajetória na equipe.</p></header>
+  return <section className="am-pad am-aba space-y-5">
+    <header className="am-cab"><p className="am-sob">Perfil</p><h1>Meu perfil</h1><p>Sua identidade e trajetória na equipe.</p></header>
     <div className="rounded-[26px] border border-violet-300/20 bg-[linear-gradient(145deg,#30204b_0%,#1e162e_60%,#171124_100%)] p-4 sm:p-5">
       <div className="flex items-start gap-4">
         <ProfilePhoto key={String(member?.id)+'|'+workspaceId} name={member?.name} workspaceId={workspaceId}/>
@@ -141,14 +154,12 @@ export default function MembroPerfilTab({member,workspaceId,events=[],repertorio
     <section className="space-y-3"><h2 className="text-base font-black text-white">Minha trajetória</h2>
       <div className={card+' p-4'}>
         <div className="flex items-center justify-between"><div><p className="text-xs text-white/60">Eventos anteriores em {model.year}</p><p className="mt-1 text-2xl font-black text-white">{model.yearCount} <span className="text-base font-medium text-violet-200">eventos</span></p></div><CalendarCheck size={29} className="text-violet-300"/></div>
-        <div className="mt-4 grid grid-cols-12 gap-1.5" role="img" aria-label={'Eventos anteriores por mês: '+model.months.join(', ')}>
-          {model.months.map((v,i)=><div key={i} className="flex min-w-0 flex-col items-center gap-1"><div className="flex h-[65px] w-full items-end"><div title={String(v)} style={{height:(v?Math.max(5,Math.round(v/max*65)):2)+'px'}} className={'w-full rounded-t-md '+(v?'bg-violet-400/85':'bg-white/10')}/></div><span className="text-[10px] text-white/50">{months[i]}</span></div>)}
-        </div>
-        <p className="mt-3 text-[11px] leading-4 text-white/45">Histórico de escalas confirmadas em datas anteriores; não comprova presença.</p>
+        <Piano months={model.months} max={max} year={model.year} sel={pianoMonth} onSel={m=>{setPianoMonth(v=>v===m?null:m);setHistoryOpen(true);}}/>
+        <p className="mt-3 text-xs leading-4 text-white/60">Histórico de escalas confirmadas em datas anteriores; não comprova presença.</p>
         <button type="button" aria-expanded={historyOpen} onClick={()=>setHistoryOpen(v=>!v)} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-white/10 pt-2 text-sm font-bold text-violet-200">Histórico de participações <ChevronRight size={18} className={historyOpen?'rotate-90':''}/></button>
         {historyOpen&&<div className="mt-2 space-y-2">
           {!model.previous.length&&<p className="py-2 text-sm text-white/55">Nenhum evento anterior confirmado.</p>}
-          {model.previous.slice(0,historyLimit).map(item=><div key={item.eventId} className="rounded-xl bg-white/[.04] p-3"><p className="text-xs text-violet-200/70">{formatDateBR(item.eventDate)}</p><p className="mt-1 text-sm font-bold text-white">{item.clientName||'Evento'}</p>{item.locationName&&<p className="text-xs text-white/55">{item.locationName}</p>}</div>)}
+          {(pianoMonth===null?model.previous:model.previous.filter(i=>Number(String(i.eventDate).slice(5,7))-1===pianoMonth&&String(i.eventDate).startsWith(String(model.year)))).slice(0,historyLimit).map(item=><div key={item.eventId} className="rounded-xl bg-white/[.04] p-3"><p className="text-xs text-violet-200/70">{formatDateBR(item.eventDate)}</p><p className="mt-1 text-sm font-bold text-white">{item.clientName||'Evento'}</p>{item.locationName&&<p className="text-xs text-white/55">{item.locationName}</p>}</div>)}
           {model.previous.length>historyLimit&&<button type="button" className={action+' w-full'} onClick={()=>setHistoryLimit(v=>v+12)}>Mostrar mais</button>}
         </div>}
       </div>

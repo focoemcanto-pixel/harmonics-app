@@ -6,6 +6,9 @@ import LiveFocusReader from '@/components/membro/LiveFocusReader';
 import LivePreparation from '@/components/membro/LivePreparation';
 import {supabase} from '@/lib/supabase';
 import {MemberAnimatedStartup} from '@/components/membro/MemberStartupShell';
+import {takeLiveSeed} from '@/lib/membro/live-prefetch.mjs';
+import {isDenied,liveOffline} from '@/lib/membro/live-offline.mjs';
+import {QUEUEABLE,enqueue,makeOp,overlay} from '@/lib/live/offline-queue.mjs';
 import {useGlobalPlayerControls} from '@/components/player/GlobalPlayerProvider';
 import {clearLiveCheckpoint,clearLiveResume,isMemberStandalone,liveResumeKey,readLiveResume,restoreLiveCheckpoint,saveLiveCheckpoint,writeLiveResume} from '@/lib/membro/live-resume.mjs';
 import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
@@ -22,7 +25,10 @@ const types=[['lyrics','Letra'],['chords','Cifra'],['notes','Notas']];
 const POLL_INTERVAL = 3000;
 const FULL_REFRESH_INTERVAL = 15_000;
 const READ_TIMEOUT = 8000;
-const isAccessDenied = error => [401, 403, 404].includes(error.status);
+// Sem rede, a conferência vai espaçando para poupar bateria; a volta da conexão confere na hora.
+const RETRY_STEPS = [3000, 6000, 12_000, 24_000, 30_000];
+const withDeadline = (promise, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(Error('Sem conexão.')), ms); promise.then(ok, no).finally(() => clearTimeout(t)); });
+const isAccessDenied = error => error.status === 401 || error.denied === true;
 
 function LiveTimer({ session, clock, active }) {
  const [now, setNow] = useState(Date.now);
@@ -54,6 +60,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  useEffect(()=>{try{setLightReader(localStorage.getItem('harmonics:live-reader-theme')==='light');}catch{}},[]);
  const toggleReaderTheme=()=>setLightReader(v=>{try{localStorage.setItem('harmonics:live-reader-theme',v?'dark':'light');}catch{}return !v;});
  const inflight=useRef(false),mutating=useRef(false),generation=useRef(0),initialized=useRef(false),readRef=useRef(null),wake=useRef(null);
+ const failures=useRef(0),queue=useRef([]),savedJson=useRef('');
+ const [waiting,setWaiting]=useState(0);
  const lifetime = useRef(null);
  const playerRef = useRef(null);
  playerRef.current = { eventId: player.currentTrack?.liveEventId, close: playerActions.closeSession };
@@ -64,7 +72,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   if(isMemberStandalone())restoreLiveCheckpoint(userId,id);
   const ui = readLiveResume(resumeKey + ':ui');
   // Older releases stored the private response. Restoration now keeps only UI
-  // preferences and positions, then reads the ceremony through the guarded API.
+  // preferences and positions; the ceremony itself lives encrypted in live-offline.mjs.
   try { sessionStorage.removeItem(resumeKey + ':data'); } catch {}
   if(ui){
    setTab(types.some(([kind])=>kind===ui.tab)?ui.tab:'lyrics');
@@ -79,12 +87,13 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
 
  const request=useCallback(async(body,knownVersion)=>{
   const signal=lifetime.current.signal;
-  const {data:{session},error}=await supabase.auth.getSession();
+  const {data:{session},error}=await withDeadline(supabase.auth.getSession(),READ_TIMEOUT);
   signal.throwIfAborted();
   if(error)throw error;
   if(session?.user?.id!==userId)throw Object.assign(Error('Sua sessão expirou. Entre novamente.'),{status:401});
   const suffix=knownVersion===undefined?'':'?knownVersion='+encodeURIComponent(knownVersion);
-  const read=body?null:new AbortController();
+  // Comando com opId também tem prazo: se a resposta se perder, repetir é seguro.
+  const read=body&&!body.opId?null:new AbortController();
   const abort=()=>read?.abort();
   if(read)signal.addEventListener('abort',abort,{once:true});
   const timeout=read?setTimeout(abort,READ_TIMEOUT):null;
@@ -97,7 +106,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    signal.throwIfAborted();
    const j=await r.json().catch(()=>({}));
    signal.throwIfAborted();
-   if(!r.ok||!j.ok)throw Object.assign(Error(j.error||'Falha na conexão.'),{status:r.status});
+   // Só a leitura recusada é perda de acesso; uma ação recusada não apaga o palco guardado.
+   if(!r.ok||!j.ok)throw Object.assign(Error(j.error||'Falha na conexão.'),{status:r.status,denied:!body&&isDenied(r.status,j)});
    return j;
   }finally{
    if(read){clearTimeout(timeout);signal.removeEventListener('abort',abort);}
@@ -106,9 +116,11 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
 
  const fail=useCallback(error=>{
   if(lifetime.current?.signal.aborted)return;
+  failures.current++;
   setConnected(false);
   setErr(error.message || 'Falha na conexão.');
   if(isAccessDenied(error)){
+   if(error.denied){queue.current=[];setWaiting(0);savedJson.current='';void liveOffline.remove(userId,id);}
    resumeAllowed.current=false;
    clearLiveResume(resumeKey+':');
    clearLiveCheckpoint();
@@ -121,17 +133,19 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    initialized.current=false;
    if(playerRef.current.eventId===id)playerRef.current.close();
   }
- },[id,resumeKey]);
+ },[id,userId,resumeKey]);
 
- const accept=useCallback(j=>{
+ const accept=useCallback((j,{stored=false,offset}={})=>{
   const serverTime=Date.parse(j.serverNow);
-  if(Number.isFinite(serverTime))clock.current=serverTime-Date.now();
-  setConnected(true);setErr('');
+  if(offset!==undefined)clock.current=offset;
+  else if(Number.isFinite(serverTime)&&!stored)clock.current=serverTime-Date.now();
+  if(offset===undefined){setConnected(true);setErr('');}
+  if(!stored)failures.current=0;
   if(j.unchanged){
    const previous=confirmed.current;
    if(previous&&(previous.canControl!==j.canControl||previous.role!==j.role)){
     confirmed.current={...previous,canControl:j.canControl,role:j.role,authorizedSourceEnabled:j.canControl&&previous.authorizedSourceEnabled};
-    setData(confirmed.current);
+    setData(overlay(confirmed.current,queue.current));
     if(!j.canControl){setEditing(false);setAdding(false);setConfirm('');setPreparing(false);}
     lastFull.current=0;
    }
@@ -142,25 +156,63 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   const byId=new Map((previous?.session?.tracks||[]).map(t=>[t.id,t]));
   const next=j.compact?{...previous,session:{...j.session,tracks:j.session.tracks.map(t=>({...t,...(byId.get(t.id)||{})}))},persisted:j.persisted,serverNow:j.serverNow}:j;
   const changed=!previous||JSON.stringify({...previous,serverNow:null})!==JSON.stringify({...next,serverNow:null});
-  if(!j.compact)lastFull.current=Date.now();
+  if(!j.compact&&!stored)lastFull.current=Date.now();
   resumeAllowed.current=true;
   confirmed.current=next;
-  if(changed)setData(next);
+  if(changed)setData(overlay(next,queue.current));
+  // Guarda no aparelho, em silêncio, o que acabou de ser lido do servidor.
+  if(!stored){const raw=JSON.stringify({...next,serverNow:null});if(raw!==savedJson.current){savedJson.current=raw;const full={...next,compact:undefined};void liveOffline.save(userId,id,full,clock.current).then(ok=>{if(!ok&&savedJson.current===raw)savedJson.current='';});}}
   if(!initialized.current){initialized.current=true;setTab(/voz|cant|vocal|lider|líder/i.test(next.role)?'lyrics':'chords');}
- },[]);
+ },[id,userId]);
 
+ // Entrada quente: se o portal já pré-leu este Live (memória, mesma conta), o primeiro quadro já é o palco, sem a abertura.
+ // A leitura seguinte confere a versão no servidor como sempre.
+ useLayoutEffect(()=>{const seed=takeLiveSeed(userId,id);if(seed&&!confirmed.current)accept(seed,{stored:true});},[userId,id,accept]);
+ // Entrada fria ou sem rede: o que ficou guardado aparece primeiro; o servidor confere em seguida e tem a palavra final.
+ useEffect(()=>{
+  let alive=true;
+  void (async()=>{
+   const [pack,saved]=await Promise.all([liveOffline.read(userId,id),liveOffline.queue(userId,id)]);
+   if(!alive)return;
+   if(saved.length){queue.current=saved.reduce(enqueue,[]).concat(queue.current.filter(q=>!saved.some(o=>o.opId===q.opId)));setWaiting(queue.current.length);}
+   if(pack&&!confirmed.current)accept(pack.json,{stored:true,offset:pack.offset});
+   else if(saved.length&&confirmed.current)setData(overlay(confirmed.current,queue.current));
+  })();
+  return()=>{alive=false;};
+ },[userId,id,accept]);
+ const remember=useCallback(op=>{
+  queue.current=enqueue(queue.current,op);setWaiting(queue.current.length);
+  if(confirmed.current)setData(overlay(confirmed.current,queue.current));
+  void liveOffline.push(userId,id,op);
+ },[userId,id]);
+ // Envia o que foi feito sem rede. Quem não conseguiu gravar no disco envia da memória.
+ const flushQueue=useCallback(async()=>{
+  const sent=(op,result)=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);if(result)accept(result);};
+  const send=op=>request(op);
+  try{
+   // Ação recusada pelo servidor (deixou de ser líder, música apagada) sai da conta de pendentes; a próxima leitura
+   // devolve o estado real. Falta um aviso visível de "não valeu" (precisa passar pelo portão de design).
+   const dropped=op=>{queue.current=queue.current.filter(q=>q.opId!==op.opId);setWaiting(queue.current.length);};
+   await liveOffline.flush(userId,id,send,sent,dropped);
+   for(const op of [...queue.current]){const r=await send({...op,queued:true});void liveOffline.drop(userId,id,op.opId);sent(op,r);}
+  }catch(e){
+   if(!e.denied)throw e;
+   queue.current=[];setWaiting(0);if(confirmed.current)setData(confirmed.current);
+  }
+ },[userId,id,request,accept]);
  const refresh=useCallback(async({force=false}={})=>{
   if(!routeActive||inflight.current||mutating.current||document.visibilityState==='hidden')return;
-  if(!force&&Date.now()-lastRefresh.current<POLL_INTERVAL)return;
+  const wait=failures.current?RETRY_STEPS[Math.min(failures.current,RETRY_STEPS.length)-1]:POLL_INTERVAL;
+  if(!force&&Date.now()-lastRefresh.current<wait)return;
   inflight.current=true;
   lastRefresh.current=Date.now();
   const seq=generation.current;
   const knownVersion=Date.now()-lastFull.current<FULL_REFRESH_INTERVAL
    ? confirmed.current?.session?.version : undefined;
-  try{const j=await request(undefined,knownVersion);if(seq===generation.current)accept(j);}
+  try{if(queue.current.length)await flushQueue();const j=await request(undefined,knownVersion);if(seq===generation.current)accept(j);}
   catch(e){if(seq===generation.current)fail(e);}
   finally{inflight.current=false;}
- },[routeActive,request,accept,fail]);
+ },[routeActive,request,accept,fail,flushQueue]);
  useEffect(()=>{
   if(!routeActive)return;
   void refresh();
@@ -219,9 +271,18 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   };
  },[routeActive]);
  const command=async(action,extra={})=>{
-  if(!routeActive||!data||mutating.current||!connected)return false;
+  if(!routeActive||!data||mutating.current)return false;
+  const queueable=QUEUEABLE.includes(action);
+  if(!connected&&!queueable)return false;
+  const op=queueable?makeOp(action,{...extra,...(action==='add'?{afterId:data.session.current_track_id}:{})},Date.now()+clock.current):null;
   mutating.current=true;generation.current++;setBusy(true);
-  try{const result=await request({action,version:data.session.version,...extra});accept(result);
+  try{
+   let result=null;
+   if(connected&&!queue.current.length){
+    try{result=await request({version:confirmed.current.session.version,...(op||{action,...extra})});accept(result);}
+    catch(e){if(!op||e.status)throw e;failures.current++;setConnected(false);setErr(e.message);}
+   }
+   if(!result){if(!op)return false;remember(op);result=overlay(confirmed.current,queue.current);}
    if(action==='start'){setFollow(true);setLocalTrack(null);setPendingTrack(null);setBrowser(null);setPreparing(false);setEditing(false);setScrolling(false);const first=result.session.tracks[0];if(first&&resumeKey){try{sessionStorage.removeItem(resumeKey+':scroll:'+first.id+':'+tab);sessionStorage.removeItem(resumeKey+':focus:'+first.id+':'+tab);}catch{}}readRef.current?.scrollTo(0,0);readerCardRef.current?.scrollIntoView({block:'start'});}
    return true;}
   catch(e){fail(e);return false;}
@@ -229,25 +290,34 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  };
  const s=data?.session,tracks=s?.tracks||[],track=tracks.find(t=>t.id===(follow?(pendingTrack||s?.current_track_id):localTrack))||tracks[0],idx=tracks.findIndex(t=>t.id===track?.id);
  const material=track?data?.materials?.[songKey(track)]?.[tab]||'':'';
- const locked=!data?.canControl||s?.status==='finished'||busy||!connected;
+ const locked=!data?.canControl||s?.status==='finished'||busy;
  const {delay}=timing(s);
  const selectTrack=async(t)=>{
   if(!t||(!selecting.current&&mutating.current))return;
   desired.current=t.id;setPendingTrack(t.id);setEditing(false);
   if(selecting.current)return;
+  if(!connected||queue.current.length){
+   desired.current=null;setPendingTrack(null);
+   if(t.id!==s.current_track_id)remember(makeOp('select',{trackId:t.id},Date.now()+clock.current));
+   return;
+  }
   selecting.current=true;mutating.current=true;generation.current++;setBusy(true);
   const seq=++selectionGeneration.current;
   try{
    while(desired.current&&seq===selectionGeneration.current){
     const target=desired.current,base=confirmed.current?.session;
     if(!base)break;
-    if(target!==base.current_track_id){const result=await request({action:'select',version:base.version,trackId:target,compact:true});accept(result);}
+    if(target!==base.current_track_id){
+     const op=makeOp('select',{trackId:target},Date.now()+clock.current);
+     try{const result=await request({...op,version:base.version,compact:true});accept(result);}
+     catch(e){if(e.status)throw e;failures.current++;setConnected(false);setErr(e.message);const last=desired.current||target;remember(last===target?op:makeOp('select',{trackId:last},Date.now()+clock.current));desired.current=null;}
+    }
     if(desired.current===target)desired.current=null;
    }
   }catch(e){fail(e);}
   finally{desired.current=null;setPendingTrack(null);selecting.current=false;mutating.current=false;setBusy(false);}
  };
- const choose=async(t)=>{if(!t)return;if(data.canControl&&follow&&s.status!=='finished'&&connected){await selectTrack(t);}else{setFollow(false);setLocalTrack(t.id);}setEditing(false);};
+ const choose=async(t)=>{if(!t)return;if(data.canControl&&follow&&s.status!=='finished'){await selectTrack(t);}else{setFollow(false);setLocalTrack(t.id);}setEditing(false);};
  const navigate=dir=>{const base=follow&&desired.current?tracks.findIndex(t=>t.id===desired.current):idx;return choose(tracks[base+dir]);};
  const canNext=idx>=0&&idx<tracks.length-1&&(!busy||selecting.current);
  const expandReader=()=>{setScrolling(false);setFocusReader(true);};
@@ -293,7 +363,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    {!data?<div className="rounded-3xl bg-white/5 p-8 text-center text-white/60">{err?'Não foi possível abrir o Live.':'Carregando repertório e sessão…'}</div>:<>
    <section className="mb-2.5 overflow-hidden rounded-2xl border border-violet-400/15 bg-gradient-to-br from-[#21182f] to-[#13101c] p-2.5 md:mb-3 md:p-5">
     <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 md:grid-cols-[1fr_1fr_auto]">
-     <div><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.17em] text-violet-300"><Clock3 size={14}/> Tempo da cerimônia</div><div className="mt-1 text-[28px] font-semibold leading-tight tracking-tight tabular-nums md:text-5xl"><LiveTimer session={s} clock={clock} active={routeActive}/></div><div className="mt-1 text-xs text-white/65">{pendingTrack?'Sincronizando música…':connected?'Sincronizado com a escala':<button type="button" onClick={()=>refresh({force:true})} title={err} className="inline-flex items-center gap-1 text-amber-200/80"><WifiOff size={12}/> Sem conexão · última atualização</button>}</div></div>
+     <div><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.17em] text-violet-300"><Clock3 size={14}/> Tempo da cerimônia</div><div className="mt-1 text-[28px] font-semibold leading-tight tracking-tight tabular-nums md:text-5xl"><LiveTimer session={s} clock={clock} active={routeActive}/></div><div className="mt-1 text-xs text-white/65">{pendingTrack?'Sincronizando música…':connected?(waiting?'Enviando o que foi feito sem conexão…':'Sincronizado com a escala'):<button type="button" onClick={()=>refresh({force:true})} title={err} className="inline-flex items-center gap-1 text-amber-200/80"><WifiOff size={12}/> {waiting?'Sem conexão · '+waiting+(waiting>1?' mudanças serão enviadas':' mudança será enviada')+' depois':'Sem conexão · guardado neste aparelho'}</button>}</div></div>
      <div className="col-span-2 row-start-2 grid grid-cols-3 gap-2 border-t border-white/5 pt-1.5 text-center md:col-span-1 md:row-start-auto md:border-0 md:pt-0"><div><div className="text-xs text-white/50">Previsto</div><div className="text-sm font-semibold tabular-nums md:mt-0.5 md:text-base">{clockLabel(s.scheduled_at)}</div></div><div><div className="text-xs text-white/50">Início real</div><div className="text-sm font-semibold tabular-nums md:mt-0.5 md:text-base">{clockLabel(s.started_at)}</div></div><div><div className="text-xs text-white/50">Atraso</div><div className="text-sm font-semibold text-amber-300 tabular-nums md:mt-0.5 md:text-base">{delay==null?'—':delay>0?'+'+delay+'m':delay===0?'0m':delay+'m'}</div></div></div>
      {data.canControl&&s.status!=='finished'&&<button disabled={locked} onClick={()=>setConfirm(s.status==='ready'?'start':'finish')} className={'col-start-2 row-start-1 md:col-start-auto md:row-start-auto flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-30 '+(s.status==='ready'?'bg-violet-600 shadow-lg shadow-violet-600/30':'border border-rose-300/30 bg-rose-400/10 text-rose-200')}>{s.status==='ready'?<><Play size={19} fill="currentColor"/> Iniciar</>:<><Square size={18}/> Finalizar</>}</button>}
     </div>

@@ -59,7 +59,7 @@ DIR.amethyst = {
   passo(t) { const c = this.cena; c.raf = 0; if (!c.cv || !c.cv.isConnected) return; const dt = Math.min(48, t - (c.t || t)); c.t = t;
     if (!c.arrasto) { const d = c.alvo - c.pos; if (Math.abs(d) < .04) c.pos = c.alvo; else c.pos += d * (1 - Math.exp(-dt / 120)); }
     this.desenha(); if (c.pos !== c.alvo || c.arrasto) this.pede(); else c.t = 0; },
-  desenha() { const c = this.cena; const cv = c.cv; const x = cv.getContext('2d'); const W = cv.width, H = cv.height; const f = Math.max(0, Math.min(this.N - 1, c.pos));
+  desenha() { const c = this.cena; const cv = c.cv; const x = cv.getContext('2d'); const W = cv.width, H = cv.height; if (!W || !H) return; const f = Math.max(0, Math.min(this.N - 1, c.pos));
     const a = Math.floor(f), b = Math.ceil(f); let ia = c.img[a]; const ib = c.img[b];
     if (!ia) { let k = 1; while (k < 4 && !ia) { ia = c.img[a - k] || c.img[a + k]; k++; } } if (!ia) { if (!c.vivo && this.leve()) { const ch = this.chaves().reduce((m, i) => Math.abs(i - f) < Math.abs(m - f) ? i : m); ia = c.img[ch]; } if (!ia) return; }
     const cover = (im) => { const s = Math.max(W / im.width, H / im.height); const w = im.width * s, h = im.height * s; return [(W - w) / 2, (H - h) * .38, w, h]; };
@@ -67,10 +67,11 @@ DIR.amethyst = {
     c.desenhado = Math.round(f); const sec = cv.parentElement; if (sec) sec.style.setProperty('--pz', (f / (this.N - 1)).toFixed(3)); if (!c.vivo) { c.vivo = true; cv.classList.add('on'); } },
   monta(L, s) {
     const sec = L.$('.am-cortejo', s); if (!sec) return; const c = this.cena; const cv = L.$('.am-cv', sec); c.cv = cv; c.vivo = false;
-    const dpr = Math.min(2, devicePixelRatio || 1); const r = sec.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    let pxPorDia = 130; const mede = () => { const r = sec.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (!w || !h) return; pxPorDia = r.width * .34; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; this.desenha(); } };
+    cv.width = cv.height = 0; mede(); if (c.ro) c.ro.disconnect(); c.ro = new ResizeObserver(mede); c.ro.observe(sec);
     const k = +sec.dataset.k; c.alvo = this.alvoDe(k); if (!c.ini) { c.pos = c.alvo; c.ini = 1; } this.carregar(L); this.pede();
     // arraste no próprio corredor: segue o dedo quadro a quadro e solta na data mais próxima
-    let x0 = 0, p0 = 0, mov = false, id = null; const pxPorDia = r.width * .34;
+    let x0 = 0, p0 = 0, mov = false, id = null;
     sec.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; id = e.pointerId; x0 = e.clientX; p0 = c.pos; mov = false; }, { passive: true });
     sec.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x0; if (!mov && Math.abs(dx) > 8) { mov = true; c.arrasto = true; sec.setPointerCapture(id); sec.classList.add('arr'); }
       if (mov) { if (!c.ultCarga || Math.abs(c.pos - c.ultCarga) > 4) { c.ultCarga = c.pos; c.alvo = c.pos; this.carregar(L); } c.pos = Math.max(-(this.N - 1) / 6, Math.min((this.N - 1) * 7 / 6, p0 - dx / pxPorDia * (this.N - 1) / 6)); this.pede(); const kk = Math.round(c.pos / (this.N - 1) * 6); const pil = L.$('.am-pil', sec); if (pil) pil.style.setProperty('--k', Math.max(0, Math.min(6, kk))); } }, { passive: true });

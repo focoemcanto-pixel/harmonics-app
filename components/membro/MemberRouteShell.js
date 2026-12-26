@@ -71,6 +71,8 @@ function MemberWorkspace({ eventId, prepare }) {
         scroll.current.clear();
       }
       identity.current = next;
+      // Sem isto, quem abre direto no Live ficaria sem cópia nem fila no aparelho.
+      if (next) void liveOffline.setOwner(next);
       setUserId(next);
     });
     return () => { alive = false; clearTimeout(timer); subscription.unsubscribe(); };
@@ -105,11 +107,12 @@ function MemberWorkspace({ eventId, prepare }) {
 
   return (
     <MemberNavigation.Provider value={navigate}>
-      <div hidden={Boolean(eventId)} data-member-dashboard>
+      {/* Largura cheia: a partir de 700 px o portal centraliza pelo body (grid), e uma caixa sem largura deixaria o #app com 0 px. */}
+      <div hidden={Boolean(eventId)} data-member-dashboard className="w-full">
         <MemberDashboard routeActive={!eventId} />
       </div>
       {retainedEventId && (
-        <div hidden={!eventId} data-member-live>
+        <div hidden={!eventId} data-member-live className="w-full self-start">
           {userId ? (
             <MemberLive
               key={userId + ':' + retainedEventId}

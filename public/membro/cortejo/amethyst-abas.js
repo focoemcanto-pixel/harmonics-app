@@ -132,12 +132,14 @@
   const temaAplica = (L) => { const t = L.S().amTema || 'sistema'; const r = t === 'sistema' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro') : t; const app = L.$('#app'); if (app) app.dataset.tema = r; document.documentElement.style.background = r === 'claro' ? '#F6F2FB' : '#100B1B'; const mt = L.$('meta[name=theme-color]'); if (mt) mt.content = r === 'claro' ? '#F6F2FB' : '#100B1B'; };
 
   // ---------- ESCALA · formação em perspectiva (folha)
-  function escala(L, id) {
-    const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length;
-    L.folha('Escala', `<p class="f-sub">${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}, ${o.hora} · ${esc(o.formacao || '')}</p>
+  function escala(L, id, cg) {
+    const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length; const busca = !cg && window.__AM_ACOES && window.__AM_ACOES.equipe; const E = cg || (busca ? { lendo: 1 } : {}); const antes = JSON.stringify(eq);
+    const html = `<p class="f-sub">${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}, ${o.hora} · ${esc(o.formacao || '')}</p>
       ${n ? `<div class="am-palco" aria-hidden="true"><span class="am-chao"></span>${eq.map((x, i) => { const t = n === 1 ? 0 : i / (n - 1) - .5; return `<span class="am-mus-p" style="--x:${(50 + t * 78).toFixed(1)}%;--y:${(14 + (1 - 4 * t * t) * 66).toFixed(0)}px;--s:${(1 - (1 - 4 * t * t) * .16).toFixed(2)};--i:${i}" data-st="${x.st}">${L.ic(L.instr(x.funcao))}<small>${esc(x.nome.split(' ')[0])}</small></span>`; }).join('')}</div>
-      <ul class="f-eq">${eq.map((x) => `<li>${L.ic(L.instr(x.funcao))}<span><b>${esc(x.nome)}${x.nome === L.C.D.membro.nome ? ' (você)' : ''}</b><small>${esc(x.funcao)} · ${esc(x.tel)}</small></span><em data-st="${x.st}">${x.st === 'confirmado' ? 'Confirmado' : 'Pendente'}</em><a class="f-wa" href="#" data-a="wa" data-tel="${esc(x.tel)}" aria-label="Abrir WhatsApp de ${esc(x.nome)}">${L.ic('fone')}</a></li>`).join('')}</ul>`
-      : '<p><b>Sem escala montada até o momento.</b> A escala deste evento ainda não foi definida pela administração.</p>'}${L.C.gestor() ? `<button type="button" class="bt-l f-w" data-a="gerir-escala" data-id="${o.id}">${L.ic('gente')}${n ? 'Editar' : 'Montar'}</button>` : ''}`, 'am-folha');
+      <ul class="f-eq">${eq.map((x, i) => `<li>${L.ic(L.instr(x.funcao))}<span><b>${esc(x.nome)}${x.nome === L.C.D.membro.nome ? ' (você)' : ''}</b><small>${esc([x.funcao, x.tel].filter(Boolean).join(' · '))}</small></span><em data-st="${x.st}">${{ confirmado: 'Confirmado', recusado: 'Recusado', reserva: 'Reserva' }[x.st] || 'Pendente'}</em><a class="f-wa" href="#" data-a="wa" data-tel="${esc(x.tel)}" data-id="${o.id}" data-i="${i}" aria-label="Abrir WhatsApp de ${esc(x.nome)}">${L.ic('fone')}</a></li>`).join('')}</ul>`
+      : E.lendo ? '<p role="status">Buscando a equipe…</p>' : E.erro ? `<p role="alert"><b>${esc(E.erro)}</b></p><button type="button" class="bt-l f-w" data-a="escala" data-id="${o.id}">Tentar de novo</button>` : '<p><b>Sem escala montada até o momento.</b> A escala deste evento ainda não foi definida pela administração.</p>'}${L.C.montaEscala() && !(!n && (E.lendo || E.erro)) ? `<button type="button" class="bt-l f-w" data-a="gerir-escala" data-id="${o.id}">${L.ic('gente')}${n ? 'Editar' : 'Montar'}</button>` : ''}`; const F = L.$('.folha.am-folha');
+    if (cg && F) { [...F.children].slice(1).forEach((x) => x.remove()); F.insertAdjacentHTML('beforeend', html); } else { L.folha('Escala', html, 'am-folha'); L.$('.folha.am-folha').dataset.ev = id; }
+    if (busca) window.__AM_ACOES.equipe(id).then((r) => { const f = L.$('.folha.am-folha'); if (f && f.dataset.ev === id && (!n || r.erro || JSON.stringify(L.op(L.C.ev(id)).eq) !== antes)) { if (!r.erro || !L.op(L.C.ev(id)).eq.length) escala(L, id, r); else L.aviso(r.erro); } });
   }
 
   // ---------- LIVE · sóbrio para o palco (sem efeito durante a letra)

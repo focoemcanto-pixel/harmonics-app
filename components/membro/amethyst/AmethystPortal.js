@@ -5,7 +5,8 @@
 //  1) fornece #app e #aviso; 2) injeta o núcleo REAL (lib/membro/amethyst-nucleo.mjs) no lugar do nucleo.js fictício;
 //  3) encaminha as ações do artefato para as funções reais do painel (convites, Maps, Live, escala, player, PDF, sair).
 import { useEffect, useRef } from 'react';
-import { createRealCore } from '@/lib/membro/amethyst-nucleo.mjs';
+import { createRealCore, linhasEscala } from '@/lib/membro/amethyst-nucleo.mjs';
+import { buildWhatsAppMessage } from '@/lib/escalas/roster-whatsapp.mjs';
 import { syncStudy } from '@/lib/membro/song-study.mjs';
 import { amethystResetCss } from '@/lib/membro/amethyst-reset.mjs';
 import { AMETHYST_VERSAO as VERSAO } from '@/lib/membro/amethyst-versao.mjs';
@@ -69,6 +70,12 @@ export default function AmethystPortal({ dados, acoes }) {
     window.HXN = { create: () => new Proxy({}, { get: (_, k) => window.__AM_CORE[k] }) };
     // ponte das ações do artefato → funções reais. Devolve true quando a ação real substitui a simulação.
     window.__AM_ACOES = {
+      // A equipe do músico não vem na carga do painel: a janela da Escala busca ao abrir (como no portal atual) e confere de novo a cada abertura.
+      async equipe(id) {
+        const e = window.__AM_CORE.ev(id); if (!e?.item || !acoesRef.current?.equipe) return {};
+        try { const rows = await acoesRef.current.equipe(e.item); const x = window.__AM_CORE.ev(id); if (x) x.escala = linhasEscala(rows); return {}; }
+        catch (err) { const x = window.__AM_CORE.ev(id); if (x && [401, 403, 404].includes(err?.status)) x.escala = []; return { erro: err?.status ? err.message : 'Sem conexão para buscar a escala agora.' }; }
+      },
       trata(k, a, L) {
         const A = acoesRef.current || {}; const id = a.dataset.id; const e = id ? window.__AM_CORE.ev(id) : null; const item = e && e.item;
         const linha = (mid) => String(mid || '').split(':').slice(1).join(':');
@@ -76,7 +83,7 @@ export default function AmethystPortal({ dados, acoes }) {
           case 'rota': if (item) A.rota?.(item); return true;
           case 'live': if (item) A.live?.(item); return true;
           case 'abre-mus': if (item) { L.fecha(true); A.live?.(item, linha(a.dataset.m)); } return true;
-          case 'wa': { const d = String(a.dataset.tel || '').replace(/\D/g, ''); if (d.length >= 10) window.open('https://wa.me/' + (d.length <= 11 ? '55' + d : d), '_blank', 'noopener,noreferrer'); else L.aviso('Sem WhatsApp cadastrado para este músico.'); return true; }
+          case 'wa': { const d = String(a.dataset.tel || '').replace(/\D/g, ''); const mus = e?.escala?.[a.dataset.i]; if (d.length >= 10) window.open('https://wa.me/' + (d.length <= 11 ? '55' + d : d) + (mus ? '?text=' + encodeURIComponent(buildWhatsAppMessage({ name: mus.nome, role: mus.funcao, status: { confirmado: 'confirmed', pendente: 'pending' }[mus.st] || mus.st }, e.cliente)) : ''), '_blank', 'noopener,noreferrer'); else L.aviso('Sem WhatsApp cadastrado para este músico.'); return true; }
           case 'gerir-escala': if (item) { L.fecha(true); A.gerirEscala?.(item); } return true;
           case 'simula': {
             const t = a.dataset.t || '';

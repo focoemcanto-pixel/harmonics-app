@@ -1485,6 +1485,16 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       const t = setTimeout(vai, 1200); void amLerLive(item.eventId).finally(() => { clearTimeout(t); vai(); });
     },
     gerirEscala: (item) => handleOpenScale(item),
+    equipe: async (item) => {
+      const eventId = String(item.eventId); const guarda = (rows) => setDemoScaleRows((old) => [...old.filter((row) => String(row.event_id) !== eventId), ...rows]);
+      const controle = new AbortController(); const prazo = setTimeout(() => controle.abort(), 8000);
+      try {
+        const r = await fetch('/api/membro/escala/by-client?eventId=' + encodeURIComponent(eventId), { cache: 'no-store', signal: controle.signal, headers: amWorkspaceId ? { 'x-workspace-id': String(amWorkspaceId) } : undefined });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j?.ok || j.event?.id !== eventId || !Array.isArray(j.musicians)) { if ([401, 403, 404].includes(r.status)) guarda([]); throw Object.assign(new Error(j?.error || 'Não foi possível confirmar a escala.'), { status: r.status }); }
+        guarda(j.musicians); return j.musicians;
+      } finally { clearTimeout(prazo); }
+    },
     player: (item) => openRepertoire(item, { autoplay: false, source: 'amethyst_repertorio' }),
     pdf: (item) => openPdf(item),
     referencia: (item, rowId, liga) => { if (liga) openRepertoire(item, { autoplay: true, startItemId: rowId, openModal: false, source: 'amethyst_referencia' }); else pause(); },

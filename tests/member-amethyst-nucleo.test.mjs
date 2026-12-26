@@ -126,3 +126,23 @@ test('ícone por função: vocabulário real do cadastro não cai na bateria', a
   const casos = { 'Vocal Masculino': 'voz', 'Vocal Feminino': 'voz', Voz: 'voz', 'Voz e violão': 'voz', Cantora: 'voz', Teclado: 'piano', Tecladista: 'piano', Piano: 'piano', Violino: 'cordas', Cello: 'cordas', 'Violão': 'cordas', Flauta: 'sopro', 'Sax tenor': 'sopro', 'Percussão': 'bateria', Bateria: 'bateria', 'Técnico de som': 'nota', '': 'nota' };
   for (const [f, esperado] of Object.entries(casos)) assert.equal(instr(f), esperado, f);
 });
+
+test('escala: recusado e reserva não viram "pendente"; editar segue a permissão de montar escala, como no portal atual', async () => {
+  const { linhasEscala } = await import('../lib/membro/amethyst-nucleo.mjs');
+  assert.deepEqual(linhasEscala([{ name: 'A', status: 'declined' }, { name: 'B', status: 'backup' }, { name: 'C', status: 'confirmed' }, { name: 'D' }, { name: 'E', is_active: false }]).map((x) => x.st), ['recusado', 'reserva', 'confirmado', 'pendente']);
+  const ve = (m) => createRealCore(base(m), {}, null).montaEscala();
+  assert.equal(ve({ id: 'm1', name: 'X' }), false); assert.equal(ve({ id: 'm1', name: 'X', canManageSchedules: true }), true); assert.equal(ve({ id: 'm1', name: 'X', isAdmin: true }), true);
+});
+
+test('escala: a janela busca a equipe ao abrir e a cena mede o corredor quando a Home aparece', async () => {
+  const fs = await import('node:fs'); const ler = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const abas = ler('public/membro/cortejo/amethyst-abas.js'); assert.ok(abas.includes('window.__AM_ACOES.equipe(id).then') && abas.includes('Buscando a equipe…'));
+  assert.ok(ler('app/membro/MemberDashboard.js').includes("fetch('/api/membro/escala/by-client?eventId='"));
+  const cena = ler('public/membro/cortejo/amethyst.js'); assert.ok(cena.includes('c.ro = new ResizeObserver(mede)') && cena.includes('if (!W || !H) return;'));
+});
+
+test('escala: a mensagem do WhatsApp é a mesma do portal atual', async () => {
+  const { buildWhatsAppMessage } = await import('../lib/escalas/roster-whatsapp.mjs');
+  const m = buildWhatsAppMessage({ name: 'Ana Souza', role: 'Voz', status: 'confirmed' }, 'Marina & Caio', 'https://x.test');
+  assert.ok(m.startsWith('Oi, Ana!') && m.includes('Função: Voz') && m.includes('está confirmada') && m.endsWith('https://x.test/membro'));
+});

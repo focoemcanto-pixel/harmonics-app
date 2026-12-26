@@ -3,6 +3,7 @@ import EventServices from '@/components/contracts/EventServices';
 
 import { useEffect, useState } from 'react';
 import { rosterName } from '@/lib/escalas/member-roster.mjs';
+import { buildWhatsAppMessage } from '@/lib/escalas/roster-whatsapp.mjs';
 import EventoEscalaTab from '../eventos/EventoEscalaTab';
 
 
@@ -31,24 +32,6 @@ function normalizePhone(value) {
   if (!digits || ![10,11,12,13].includes(digits.length)) return '';
   if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
   return digits;
-}
-
-function buildWhatsAppMessage(item, eventTitle) {
-  const name = rosterName(item).split(/\s+/)[0] || 'tudo bem';
-  const role = String(item?.role || item?.suggested_role_name || item?.contact_tag_text || '').trim();
-  const status = String(item?.status || 'pending').toLowerCase();
-  const platformUrl = typeof window !== 'undefined' ? `${window.location.origin}/membro` : '';
-  const eventLine = `Evento: ${eventTitle || 'evento da Harmonics'}${role ? `\nFunção: ${role}` : ''}`;
-
-  if (status === 'confirmed') {
-    return `Oi, ${name}! Passando para lembrar da sua escala na Harmonics. 🎶\n\n${eventLine}\n\nSua presença está confirmada. Você pode conferir os detalhes, repertório e informações do evento aqui:\n${platformUrl}`;
-  }
-
-  if (status === 'pending') {
-    return `Oi, ${name}! Sua escala na Harmonics ainda está pendente de resposta. 🎶\n\n${eventLine}\n\nPor favor, acesse a plataforma para confirmar. Se não puder participar, recuse por lá para conseguirmos ajustar a equipe:\n${platformUrl}`;
-  }
-
-  return `Oi, ${name}! Estou entrando em contato sobre esta escala da Harmonics. 🎶\n\n${eventLine}\n\nConfira os detalhes na plataforma:\n${platformUrl}`;
 }
 
 function MusicianRow({ item, eventTitle }) {

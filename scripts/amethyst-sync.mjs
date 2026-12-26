@@ -73,5 +73,7 @@ for (const [de, para, ajustes] of PLANO) {
 // fotos de domínio público do artefato (com créditos), byte a byte
 fs.mkdirSync(path.join(OUT, 'fotos'), { recursive: true });
 for (const f of fs.readdirSync(path.join(SRC, 'fotos'))) { const b = fs.readFileSync(path.join(SRC, 'fotos', f)); fs.writeFileSync(path.join(OUT, 'fotos', f), b); manifest.arquivos.push({ de: 'fotos/' + f, para: 'fotos/' + f, sha256_original: sha(b), sha256_final: sha(b), ajustes: [] }); }
+// Versão pelo conteúdo: os arquivos ficam 7 dias em cache no aparelho, então todo ajuste precisa mudar o endereço (?v=).
+if (!process.argv[3]) fs.writeFileSync('lib/membro/amethyst-versao.mjs', `// Gerado por scripts/amethyst-sync.mjs a partir do conteúdo de public/membro/cortejo. Não editar.\nexport const AMETHYST_VERSAO = '${sha(Buffer.from(manifest.arquivos.map((a) => a.sha256_final).join(''))).slice(0, 12)}';\n`);
 fs.writeFileSync(path.join(OUT, 'amethyst-manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
 console.log(`ok: ${manifest.arquivos.length} arquivos; ajustes: ${manifest.arquivos.reduce((a, x) => a + x.ajustes.length, 0)}`);

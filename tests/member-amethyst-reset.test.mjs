@@ -66,3 +66,10 @@ test('a sincronização de dados usa a entrada que mantém a cena montada', () =
   // o motor de quadros continua o do artefato com os ajustes de memória já validados (teto de 48 MB)
   assert.ok(motor.includes('const JAN = 6;') && motor.includes('resizeWidth: 616, resizeHeight: 924'));
 });
+
+test('a versão dos scripts do portal acompanha o conteúdo (cache de 7 dias no aparelho)', async () => {
+  const { createHash } = await import('node:crypto'); const { AMETHYST_VERSAO } = await import('../lib/membro/amethyst-versao.mjs'); const sha = (b) => createHash('sha256').update(b).digest('hex');
+  const dir = new URL('../public/membro/cortejo/', import.meta.url); const m = JSON.parse(fs.readFileSync(new URL('amethyst-manifest.json', dir), 'utf8'));
+  const reais = m.arquivos.map((a) => { const h = sha(fs.readFileSync(new URL(a.para, dir))); assert.equal(h, a.sha256_final, a.para + ' foi editado à mão: rode scripts/amethyst-sync.mjs'); return h; });
+  assert.equal(AMETHYST_VERSAO, sha(Buffer.from(reais.join(''))).slice(0, 12));
+});

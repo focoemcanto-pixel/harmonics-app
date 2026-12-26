@@ -8,11 +8,12 @@ import { useEffect, useRef } from 'react';
 import { createRealCore } from '@/lib/membro/amethyst-nucleo.mjs';
 import { syncStudy } from '@/lib/membro/song-study.mjs';
 import { amethystResetCss } from '@/lib/membro/amethyst-reset.mjs';
+import { AMETHYST_VERSAO as VERSAO } from '@/lib/membro/amethyst-versao.mjs';
 
 const BASE = '/membro/cortejo/';
 const SCRIPTS = ['comum3.js', 'casca.js', 'amethyst.js', 'amethyst-abas.js'];
 const CSS = ['base7.css', 'amethyst.css'];
-const VERSAO = '1798248271-da0b-r2';
+
 // estado da interface compartilhado entre núcleos (o núcleo é recriado a cada atualização de dados)
 const estados = new Map();
 

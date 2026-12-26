@@ -30,7 +30,9 @@ export async function PATCH(request, context) {
     const { id } = await context.params; const row = await assertRowInWorkspace({ supabase: g.supabase, table: 'outfit_references', id, workspaceId: g.auth.workspaceId }); if (!row.ok) return row.response;
     const acao = (await request.json().catch(() => null))?.action; const de = { approve: ['pending'], reject: ['pending', 'approved'], cancel: ['requested'] }[acao]; if (!de) return reply({ ok: false, error: 'Ação inválida.' }, 400);
     const agora = new Date().toISOString();
-    const feito = must(await g.supabase.from('outfit_references').update({ status: acao === 'approve' ? 'approved' : 'rejected', decided_by: g.auth.userId, decided_at: agora, updated_at: agora }).eq('id', id).eq('workspace_id', g.auth.workspaceId).in('status', de).select('id,status').maybeSingle());
+    const feito = must(await g.supabase.from('outfit_references').update({ status: acao === 'approve' ? 'approved' : 'rejected', decided_by: g.auth.userId, decided_at: agora, updated_at: agora }).eq('id', id).eq('workspace_id', g.auth.workspaceId).in('status', de).select('id,status,palette_id,kind').maybeSingle());
+    // A aprovada anterior sai de cena: tirar a nova do ar não pode trazer a antiga de volta.
+    if (feito && acao === 'approve') must(await g.supabase.from('outfit_references').update({ status: 'outdated', updated_at: agora }).eq('workspace_id', g.auth.workspaceId).eq('palette_id', feito.palette_id).eq('kind', feito.kind).eq('status', 'approved').neq('id', id));
     return feito ? reply({ ok: true, reference: feito }) : reply({ ok: false, error: 'Esta imagem já foi decidida ou mudou. Atualize a tela.' }, 409);
   } catch (error) { return outfitFail(error, 'DECIDE'); }
 }

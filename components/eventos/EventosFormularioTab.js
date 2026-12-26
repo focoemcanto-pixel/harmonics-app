@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Field, Input, Select } from '../admin/AdminFormPrimitives';
 import ExternalContractImportModal from './ExternalContractImportModal';
+import TrajeDoEvento from '@/components/trajes/TrajeDoEvento';
 
 const ENABLE_CONTRACT_IMPORT_UI = true;
 const PASSOS = [['cliente', 'Cliente'], ['evento', 'Evento'], ['operacao', 'Formação'], ['custos', 'Custos']];
@@ -280,6 +281,7 @@ export default function EventosFormularioTab({
               </Field>
             </div>
           </div>
+          <TrajeDoEvento key={editandoId || 'novo'} eventId={editandoId} />
         </Folha>
 
         <Folha visivel={ve('custos')} title="Custos do evento">

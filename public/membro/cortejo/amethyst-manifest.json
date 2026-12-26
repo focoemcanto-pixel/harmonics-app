@@ -135,7 +135,7 @@
    "de": "lab7.js",
    "para": "casca.js",
    "sha256_original": "010d7b638295375c51db6eb15ae4575c0cf5f411afe25be0c604214d12e26561",
-   "sha256_final": "5de161e462b3b27e43c41f5287bede7fb4bd005c7a920f944f9073b3bf3b3ad3",
+   "sha256_final": "942a092f79cf998bb291705d8f82cc090ff8b3981d833dc256c434f6c5db2943",
    "ajustes": [
     {
      "motivo": "caminho: fotos",
@@ -207,6 +207,18 @@
      "motivo": "convite: o aviso de sucesso vem do servidor (não antes da resposta)",
      "procurar": "atualiza(); aviso(k === 'aceitar' ? 'Convite aceito com sucesso.' : 'Convite recusado com sucesso.');",
      "trocar": "atualiza();",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "traje: foto de referência aprovada no Admin (event_outfits); sem foto, a folha fica como no artefato",
+     "procurar": ".join('')}</div><h3>${esc(t.p.nome)}</h3><p><b>${t.tipo ===",
+     "trocar": ".join('')}</div>${['masculino', 'feminino'].filter((k) => (t.imagens || {})[k]).length ? `<div style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px\">${['masculino', 'feminino'].filter((k) => t.imagens[k]).map((k) => `<img src=\"${esc(t.imagens[k])}\" alt=\"Referência de traje ${k}: ${esc(t.p.nome)}\" loading=\"lazy\" decoding=\"async\" style=\"display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 30%;border-radius:12px\">`).join('')}</div>` : ''}<h3>${esc(t.p.nome)}</h3><p><b>${t.tipo ===",
+     "ocorrencias": 1
+    },
+    {
+     "motivo": "traje: orientação feminina vem do cadastro",
+     "procurar": "<dd>Vestido, macacão, saia ou conjunto dentro da paleta</dd>",
+     "trocar": "<dd>${esc(t.p.nota || 'Vestido, macacão, saia ou conjunto dentro da paleta')}</dd>",
      "ocorrencias": 1
     },
     {

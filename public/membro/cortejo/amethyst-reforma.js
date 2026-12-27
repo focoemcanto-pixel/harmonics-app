@@ -146,7 +146,7 @@
   const chPos = (id, item, t) => `hx-est-pos:${id}:${item}:${t}`;
   const chRasc = (L, id, item, t) => `hx-est-rasc:${uidDe(L)}:${id}:${item}:${t}`;
   const fonte = () => Math.min(30, Math.max(16, Number(ls.get('hx-est-fonte')) || 21));
-  const ESTADO = { E: null, ed: false, msg: '', tomEd: false };
+  const ESTADO = { E: null, ed: false, msg: '', tomEd: false, imersivo: ls.get('hx-est-imersivo') === '1' };
   function corpo(t, txt) {
     if (!txt) return '';
     if (t === 'cifra') return `<pre class="am-est-cf">${esc(txt)}</pre>`;
@@ -164,28 +164,33 @@
       const txt = t === 'letra' ? d.letra : t === 'cifra' ? d.cifra : notas; const pode = !!(E && E.pode); const ok = L.C.estudada(id, m);
       const rasc = ss.get(chRasc(L, id, item, t)); const edTexto = rasc != null ? rasc : (t === 'notas' ? d.notas : txt);
       const ant = lista[k - 1]; const prox = lista[k + 1]; const tom = L.C.tom(id, m);
-      const html = `<div class="am-est" data-tipo="${t}" style="--fs:${fonte()}px">
-        <button type="button" class="am-esv" data-a="repertorio" data-id="${id}">${ic2('volta')}Repertório completo</button>
-        <div class="am-esh"><small>${pad(k + 1)} · ${esc(lista[k] ? lista[k].sec : '')}</small><h3>${esc(x.titulo)}</h3>${x.artista ? `<p>${esc(x.artista)}</p>` : ''}
-          <div class="am-esb">
-            <button type="button" class="am-chip" data-a="am-est-tom" data-id="${id}" data-m="${m}" aria-expanded="${ESTADO.tomEd}" aria-label="Tom ${esc(tom)}: alterar">Tom <b>${esc(tom)}</b></button>
-            <button type="button" class="am-chip am-ref" data-a="am-ref" data-id="${id}" data-m="${m}" aria-pressed="${tocandoId() === item}" aria-label="${tocandoId() === item ? 'Pausar' : 'Ouvir'} referência">${L.ic(tocandoId() === item ? 'pausa' : 'play')}Ouvir</button>
-            <button type="button" class="am-chip am-estok" data-a="estuda" data-id="${id}" data-m="${m}" aria-pressed="${ok}">${L.ic('ok')}${ok ? 'Estudada' : 'Marcar estudada'}</button>
-          </div>
-          ${ESTADO.tomEd ? `<form class="am-tomf" data-a="am-est-tom-ok" data-id="${id}" data-m="${m}"><label for="am-tom-in">Novo tom</label><input id="am-tom-in" name="tom" value="${esc(tom === '—' ? '' : tom)}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ex.: G, Bb, F#m"><button type="submit" class="am-b1">Salvar tom</button></form>` : ''}
-        </div>
-        <div class="am-estt" role="tablist" aria-label="Material de estudo">${TIPOS.map(([v, r]) => `<button type="button" role="tab" data-a="am-est-t" data-t="${v}" data-id="${id}" data-m="${m}" aria-selected="${v === t}">${r}${(v === 'letra' && d.letra) || (v === 'cifra' && d.cifra) || (v === 'notas' && notas) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}</div>
+      const imer = ESTADO.imersivo; const rotT = t === 'letra' ? 'Letra' : t === 'cifra' ? 'Cifra' : 'Observações';
+      const tocando = tocandoId() === item;
+      const ferramentas = `<div class="am-estools">${t !== 'notas' || txt ? `<div class="am-esz" role="group" aria-label="Tamanho do texto"><button type="button" data-a="am-est-f" data-d="-2" aria-label="Diminuir texto">A−</button><button type="button" data-a="am-est-f" data-d="2" aria-label="Aumentar texto">A+</button></div>` : ''}${pode && !ESTADO.ed ? `<button type="button" class="am-b3" data-a="am-est-ed" data-id="${id}" data-m="${m}" data-t="${t}">${ic2('lapis')}${txt && t !== 'notas' ? 'Editar' : (t === 'notas' ? (d.notas ? 'Editar' : 'Escrever') : 'Cadastrar')}</button>` : ''}${rasc != null && !ESTADO.ed ? '<span class="am-estav">Rascunho não salvo</span>' : ''}</div>`;
+      const html = `<div class="am-est" data-tipo="${t}" data-imersivo="${imer}" style="--fs:${fonte()}px">
+        <div class="am-esbar">${imer ? `<span class="am-esbar-t"><b>${esc(x.titulo)}</b><small>${pad(k + 1)} · ${esc(lista[k] ? lista[k].sec : '')}${x.artista ? ' · ' + esc(x.artista) : ''}</small></span>` : `<button type="button" class="am-esv" data-a="repertorio" data-id="${id}">${ic2('volta')}Repertório</button>`}
+          <button type="button" class="am-esx" data-a="am-est-imersivo" data-id="${id}" data-m="${m}" aria-pressed="${imer}" aria-label="${imer ? 'Sair da tela cheia' : 'Estudar em tela cheia'}">${ic2(imer ? 'reduz' : 'expande')}<span>${imer ? 'Sair' : 'Tela cheia'}</span></button></div>
+        ${imer ? '' : `<header class="am-esh"><div class="am-esh-t"><small>${pad(k + 1)} · ${esc(lista[k] ? lista[k].sec : '')}</small><h3>${esc(x.titulo)}</h3>${x.artista ? `<p>${esc(x.artista)}</p>` : ''}</div>
+          <button type="button" class="am-estom" data-a="am-est-tom" data-id="${id}" data-m="${m}" aria-expanded="${ESTADO.tomEd}" aria-label="Tom ${esc(tom)}: alterar"><small>Tom</small><b>${esc(tom)}</b></button></header>`}
+        ${ESTADO.tomEd ? `<form class="am-tomf" data-a="am-est-tom-ok" data-id="${id}" data-m="${m}"><label for="am-tom-in">Novo tom</label><input id="am-tom-in" name="tom" value="${esc(tom === '—' ? '' : tom)}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ex.: G, Bb, F#m"><button type="submit" class="am-b1">Salvar tom</button></form>` : ''}
+        <div class="am-estt" role="tablist" aria-label="Material de estudo">${TIPOS.map(([v, r]) => `<button type="button" role="tab" data-a="am-est-t" data-t="${v}" data-id="${id}" data-m="${m}" aria-selected="${v === t}">${r}${(v === 'letra' && d.letra) || (v === 'cifra' && d.cifra) || (v === 'notas' && notas) ? '<i aria-hidden="true"></i>' : ''}</button>`).join('')}${imer ? `<button type="button" class="am-estom am-estom-s" data-a="am-est-tom" data-id="${id}" data-m="${m}" aria-expanded="${ESTADO.tomEd}" aria-label="Tom ${esc(tom)}: alterar"><small>Tom</small><b>${esc(tom)}</b></button>` : ''}</div>
+        ${E && !E.erro ? ferramentas : ''}
         ${E && E.offline ? '<p class="am-estav" role="status">Sem conexão: mostrando a cópia guardada neste aparelho.</p>' : ''}${E && E.aviso ? `<p class="am-estav" role="status">${esc(E.aviso)}</p>` : ''}
         ${!E ? '<p class="am-fvz" role="status">Buscando letra e cifra…</p>' : E.erro ? `<p class="am-fvz" role="alert"><b>${esc(E.erro)}</b></p><button type="button" class="am-b3 am-w" data-a="am-est" data-id="${id}" data-m="${m}" data-f="1">Tentar de novo</button>`
-          : ESTADO.ed ? `<form class="am-esf" data-a="am-est-ok" data-id="${id}" data-m="${m}" data-t="${t}"><label for="am-est-in">${t === 'letra' ? 'Letra' : t === 'cifra' ? 'Cifra' : 'Observações'} (o Live usa esta versão)</label><textarea id="am-est-in" name="txt" maxlength="30000" spellcheck="${t === 'letra'}" rows="14">${esc(edTexto || '')}</textarea>${ESTADO.msg ? `<p class="am-estav" role="alert">${esc(ESTADO.msg)}</p>` : ''}<div class="am-esa"><button type="submit" class="am-b1">Salvar</button><button type="button" class="am-b3" data-a="am-est-x" data-id="${id}" data-m="${m}" data-t="${t}">Cancelar</button></div></form>`
-          : `<div class="am-est-tx" tabindex="0" role="tabpanel" aria-label="${t === 'letra' ? 'Letra' : t === 'cifra' ? 'Cifra' : 'Observações'}">${txt ? corpo(t, txt) : `<p class="am-est-vz">${t === 'notas' ? 'Sem observações para esta música.' : `Ainda sem ${t === 'letra' ? 'letra' : 'cifra'} cadastrada.`}${pode ? ' Toque em “Cadastrar” para escrever ou colar.' : ' Quem conduz o Live pode cadastrar; ela aparece aqui e no Live.'}</p>`}</div>
-            <div class="am-esa">${t !== 'notas' || pode ? `<div class="am-esz" role="group" aria-label="Tamanho do texto"><button type="button" data-a="am-est-f" data-d="-2" aria-label="Diminuir texto">A−</button><button type="button" data-a="am-est-f" data-d="2" aria-label="Aumentar texto">A+</button></div>` : ''}${pode ? `<button type="button" class="am-b3" data-a="am-est-ed" data-id="${id}" data-m="${m}" data-t="${t}">${ic2('lapis')}${txt && t !== 'notas' ? 'Editar' : (t === 'notas' ? (d.notas ? 'Editar observações' : 'Escrever observações') : 'Cadastrar')}</button>` : ''}${rasc != null && !ESTADO.ed ? '<span class="am-estav">Há um rascunho não salvo.</span>' : ''}</div>`}
-        <nav class="am-esn" aria-label="Outras músicas">${ant ? `<button type="button" data-a="am-est" data-id="${id}" data-m="${ant.m}"><small>Anterior</small><b>${esc(L.C.mus(ant.m).titulo)}</b></button>` : '<span></span>'}${prox ? `<button type="button" data-a="am-est" data-id="${id}" data-m="${prox.m}"><small>Próxima</small><b>${esc(L.C.mus(prox.m).titulo)}</b></button>` : '<span></span>'}</nav>
+          : ESTADO.ed ? `<form class="am-esf" data-a="am-est-ok" data-id="${id}" data-m="${m}" data-t="${t}"><label for="am-est-in">${rotT} (o Live usa esta versão)</label><textarea id="am-est-in" name="txt" maxlength="30000" spellcheck="${t === 'letra'}" rows="12">${esc(edTexto || '')}</textarea>${ESTADO.msg ? `<p class="am-estav" role="alert">${esc(ESTADO.msg)}</p>` : ''}<div class="am-esa"><button type="submit" class="am-b1">Salvar</button><button type="button" class="am-b3" data-a="am-est-x" data-id="${id}" data-m="${m}" data-t="${t}">Cancelar</button></div></form>`
+          : `<div class="am-est-tx" tabindex="0" role="tabpanel" aria-label="${rotT}">${txt ? corpo(t, txt) : `<p class="am-est-vz">${t === 'notas' ? 'Sem observações para esta música.' : `Ainda sem ${t === 'letra' ? 'letra' : 'cifra'} cadastrada.`}${pode ? ' Toque em “Cadastrar” para escrever ou colar.' : ' Quem conduz o Live pode cadastrar; ela aparece aqui e no Live.'}</p>`}</div>`}
+        <div class="am-esctl" role="group" aria-label="Controles do estudo">
+          <button type="button" class="am-esnav" data-a="am-est" data-id="${id}" data-m="${ant ? ant.m : m}" ${ant ? '' : 'disabled'} aria-label="${ant ? 'Música anterior: ' + esc(L.C.mus(ant.m).titulo) : 'Primeira música'}">${L.ic('ant')}</button>
+          <button type="button" class="am-ref am-esplay" data-a="am-ref" data-id="${id}" data-m="${m}" aria-pressed="${tocando}" aria-label="Ouvir ou pausar a referência">${L.ic(tocando ? 'pausa' : 'play')}</button>
+          <button type="button" class="am-esnav" data-a="am-est" data-id="${id}" data-m="${prox ? prox.m : m}" ${prox ? '' : 'disabled'} aria-label="${prox ? 'Próxima música: ' + esc(L.C.mus(prox.m).titulo) : 'Última música'}">${L.ic('prox')}</button>
+          <button type="button" class="am-estok" data-a="estuda" data-id="${id}" data-m="${m}" aria-pressed="${ok}">${L.ic('ok')}<span>${ok ? 'Estudada' : 'Estudar'}</span></button>
+        </div>
+        ${prox && !imer ? `<p class="am-esprox">A seguir: <b>${esc(L.C.mus(prox.m).titulo)}</b></p>` : ''}
       </div>`;
       const F = L.$('.folha.am-est');
       if (F && F.dataset.ev === id) { [...F.children].slice(1).forEach((y) => y.remove()); F.insertAdjacentHTML('beforeend', html); }
       else { L.folha('Estudo', html, 'am-folha am-estf'); const G = L.$('.folha.am-estf'); G.classList.add('am-est'); G.dataset.ev = id; }
-      const G = L.$('.folha.am-est'); G.dataset.m = m; G.dataset.t = t;
+      const G = L.$('.folha.am-est'); G.dataset.m = m; G.dataset.t = t; G.classList.toggle('am-esi', !!ESTADO.imersivo); document.documentElement.toggleAttribute('data-hx-imersivo', !!ESTADO.imersivo);
       const tx = L.$('.am-est-tx', G); if (tx) { const pos = Number(ls.get(chPos(id, item, t))) || 0; tx.scrollTop = pos; let r = 0; tx.addEventListener('scroll', () => { if (r) return; r = setTimeout(() => { r = 0; ls.set(chPos(id, item, t), String(Math.round(tx.scrollTop))); }, 250); }, { passive: true }); }
       const ta = L.$('#am-est-in', G); if (ta) { ta.addEventListener('input', () => ss.set(chRasc(L, id, item, t), ta.value)); }
     };
@@ -248,6 +253,7 @@
     if (k === 'am-dc-z') { const t = L.op(L.C.ev(id)).tr; const src = t && t.imagens && t.imagens[a.dataset.k]; if (!src) return true; const z = document.createElement('div'); z.className = 'am-dcz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Modelo ampliado'); z.innerHTML = `<img src="${esc(src)}" alt="Modelo ${esc(a.dataset.k)} ampliado"><button type="button" class="fx" data-a="am-dc-zx" aria-label="Fechar">${L.ic('x')}</button>`; L.$('#app').appendChild(z); L.$('[data-a="am-dc-zx"]', z).focus(); return true; }
     if (k === 'am-dc-zx') { const z = L.$('.am-dcz'); if (z) z.remove(); const b = L.$('.am-dcg button'); b && b.focus({ preventScroll: true }); return true; }
     if (k === 'am-est') { void estudo(L, id, a.dataset.m, null, a.dataset.f === '1'); return true; }
+    if (k === 'am-est-imersivo') { ESTADO.imersivo = !ESTADO.imersivo; ls.set('hx-est-imersivo', ESTADO.imersivo ? '1' : '0'); void estudo(L, id, a.dataset.m).then(() => { const b = L.$('.am-esx'); b && b.focus({ preventScroll: true }); }); return true; }
     if (k === 'am-est-t') { void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
     if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const d = L.$('.folha.am-est > .am-est'); if (d) d.style.setProperty('--fs', fonte() + 'px'); return true; }
     if (k === 'am-est-ed') { ESTADO.ed = true; ESTADO.msg = ''; void estudo(L, id, a.dataset.m, a.dataset.t).then(() => { const t = L.$('#am-est-in'); t && t.focus(); }); return true; }
@@ -262,6 +268,15 @@
     return acao0(k, a, L);
   };
   function reFoto(L) { const s = L.$('.aba[data-aba="perfil"]'); const b = s && L.$('.am-pid', s); if (!b) return; const pav = L.$('.am-pav', b); if (!pav) return; const tmp = document.createElement('div'); tmp.innerHTML = fotoBloco(L, L.C.D.membro); [...b.children].filter((x) => x !== L.$('.am-pidt', b)).forEach((x) => x.remove()); b.prepend(...tmp.childNodes); }
+  // Tela cheia do estudo: Esc sai primeiro da tela cheia; ao fechar a folha, o minibar volta.
+  const semImersivo = () => setTimeout(() => { if (!document.querySelector('.folha.am-esi')) document.documentElement.removeAttribute('data-hx-imersivo'); }, 0);
+  document.addEventListener('click', semImersivo, true);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && document.querySelector('.folha.am-esi') && !(ev.target && ev.target.matches && ev.target.matches('textarea,input'))) {
+      ev.preventDefault(); ev.stopImmediatePropagation(); const b = document.querySelector('.am-esx'); if (b) b.click(); return;
+    }
+    semImersivo();
+  }, true);
   document.addEventListener('submit', (ev) => {
     const f = ev.target; if (!f || !f.matches || !f.matches('.am-esf, .am-tomf')) return; ev.preventDefault();
     const L = window.LAB && window.LAB.L; if (!L || !ponte()) return; const id = f.dataset.id; const m = f.dataset.m; const item = rowDe(m); const bt = f.querySelector('[type=submit]'); if (bt) { bt.disabled = true; bt.textContent = 'Salvando…'; }

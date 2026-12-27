@@ -185,6 +185,9 @@
 .amethyst .am-al .am-alv{display:grid;place-items:center;flex:none;margin-left:2px;color:var(--t2)}
 .amethyst .am-al .am-alv .ic{width:16px;height:16px}
 .amethyst[data-mb] .aba,.amethyst[data-mb] .folha{padding-bottom:calc(var(--navh,64px) + 96px)}
+/* recolhido na lateral: a alça não cobre a base das listas, o respiro volta ao normal */
+html[data-hxp-recolhido] .amethyst[data-mb] .aba,html[data-hxp-recolhido] .amethyst[data-mb] .folha{padding-bottom:calc(var(--navh,64px) + 24px)}
+html[data-hxp-recolhido] .amethyst[data-mb] .am-est-tx{max-height:max(240px,calc(100dvh - 430px))}
 .amethyst input:focus-visible,.amethyst select:focus-visible,.amethyst textarea:focus-visible{outline:2px solid var(--dest);outline-offset:2px}
 
 /* player único (components/membro/player): minibar acima do dock do portal */
@@ -275,3 +278,53 @@
 .amethyst .am-estt i{position:static;display:inline-block;margin-left:6px;vertical-align:.15em}
 .amethyst .am-est-cf{font-size:clamp(13px,calc(var(--fs,21px) - 6px),18px)}
 .amethyst .am-est[data-tipo=cifra] .am-est-tx{padding-inline:14px}
+
+/* ---------- Estudo v2: cabeçalho compacto, ferramentas no alto, controles agrupados, tela cheia ---------- */
+.amethyst .am-esbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.amethyst .am-esx{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;color:var(--t);background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-esx .ic{width:17px;height:17px}
+.amethyst .am-esh{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 14px 14px 18px}
+.amethyst .am-esh-t{display:grid;gap:2px;min-width:0}
+.amethyst .am-esh h3{font-size:26px}
+.amethyst .am-estom{display:grid;justify-items:center;align-content:center;gap:0;min-width:64px;min-height:64px;padding:6px 10px;border-radius:18px;color:inherit;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(213,182,255,.32)}
+.amethyst[data-tema=claro] .amethyst .am-estom,.amethyst[data-tema=claro] .am-estom{background:rgba(105,41,203,.08)}
+.amethyst .am-estom small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.amethyst .am-estom b{font:400 26px/1.05 var(--sf)}
+.amethyst .am-estom-s{min-width:56px;min-height:40px;padding:2px 10px;border-radius:999px;grid-auto-flow:column;gap:6px;color:var(--t);background:var(--sup2);box-shadow:none}
+.amethyst .am-estom-s b{font-size:18px}
+.amethyst .am-estools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px}
+.amethyst .am-estools .am-b3{min-height:40px}
+.amethyst .am-estools .am-b3 .ic{width:17px;height:17px}
+.amethyst .am-est-tx{max-height:max(240px,calc(100dvh - 430px))}
+.amethyst[data-mb] .am-est-tx{max-height:max(200px,calc(100dvh - 520px))}
+.amethyst .am-esctl{display:grid;grid-template-columns:52px 64px 52px minmax(0,1fr);align-items:center;gap:10px;padding:8px;border-radius:999px;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-esnav{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;color:var(--t)}
+.amethyst .am-esnav:disabled{opacity:.35}
+.amethyst .am-esctl .am-esplay{width:64px;height:64px;border-radius:50%;background:linear-gradient(150deg,#843BD2,#6929CB);color:#fff;box-shadow:0 12px 26px -12px rgba(132,59,210,.9)}
+.amethyst .am-esctl .am-esplay .ic{width:26px;height:26px}
+.amethyst .am-esctl .am-estok{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 14px;border-radius:999px;font-size:15px;font-weight:600;color:var(--t);background:transparent;box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-esctl .am-estok[aria-pressed=true]{background:#D5B6FF;color:#1E1230;box-shadow:none}
+.amethyst .am-esctl .am-estok .ic{width:18px;height:18px}
+.amethyst .am-esprox{margin:0;font-size:14px;color:var(--t2)}
+.amethyst .am-esprox b{color:var(--t);font-weight:600}
+@media (hover:hover){.amethyst .am-esnav:not(:disabled):hover,.amethyst .am-esx:hover{background:var(--sup2)}}
+.amethyst :is(.am-esnav,.am-esplay,.am-estok,.am-esx,.am-estom):active{transform:scale(.96)}
+
+/* tela cheia: letra em primeiro plano, fundo Amethyst em profundidade, controles fixos embaixo (sem minibar por cima) */
+.amethyst .folha.am-est.am-esi{position:fixed;inset:0;z-index:60;max-height:none;height:100dvh;margin:0;border-radius:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:radial-gradient(120% 70% at 20% 0%,#4A2280 0%,#251A36 46%,#100B1B 100%);color:#F8F3FF;overflow:hidden;display:flex}
+.amethyst[data-tema=claro] .folha.am-est.am-esi{background:radial-gradient(120% 70% at 20% 0%,#E9DBFA 0%,#F7F2FD 50%,#FFFFFF 100%);color:#1E1230}
+.amethyst .folha.am-est.am-esi>header{display:none}
+.amethyst .folha.am-esi .am-est{flex:1;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;height:100%;gap:12px}
+.amethyst .folha.am-esi .am-esbar-t{display:grid;gap:1px;min-width:0}
+.amethyst .folha.am-esi .am-esbar-t b{overflow:hidden;font:400 22px/1.15 var(--sf);text-overflow:ellipsis;white-space:nowrap}
+.amethyst .folha.am-esi .am-esbar-t small{overflow:hidden;font-size:12.5px;font-weight:600;letter-spacing:.04em;text-overflow:ellipsis;white-space:nowrap;opacity:.78}
+.amethyst .folha.am-esi .am-estt{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(213,182,255,.18)}
+.amethyst[data-tema=claro] .folha.am-esi .am-estt{background:rgba(105,41,203,.06)}
+.amethyst .folha.am-esi .am-est-tx{max-height:none;height:100%;padding:8px 4px 40px;background:transparent;box-shadow:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 18px,#000 calc(100% - 48px),transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 18px,#000 calc(100% - 48px),transparent 100%)}
+.amethyst .folha.am-esi .am-est-tx p{font-size:calc(var(--fs,21px) + 6px);line-height:1.32;letter-spacing:-.01em}
+.amethyst .folha.am-esi .am-est-cf{font-size:clamp(14px,calc(var(--fs,21px) - 3px),22px)}
+.amethyst .folha.am-esi .am-esctl{background:rgba(16,11,27,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(213,182,255,.2)}
+.amethyst[data-tema=claro] .folha.am-esi .am-esctl{background:rgba(255,255,255,.75)}
+.amethyst .folha.am-esi .am-esnav,.amethyst .folha.am-esi .am-esctl .am-estok:not([aria-pressed=true]){color:inherit}
+html[data-hx-imersivo] #am-mb{display:none}
+@media (prefers-reduced-motion:no-preference){.amethyst .folha.am-esi .am-est{animation:am-esi-in .28s cubic-bezier(.2,.8,.2,1)}@keyframes am-esi-in{from{opacity:0;transform:scale(.985)}}}

@@ -12,6 +12,7 @@ const I = {
   pausa: <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" />,
   ant: <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" fill="currentColor" />,
   prox: <path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" fill="currentColor" />,
+  recolhe: <path d="M9 6l6 6-6 6M19 5v14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   x: <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />,
   reduz: <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
   sai: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />,
@@ -20,12 +21,17 @@ const Ic = ({ n }) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="fal
 const pad = (n) => String(n).padStart(2, '0');
 const mmss = (s) => { const v = Math.max(0, Math.floor(Number(s) || 0)); return `${Math.floor(v / 60)}:${pad(v % 60)}`; };
 const MODO_KEY = 'hx-player-modo';
+const RECOLHE_KEY = 'hx-player-recolhido';
 const ROTULO = { youtube: 'YouTube', instagram: 'Instagram', link: 'Link' };
 
 export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo = false, tema = 'escuro', relogio = null }) {
   const p = estado || {}; const faixas = Array.isArray(p.faixas) ? p.faixas : [];
   const [modo, setModo] = useState(() => { try { const m = typeof window !== 'undefined' && localStorage.getItem(MODO_KEY); return m === 'compacto' ? 'compacto' : 'video'; } catch { return 'video'; } });
   const [t, setT] = useState({ t: 0, d: 0 });
+  // minibar recolhido na lateral: só uma alça com o disco; a reprodução segue (nada é pausado ao recolher)
+  const [recolhido, setRecolhido] = useState(() => { try { return typeof window !== 'undefined' && localStorage.getItem(RECOLHE_KEY) === '1'; } catch { return false; } });
+  const recolhe = (v) => { setRecolhido(v); try { localStorage.setItem(RECOLHE_KEY, v ? '1' : '0'); } catch { /* sem armazenamento */ } };
+  const alca = useRef(null); const barra = useRef(null); const focoApos = useRef('');
   const [arrasta, setArrasta] = useState(null);
   const tela = useRef(null); const atual = useRef(null); const abriu = useRef(false);
   const muda = (m) => { setModo(m); try { localStorage.setItem(MODO_KEY, m); } catch { /* sem armazenamento */ } };
@@ -46,11 +52,30 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
     le(); const id = setInterval(le, 500); return () => clearInterval(id);
   }, [aberto, prov, relogio, p.i]);
 
+  // o portal sabe quando o minibar ocupa a parte de baixo (respiro das listas) e quando virou só a alça
+  useEffect(() => {
+    const raiz = document.documentElement; raiz.toggleAttribute('data-hxp-recolhido', mini && recolhido);
+    if (focoApos.current === 'alca') alca.current?.focus({ preventScroll: true }); else if (focoApos.current === 'barra') barra.current?.focus({ preventScroll: true });
+    focoApos.current = '';
+    return () => raiz.removeAttribute('data-hxp-recolhido');
+  }, [mini, recolhido]);
+
   if (!aberto && !mini) return null;
   const host = <div id="harmonics-visible-player-host" data-player-layer={camada} />;
   const ytToca = prov === 'youtube';
   const ant = <button type="button" data-k="ant" aria-label="Faixa anterior" disabled={p.i <= 0} onClick={() => acao?.('ant')}><Ic n="ant" /></button>;
   const prox = <button type="button" data-k="prox" aria-label="Próxima faixa" disabled={p.i >= faixas.length - 1} onClick={() => acao?.('prox')}><Ic n="prox" /></button>;
+
+  if (mini && recolhido) {
+    return (
+      <div id="am-mb" className={`hxp hxp-recolhido${fixo ? ' hxp-fixo' : ''}`} data-tema={tema} role="region" aria-label="Player recolhido">
+        <button type="button" ref={alca} className="hxp-alca" data-k="restaura" aria-label={`Mostrar o player: ${f.titulo || 'faixa'}${p.tocando ? ', tocando' : ''}`} onClick={() => { focoApos.current = 'barra'; recolhe(false); }}>
+          <span className="am-mbd2" aria-hidden="true" data-on={String(!!p.tocando)} />
+          {p.tocando ? <i className="hxp-ondas" aria-hidden="true"><b /><b /><b /></i> : null}
+        </button>
+      </div>
+    );
+  }
 
   if (mini) {
     return (
@@ -63,6 +88,7 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
           ? <button type="button" data-k="toca" aria-label={p.tocando ? 'Pausar' : 'Tocar'} onClick={() => acao?.('toca')}><Ic n={p.tocando ? 'pausa' : 'play'} /></button>
           : <button type="button" data-k="abre" aria-label={`Abrir ${ROTULO[prov] || 'referência'} no player`} onClick={() => acao?.('abre')}><Ic n="play" /></button>}
         {prox}
+        <button type="button" ref={barra} className="hxp-recolhe" data-k="recolhe" aria-label="Recolher o player para a lateral (a música continua)" onClick={() => { focoApos.current = 'alca'; recolhe(true); }}><Ic n="recolhe" /></button>
         <button type="button" data-k="fecha" aria-label="Encerrar player" onClick={() => acao?.('fecha')}><Ic n="x" /></button>
       </div>
     );

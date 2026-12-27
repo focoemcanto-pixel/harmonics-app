@@ -25,3 +25,9 @@ test('montagem no portal: botões claros com texto legível e estados explícito
   assert.ok(/:disabled\{/.test(c) && /\[aria-busy=true\]/.test(c) && /:focus-visible/.test(c));
   assert.ok(ler('components/membro/amethyst/MontagemEscalaMembro.jsx').includes("import './montagem-membro.css';"));
 });
+
+test('reabrir a montagem nasce com a cópia já lida, sem esqueleto no primeiro quadro', () => {
+  const src = fs.readFileSync(new URL('../components/eventos/EventoEscalaTab.js', import.meta.url), 'utf8');
+  assert.match(src, /const \[inicial\] = useState\(\(\) => getCachedScale\(eventId\)\)/);
+  assert.match(src, /useState\(\(\) => !inicial\)/);
+});

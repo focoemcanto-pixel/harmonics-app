@@ -478,19 +478,21 @@ function SearchResultCard({ contact, onAdd }) {
 }
 
 export default function EventoEscalaTab({ eventId, hideFinancial = false, renderTela = null }) {
-  const [evento, setEvento] = useState(null);
-  const [serviceSpecs, setServiceSpecsBruto] = useState(null);
+  // Reabrir nasce com a cópia já lida (primeiro quadro sem esqueleto); a conferência silenciosa vem depois.
+  const [inicial] = useState(() => getCachedScale(eventId));
+  const [evento, setEvento] = useState(() => inicial?.evento || null);
+  const [serviceSpecs, setServiceSpecsBruto] = useState(() => (Array.isArray(inicial?.servicos) ? inicial.servicos : null));
   // Serviços contratados chegam junto com a escala (e ficam no cache); recargas do painel de serviços só trocam se mudou de fato,
   // e o "limpar" ao remontar é ignorado: as funções do quadro não piscam nem voltam para a formação genérica.
   const setServiceSpecs = useCallback((valor) => { if (Array.isArray(valor)) setServiceSpecsBruto((antes) => (JSON.stringify(antes) === JSON.stringify(valor) ? antes : valor)); }, []);
-  const [contatos, setContatos] = useState([]);
-  const [escalaSalva, setEscalaSalva] = useState([]);
-  const [escalaLocal, setEscalaLocal] = useState([]);
-  const [templateSugerido, setTemplateSugerido] = useState(null);
-  const [outrasSugestoes, setOutrasSugestoes] = useState([]);
-  const [repertorioStatus, setRepertorioStatus] = useState('');
+  const [contatos, setContatos] = useState(() => (Array.isArray(inicial?.contatos) ? inicial.contatos : []));
+  const [escalaSalva, setEscalaSalva] = useState(() => (Array.isArray(inicial?.escalaSalva) ? inicial.escalaSalva : []));
+  const [escalaLocal, setEscalaLocal] = useState(() => (Array.isArray(inicial?.escalaLocal) ? inicial.escalaLocal : []));
+  const [templateSugerido, setTemplateSugerido] = useState(() => inicial?.templateSugerido || null);
+  const [outrasSugestoes, setOutrasSugestoes] = useState(() => (Array.isArray(inicial?.outrasSugestoes) ? inicial.outrasSugestoes : []));
+  const [repertorioStatus, setRepertorioStatus] = useState(() => String(inicial?.repertorioStatus || ''));
 
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => !inicial);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');

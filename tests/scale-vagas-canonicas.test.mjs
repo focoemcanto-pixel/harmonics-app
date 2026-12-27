@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vagasDaEscala, scaleCoverage } from '../lib/escalas/coverage-policy.mjs';
+import { vagasDaEscala, scaleCoverage, funcoesNormalizadas } from '../lib/escalas/coverage-policy.mjs';
 
 const eq = [
   { musician_id: 'a', musician_name: 'Ana', role: 'Vocal Masculino', status: 'confirmed' },
@@ -39,4 +39,13 @@ test('vagas e indicador de cobertura concordam: completo ⇔ nenhuma vaga', () =
 test('vagas: técnico de som e recusados não ocupam função', () => {
   const v = vagasDaEscala({ servicos: [{ label: 'C', roles: ['Voz'], formation: 'Solo' }], equipe: [{ musician_id: 's', role: 'Técnico de som', status: 'confirmed' }, { musician_id: 'r', role: 'Voz', status: 'declined' }] });
   assert.deepEqual(v.map((x) => x.estado), ['vaga']);
+});
+
+test('nomes de instrumentista equivalem ao instrumento (violoncelista = violoncelo, flautista = flauta…)', () => {
+  for (const [a, b] of [['Violoncelista', 'violoncelo'], ['Cello', 'violoncelo'], ['Flautista', 'flauta'], ['Violista', 'viola'], ['Harpista', 'harpa'], ['Trompetista', 'trompete']]) {
+    assert.deepEqual(funcoesNormalizadas(a), [b], a);
+  }
+  const vagas = vagasDaEscala({ servicos: [{ label: 'Receptivo', formation: 'Duo', roles: ['Violoncelista', 'Flautista'] }], equipe: [
+    { musician_id: 'c', status: 'confirmed', role: 'Violoncelo' }, { musician_id: 'f', status: 'pending', role: 'Flauta' }] });
+  assert.deepEqual(vagas.map((v) => v.estado), ['confirmado', 'aguardando']);
 });

@@ -38,7 +38,9 @@ test('vagas e indicador de cobertura concordam: completo ⇔ nenhuma vaga', () =
 
 test('vagas: técnico de som e recusados não ocupam função', () => {
   const v = vagasDaEscala({ servicos: [{ label: 'C', roles: ['Voz'], formation: 'Solo' }], equipe: [{ musician_id: 's', role: 'Técnico de som', status: 'confirmed' }, { musician_id: 'r', role: 'Voz', status: 'declined' }] });
-  assert.deepEqual(v.map((x) => x.estado), ['vaga']);
+  assert.deepEqual(v.filter((x) => !x.tecnica).map((x) => x.estado), ['vaga']);
+  // o técnico aparece no quadro como técnica, sem cobrir a função musical
+  assert.deepEqual(v.filter((x) => x.tecnica).map((x) => [x.funcao, x.item.musician_id]), [['som', 's']]);
 });
 
 test('nomes de instrumentista equivalem ao instrumento (violoncelista = violoncelo, flautista = flauta…)', () => {
@@ -48,4 +50,17 @@ test('nomes de instrumentista equivalem ao instrumento (violoncelista = violonce
   const vagas = vagasDaEscala({ servicos: [{ label: 'Receptivo', formation: 'Duo', roles: ['Violoncelista', 'Flautista'] }], equipe: [
     { musician_id: 'c', status: 'confirmed', role: 'Violoncelo' }, { musician_id: 'f', status: 'pending', role: 'Flauta' }] });
   assert.deepEqual(vagas.map((v) => v.estado), ['confirmado', 'aguardando']);
+});
+
+test('todo integrante escalado aparece no quadro: técnica (som) e quem não ocupa função prevista', () => {
+  const vagas = vagasDaEscala({ evento: { formation: 'Trio', instruments: 'Voz, Violino, Teclado' }, equipe: [
+    { musician_id: 'a', status: 'confirmed', role: 'Vocal Masculino' }, { musician_id: 'b', status: 'confirmed', role: 'Violino' },
+    { musician_id: 'c', status: 'confirmed', role: 'Piano' }, { musician_id: 'd', status: 'confirmed', role: 'Som' },
+    { musician_id: 'e', status: 'pending', role: 'Sax' }, { musician_id: 'x', status: 'declined', role: 'Violão' }] });
+  const ids = vagas.filter((v) => v.item).map((v) => v.item.musician_id).sort();
+  assert.deepEqual(ids, ['a', 'b', 'c', 'd', 'e']);
+  const som = vagas.find((v) => v.item?.musician_id === 'd'); assert.equal(som.funcao, 'som'); assert.equal(som.tecnica, true); assert.equal(som.estado, 'confirmado');
+  const sax = vagas.find((v) => v.item?.musician_id === 'e'); assert.equal(sax.funcao, 'sax'); assert.equal(sax.extra, true); assert.equal(sax.estado, 'aguardando');
+  assert.equal(vagas.filter((v) => v.estado === 'confirmado').length, 4);
+  assert.equal(vagas.filter((v) => v.estado === 'vaga').length, 0);
 });

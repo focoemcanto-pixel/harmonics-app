@@ -23,6 +23,10 @@
     reduz: 'M10 4v6H4M14 20v-6h6M4 10l6-6M20 14l-6 6',
     lapis: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
     volta: 'M15 5l-7 7 7 7',
+    sobe: 'M6 15l6-6 6 6',
+    desce: 'M6 9l6 6 6-6',
+    rola: 'M12 4v14M7 13l5 5 5-5M6 4h12',
+    pausa: 'M9 5v14M15 5v14',
   };
   const ic2 = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
   const pad = (n) => String(n).padStart(2, '0'); const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes()); const hh = (L, d) => L.h(hm(d));
@@ -147,6 +151,41 @@
   const chRasc = (L, id, item, t) => `hx-est-rasc:${uidDe(L)}:${id}:${item}:${t}`;
   const fonte = () => Math.min(30, Math.max(16, Number(ls.get('hx-est-fonte')) || 21));
   const ESTADO = { E: null, ed: false, msg: '', tomEd: false, imersivo: ls.get('hx-est-imersivo') === '1' };
+  // Rolagem automática: contínua (rAF, posição fracionária), velocidade do músico guardada; toque manual pausa durante o gesto
+  // e retoma da posição nova com a mesma velocidade. Ligada/desligada vale só nesta sessão de estudo.
+  const ROL = { on: false, raf: 0, f: null, t0: 0, toque: false, ate: 0 };
+  const vel = () => Math.min(10, Math.max(1, Number(ls.get('hx-est-vel')) || 3));
+  const pxs = () => 6 + vel() * 5;
+  const txAtual = () => document.querySelector('.folha.am-est .am-est-tx');
+  function rolUi() { const b = document.querySelector('.am-esrolb'); if (!b) return; b.setAttribute('aria-pressed', String(ROL.on)); b.innerHTML = ic2(ROL.on ? 'pausa' : 'rola') + `<span>${ROL.on ? 'Pausar' : 'Rolar'}</span>`; b.setAttribute('aria-label', ROL.on ? 'Pausar rolagem automática' : 'Iniciar rolagem automática'); const o = document.querySelector('.am-esvel output'); if (o) o.textContent = String(vel()); }
+  function paraRol() { ROL.on = false; if (ROL.raf) cancelAnimationFrame(ROL.raf); ROL.raf = 0; ROL.f = null; ROL.t0 = 0; rolUi(); }
+  function passoRol(ts) {
+    ROL.raf = 0; if (!ROL.on) return; const tx = txAtual(); if (!tx) { paraRol(); return; }
+    const dt = ROL.t0 ? Math.min(64, ts - ROL.t0) : 0; ROL.t0 = ts;
+    if (ROL.toque || ts < ROL.ate) ROL.f = null;
+    else {
+      if (ROL.f == null || Math.abs(tx.scrollTop - ROL.f) > 2) ROL.f = tx.scrollTop; // mexeu à mão: segue de onde parou
+      ROL.f += (pxs() * dt) / 1000; const max = tx.scrollHeight - tx.clientHeight;
+      if (ROL.f >= max - 0.5) { tx.scrollTo({ top: max, behavior: 'instant' }); paraRol(); return; }
+      tx.scrollTo({ top: ROL.f, behavior: 'instant' });
+    }
+    ROL.raf = requestAnimationFrame(passoRol);
+  }
+  function ligaRol() { const tx = txAtual(); if (!tx || tx.scrollHeight - tx.clientHeight < 4) return false; ROL.on = true; ROL.f = null; ROL.t0 = 0; rolUi(); if (!ROL.raf) ROL.raf = requestAnimationFrame(passoRol); return true; }
+  const gestoIni = (ev) => { if (ROL.on && ev.target && ev.target.closest && ev.target.closest('.am-est-tx')) ROL.toque = true; };
+  const gestoFim = () => { if (ROL.toque) { ROL.toque = false; ROL.ate = performance.now() + 600; } };
+  document.addEventListener('touchstart', gestoIni, { passive: true, capture: true }); document.addEventListener('pointerdown', gestoIni, true);
+  document.addEventListener('touchend', gestoFim, { passive: true, capture: true }); document.addEventListener('touchcancel', gestoFim, { passive: true, capture: true }); document.addEventListener('pointerup', gestoFim, true);
+  document.addEventListener('wheel', (ev) => { if (ROL.on && ev.target && ev.target.closest && ev.target.closest('.am-est-tx')) ROL.ate = performance.now() + 700; }, { passive: true, capture: true });
+  // Tela cheia: os controles de baixo somem sozinhos depois de alguns segundos sem toque e voltam a qualquer toque; também dá para ocultar à mão.
+  const OC = { tm: 0 };
+  const folhaI = () => document.querySelector('.folha.am-est.am-esi');
+  function agendaOc() { clearTimeout(OC.tm); OC.tm = setTimeout(autoOc, 3500); }
+  function autoOc() { const F = folhaI(); if (!F || F.hasAttribute('data-oculto') || ESTADO.ed || ESTADO.tomEd || !F.querySelector('.am-est-tx')) return; const a = document.activeElement; if (a && a.closest && a.closest('.am-esctl') && a.matches(':focus-visible')) { agendaOc(); return; } F.setAttribute('data-oculto', 'auto'); }
+  function mostraCtl() { const F = folhaI(); if (!F) return; const tinha = F.hasAttribute('data-oculto'); F.removeAttribute('data-oculto'); agendaOc(); return tinha; }
+  const toqueImersivo = (ev) => { const F = folhaI(); if (!F || !F.contains(ev.target)) return; mostraCtl(); };
+  document.addEventListener('pointerdown', toqueImersivo, true); document.addEventListener('keydown', (ev) => { if (ev.key !== 'Escape') toqueImersivo(ev); }, true);
+  document.addEventListener('focusin', (ev) => { if (ev.target && ev.target.closest && ev.target.closest('.folha.am-esi .am-esctl')) mostraCtl(); }, true);
   function corpo(t, txt) {
     if (!txt) return '';
     if (t === 'cifra') return `<pre class="am-est-cf">${esc(txt)}</pre>`;
@@ -166,10 +205,10 @@
       const ant = lista[k - 1]; const prox = lista[k + 1]; const tom = L.C.tom(id, m);
       const imer = ESTADO.imersivo; const rotT = t === 'letra' ? 'Letra' : t === 'cifra' ? 'Cifra' : 'Observações';
       const tocando = tocandoId() === item;
-      const ferramentas = `<div class="am-estools">${t !== 'notas' || txt ? `<div class="am-esz" role="group" aria-label="Tamanho do texto"><button type="button" data-a="am-est-f" data-d="-2" aria-label="Diminuir texto">A−</button><button type="button" data-a="am-est-f" data-d="2" aria-label="Aumentar texto">A+</button></div>` : ''}${pode && !ESTADO.ed ? `<button type="button" class="am-b3" data-a="am-est-ed" data-id="${id}" data-m="${m}" data-t="${t}">${ic2('lapis')}${txt && t !== 'notas' ? 'Editar' : (t === 'notas' ? (d.notas ? 'Editar' : 'Escrever') : 'Cadastrar')}</button>` : ''}${rasc != null && !ESTADO.ed ? '<span class="am-estav">Rascunho não salvo</span>' : ''}</div>`;
+      const ferramentas = `<div class="am-estools">${t !== 'notas' || txt ? `<div class="am-esz" role="group" aria-label="Tamanho do texto"><button type="button" data-a="am-est-f" data-d="-2" aria-label="Diminuir texto">A−</button><button type="button" data-a="am-est-f" data-d="2" aria-label="Aumentar texto">A+</button></div>` : ''}${txt && !ESTADO.ed && t !== 'notas' ? `<div class="am-esrol am-esvel" role="group" aria-label="Rolagem automática"><button type="button" class="am-esrolb" data-a="am-est-rol" aria-pressed="${ROL.on}" aria-label="${ROL.on ? 'Pausar rolagem automática' : 'Iniciar rolagem automática'}">${ic2(ROL.on ? 'pausa' : 'rola')}<span>${ROL.on ? 'Pausar' : 'Rolar'}</span></button><button type="button" data-a="am-est-vel" data-d="-1" aria-label="Rolar mais devagar">−</button><output aria-live="polite" title="Velocidade da rolagem">${vel()}</output><button type="button" data-a="am-est-vel" data-d="1" aria-label="Rolar mais rápido">+</button></div>` : ''}${pode && !ESTADO.ed ? `<button type="button" class="am-b3" data-a="am-est-ed" data-id="${id}" data-m="${m}" data-t="${t}">${ic2('lapis')}${txt && t !== 'notas' ? 'Editar' : (t === 'notas' ? (d.notas ? 'Editar' : 'Escrever') : 'Cadastrar')}</button>` : ''}${rasc != null && !ESTADO.ed ? '<span class="am-estav">Rascunho não salvo</span>' : ''}</div>`;
       const html = `<div class="am-est" data-tipo="${t}" data-imersivo="${imer}" style="--fs:${fonte()}px">
         <div class="am-esbar">${imer ? `<span class="am-esbar-t"><b>${esc(x.titulo)}</b><small>${pad(k + 1)} · ${esc(lista[k] ? lista[k].sec : '')}${x.artista ? ' · ' + esc(x.artista) : ''}</small></span>` : `<button type="button" class="am-esv" data-a="repertorio" data-id="${id}">${ic2('volta')}Repertório</button>`}
-          <button type="button" class="am-esx" data-a="am-est-imersivo" data-id="${id}" data-m="${m}" aria-pressed="${imer}" aria-label="${imer ? 'Sair da tela cheia' : 'Estudar em tela cheia'}">${ic2(imer ? 'reduz' : 'expande')}<span>${imer ? 'Sair' : 'Tela cheia'}</span></button></div>
+          ${imer ? `<button type="button" class="am-esoc" data-a="am-est-oculta" aria-label="Ocultar controles">${ic2('desce')}<span>Ocultar</span></button>` : ''}<button type="button" class="am-esx" data-a="am-est-imersivo" data-id="${id}" data-m="${m}" aria-pressed="${imer}" aria-label="${imer ? 'Sair da tela cheia' : 'Estudar em tela cheia'}">${ic2(imer ? 'reduz' : 'expande')}<span>${imer ? 'Sair' : 'Tela cheia'}</span></button></div>
         ${imer ? '' : `<header class="am-esh"><div class="am-esh-t"><small>${pad(k + 1)} · ${esc(lista[k] ? lista[k].sec : '')}</small><h3>${esc(x.titulo)}</h3>${x.artista ? `<p>${esc(x.artista)}</p>` : ''}</div>
           <button type="button" class="am-estom" data-a="am-est-tom" data-id="${id}" data-m="${m}" aria-expanded="${ESTADO.tomEd}" aria-label="Tom ${esc(tom)}: alterar"><small>Tom</small><b>${esc(tom)}</b></button></header>`}
         ${ESTADO.tomEd ? `<form class="am-tomf" data-a="am-est-tom-ok" data-id="${id}" data-m="${m}"><label for="am-tom-in">Novo tom</label><input id="am-tom-in" name="tom" value="${esc(tom === '—' ? '' : tom)}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="Ex.: G, Bb, F#m"><button type="submit" class="am-b1">Salvar tom</button></form>` : ''}
@@ -185,13 +224,15 @@
           <button type="button" class="am-esnav" data-a="am-est" data-id="${id}" data-m="${prox ? prox.m : m}" ${prox ? '' : 'disabled'} aria-label="${prox ? 'Próxima música: ' + esc(L.C.mus(prox.m).titulo) : 'Última música'}">${L.ic('prox')}</button>
           <button type="button" class="am-estok" data-a="estuda" data-id="${id}" data-m="${m}" aria-pressed="${ok}">${L.ic('ok')}<span>${ok ? 'Estudada' : 'Estudar'}</span></button>
         </div>
+        ${imer ? `<button type="button" class="am-esmostra" data-a="am-est-mostra" aria-label="Mostrar controles">${ic2('sobe')}</button>` : ''}
         ${prox && !imer ? `<p class="am-esprox">A seguir: <b>${esc(L.C.mus(prox.m).titulo)}</b></p>` : ''}
       </div>`;
       const F = L.$('.folha.am-est');
       if (F && F.dataset.ev === id) { [...F.children].slice(1).forEach((y) => y.remove()); F.insertAdjacentHTML('beforeend', html); }
       else { L.folha('Estudo', html, 'am-folha am-estf'); const G = L.$('.folha.am-estf'); G.classList.add('am-est'); G.dataset.ev = id; }
-      const G = L.$('.folha.am-est'); G.dataset.m = m; G.dataset.t = t; G.classList.toggle('am-esi', !!ESTADO.imersivo); document.documentElement.toggleAttribute('data-hx-imersivo', !!ESTADO.imersivo);
+      const G = L.$('.folha.am-est'); G.dataset.m = m; G.dataset.t = t; G.classList.toggle('am-esi', !!ESTADO.imersivo); document.documentElement.toggleAttribute('data-hx-imersivo', !!ESTADO.imersivo); if (!ESTADO.imersivo || ESTADO.ed || ESTADO.tomEd) { G.removeAttribute('data-oculto'); clearTimeout(OC.tm); } else if (!G.hasAttribute('data-oculto')) agendaOc();
       const tx = L.$('.am-est-tx', G); if (tx) { const pos = Number(ls.get(chPos(id, item, t))) || 0; tx.scrollTop = pos; let r = 0; tx.addEventListener('scroll', () => { if (r) return; r = setTimeout(() => { r = 0; ls.set(chPos(id, item, t), String(Math.round(tx.scrollTop))); }, 250); }, { passive: true }); }
+      const cf = tx && L.$('.am-est-cf', tx); if (cf) { cf.style.fontSize = ''; let fs = parseFloat(getComputedStyle(cf).fontSize); for (let i = 0; i < 12 && cf.scrollWidth > cf.clientWidth + 1 && fs > 12; i++) { fs -= 1; cf.style.fontSize = fs + 'px'; } }
       const ta = L.$('#am-est-in', G); if (ta) { ta.addEventListener('input', () => ss.set(chRasc(L, id, item, t), ta.value)); }
     };
     if (ESTADO.E && ESTADO.E.id === id && !recarrega) desenha(ESTADO.E.r); else desenha(null);
@@ -252,11 +293,15 @@
     }
     if (k === 'am-dc-z') { const t = L.op(L.C.ev(id)).tr; const src = t && t.imagens && t.imagens[a.dataset.k]; if (!src) return true; const z = document.createElement('div'); z.className = 'am-dcz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Modelo ampliado'); z.innerHTML = `<img src="${esc(src)}" alt="Modelo ${esc(a.dataset.k)} ampliado"><button type="button" class="fx" data-a="am-dc-zx" aria-label="Fechar">${L.ic('x')}</button>`; L.$('#app').appendChild(z); L.$('[data-a="am-dc-zx"]', z).focus(); return true; }
     if (k === 'am-dc-zx') { const z = L.$('.am-dcz'); if (z) z.remove(); const b = L.$('.am-dcg button'); b && b.focus({ preventScroll: true }); return true; }
-    if (k === 'am-est') { void estudo(L, id, a.dataset.m, null, a.dataset.f === '1'); return true; }
+    if (k === 'am-est') { if (L.$('.folha.am-est') && L.$('.folha.am-est').dataset.m !== a.dataset.m) paraRol(); void estudo(L, id, a.dataset.m, null, a.dataset.f === '1'); return true; }
+    if (k === 'am-est-rol') { if (ROL.on) paraRol(); else if (!ligaRol()) L.aviso('O texto inteiro já cabe na tela.'); return true; }
+    if (k === 'am-est-vel') { ls.set('hx-est-vel', String(Math.min(10, Math.max(1, vel() + Number(a.dataset.d || 0))))); rolUi(); return true; }
+    if (k === 'am-est-oculta') { const F = folhaI(); if (F) { clearTimeout(OC.tm); F.setAttribute('data-oculto', 'manual'); const m = L.$('.am-esmostra', F); m && m.focus({ preventScroll: true }); } return true; }
+    if (k === 'am-est-mostra') { mostraCtl(); const b = L.$('.folha.am-esi .am-esctl .am-esplay'); b && b.focus({ preventScroll: true }); return true; }
     if (k === 'am-est-imersivo') { ESTADO.imersivo = !ESTADO.imersivo; ls.set('hx-est-imersivo', ESTADO.imersivo ? '1' : '0'); void estudo(L, id, a.dataset.m).then(() => { const b = L.$('.am-esx'); b && b.focus({ preventScroll: true }); }); return true; }
-    if (k === 'am-est-t') { void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
-    if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const d = L.$('.folha.am-est > .am-est'); if (d) d.style.setProperty('--fs', fonte() + 'px'); return true; }
-    if (k === 'am-est-ed') { ESTADO.ed = true; ESTADO.msg = ''; void estudo(L, id, a.dataset.m, a.dataset.t).then(() => { const t = L.$('#am-est-in'); t && t.focus(); }); return true; }
+    if (k === 'am-est-t') { paraRol(); void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
+    if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const F = L.$('.folha.am-est'); if (F) void estudo(L, id, F.dataset.m, F.dataset.t); return true; }
+    if (k === 'am-est-ed') { paraRol(); ESTADO.ed = true; ESTADO.msg = ''; void estudo(L, id, a.dataset.m, a.dataset.t).then(() => { const t = L.$('#am-est-in'); t && t.focus(); }); return true; }
     if (k === 'am-est-x') { ESTADO.ed = false; ESTADO.msg = ''; ss.set(chRasc(L, id, rowDe(a.dataset.m), a.dataset.t), null); void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
     if (k === 'am-est-tom') { ESTADO.tomEd = !ESTADO.tomEd; void estudo(L, id, a.dataset.m).then(() => { const t = L.$('#am-tom-in'); t && t.focus(); }); return true; }
     if (k === 'estuda' && L.$('.folha.am-est')) { L.C.marcarEstudada(id, a.dataset.m); L.atualiza(); void estudo(L, id, a.dataset.m).then(() => { const b = L.$('.am-estok'); b && b.focus({ preventScroll: true }); }); return true; }

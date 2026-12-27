@@ -328,3 +328,26 @@ html[data-hxp-recolhido] .amethyst[data-mb] .am-est-tx{max-height:max(240px,calc
 .amethyst .folha.am-esi .am-esnav,.amethyst .folha.am-esi .am-esctl .am-estok:not([aria-pressed=true]){color:inherit}
 html[data-hx-imersivo] #am-mb{display:none}
 @media (prefers-reduced-motion:no-preference){.amethyst .folha.am-esi .am-est{animation:am-esi-in .28s cubic-bezier(.2,.8,.2,1)}@keyframes am-esi-in{from{opacity:0;transform:scale(.985)}}}
+
+/* Estudo · rolagem automática e controles que somem na tela cheia (homologação no iPhone, 27/12) */
+.amethyst .am-esrol{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-esrol button{min-width:40px;min-height:40px;border-radius:999px;font-weight:700;font-size:17px;color:var(--t)}
+.amethyst .am-esrol .am-esrolb{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:14.5px}
+.amethyst .am-esrol .am-esrolb[aria-pressed=true]{background:#D5B6FF;color:#1E1230}
+.amethyst .am-esrol .am-esrolb .ic{width:17px;height:17px}
+.amethyst .am-esrol output{min-width:22px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--t)}
+.amethyst .am-esbar .am-esoc{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-left:auto;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;color:inherit;box-shadow:inset 0 0 0 1px rgba(213,182,255,.28)}
+.amethyst .am-esbar .am-esoc .ic{width:17px;height:17px}
+.amethyst .folha.am-esi .am-esctl{transition:opacity .22s ease,transform .22s ease,visibility 0s}
+.amethyst .folha.am-esi[data-oculto] .am-esctl{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);opacity:0;transform:translateY(18px);visibility:hidden;pointer-events:none;transition:opacity .22s ease,transform .22s ease,visibility 0s .22s}
+.amethyst .am-esmostra{display:none}
+.amethyst .folha.am-esi[data-oculto] .am-esmostra{display:inline-grid;place-items:center;position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:2;width:44px;height:44px;border-radius:50%;background:rgba(16,11,27,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#F8F3FF;box-shadow:inset 0 0 0 1px rgba(213,182,255,.3)}
+.amethyst[data-tema=claro] .folha.am-esi[data-oculto] .am-esmostra{background:rgba(255,255,255,.85);color:#1E1230;box-shadow:inset 0 0 0 1px rgba(105,41,203,.25)}
+.amethyst .am-esmostra .ic{width:20px;height:20px}
+.amethyst .am-est-tx.am-rolando{scroll-behavior:auto}
+@media (prefers-reduced-motion:reduce){.amethyst .folha.am-esi .am-esctl{transition:none}}
+.amethyst .folha.am-esi .am-estt button{white-space:nowrap;padding-inline:10px}
+.amethyst .am-est-cf{max-width:100%}
+/* tela cheia em coluna: quando a barra de baixo sai do fluxo, a letra cresce para baixo sem mover o topo */
+.amethyst .folha.am-esi .am-est{display:flex;flex-direction:column}
+.amethyst .folha.am-esi .am-est-tx{flex:1 1 0;min-height:0;height:auto}

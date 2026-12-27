@@ -1417,6 +1417,14 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   const [amBloqueios, setAmBloqueios] = useState([]);
   // tom salvo pela central de estudo (mesma rota do repertório): vale na tela até a próxima leitura do servidor
   const [amTons, setAmTons] = useState({});
+  // Quem monta escala: a montagem (código e estilos do Admin 2.0) é baixada no tempo ocioso, e a primeira abertura já é instantânea.
+  const podeMontar = Boolean(member?.isAdmin || member?.canManageSchedules || member?.can_manage_schedules);
+  useEffect(() => {
+    if (!podeMontar || typeof window === 'undefined') return undefined;
+    const pre = () => { void import('../../components/membro/amethyst/MontagemEscalaMembro').catch(() => {}); };
+    const id = 'requestIdleCallback' in window ? window.requestIdleCallback(pre, { timeout: 8000 }) : window.setTimeout(pre, 4000);
+    return () => { if ('cancelIdleCallback' in window) window.cancelIdleCallback(id); else window.clearTimeout(id); };
+  }, [podeMontar]);
   const [amDisponibilidade, setAmDisponibilidade] = useState(false);
   const amWorkspaceId = member?.workspace_id || member?.workspaceId || dashboardWorkspaceId || '';
   const loadAmBloqueios = useCallback(async () => {

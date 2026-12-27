@@ -6,6 +6,7 @@
 import '../../../app/(admin)/instrumento.css';
 import '../../../app/(admin)/instrumento-mapa.css';
 import '../../../app/(admin)/instrumento-pecas.css';
+import './montagem-membro.css';
 import { useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import EquipeDoShow from '@/components/escalas/EquipeDoShow';

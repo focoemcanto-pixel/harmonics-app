@@ -87,7 +87,7 @@
     const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length; const busca = !cg && ponte() && ponte().equipe; const E = cg || (busca ? { lendo: 1 } : {}); const antes = JSON.stringify(eq);
     const eu = L.C.D.membro.nome; const ST = { confirmado: 'Confirmado', recusado: 'Recusado', reserva: 'Reserva' };
     const html = `<p class="f-sub">${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}, ${o.hora}${o.formacao ? ' · ' + esc(o.formacao) : ''}</p>
-      ${n ? `<div class="am-palco2" aria-hidden="true"><span class="am-chao"></span>${eq.map((x, i) => { const t = n === 1 ? 0 : i / (n - 1) - .5; return `<span class="am-pp" style="--x:${(50 + t * 76).toFixed(1)}%;--y:${(10 + (1 - 4 * t * t) * 58).toFixed(0)}px;--s:${(1 - (1 - 4 * t * t) * .14).toFixed(2)};--i:${i}" data-st="${x.st}">${av(x.nome, x.foto)}<i class="am-pi">${L.ic(L.instr(x.funcao))}</i><small>${esc(x.nome.split(' ')[0])}</small></span>`; }).join('')}</div>
+      ${n ? `<div class="am-palco2" aria-hidden="true"><span class="am-chao"></span>${eq.map((x, i) => { const t = n === 1 ? 0 : i / (n - 1) - .5; const larg = Math.min(80, 22 + 14 * (n - 1)); const fundo = n > 2 ? 1 - 4 * t * t : 0; return `<span class="am-pp" style="--x:${(50 + t * larg).toFixed(1)}%;--y:${(16 + fundo * 34).toFixed(0)}px;--s:${(1 - fundo * .16).toFixed(2)};--z:${Math.round(10 - fundo * 5)};--i:${i}" data-st="${x.st}">${av(x.nome, x.foto)}<i class="am-pi">${L.ic(L.instr(x.funcao))}</i><small>${esc(x.nome.split(' ')[0])}</small></span>`; }).join('')}</div>
       <ul class="am-eq2">${eq.map((x, i) => `<li${x.nome === eu ? ' data-eu="1"' : ''}>${av(x.nome, x.foto)}<span class="am-eqt"><b>${esc(x.nome)}${x.nome === eu ? ' <em>você</em>' : ''}</b><small>${L.ic(L.instr(x.funcao))}${esc(x.funcao || 'Função a definir')}</small></span><span class="am-eqs" data-st="${x.st}">${ST[x.st] || 'Pendente'}</span>${x.tel ? `<a class="am-eqw" href="#" data-a="wa" data-tel="${esc(x.tel)}" data-id="${o.id}" data-i="${i}" aria-label="Abrir WhatsApp de ${esc(x.nome)}">${L.ic('zap')}</a>` : ''}</li>`).join('')}</ul>`
       : E.lendo ? '<p role="status" class="am-fvz">Buscando a equipe…</p>' : E.erro ? `<p role="alert"><b>${esc(E.erro)}</b></p><button type="button" class="am-b3 am-w" data-a="escala" data-id="${o.id}">Tentar de novo</button>` : '<p class="am-fvz"><b>Sem escala montada até o momento.</b> A escala deste evento ainda não foi definida pela administração.</p>'}
       ${L.C.montaEscala() && !(!n && (E.lendo || E.erro)) ? `<button type="button" class="am-b1 am-w" data-a="gerir-escala" data-id="${o.id}">${L.ic('gente')}${n ? 'Editar escala' : 'Montar escala'}</button>` : ''}`;
@@ -117,7 +117,7 @@
     const L = window.LAB && window.LAB.L; const app = L && L.$('#app'); if (!app) return; const p = X().player || {};
     let pl = L.$('#am-ply', app); let mb = L.$('#am-mb', app);
     if (p.aberto && p.faixas && p.faixas.length) {
-      if (mb) { mb.remove(); mbAntes = ''; }
+      if (mb) { mb.remove(); mbAntes = ''; } app.removeAttribute('data-mb');
       const f = p.faixas[p.i] || p.faixas[0] || {};
       if (!pl) {
         pl = document.createElement('section'); pl.id = 'am-ply'; pl.setAttribute('role', 'dialog'); pl.setAttribute('aria-modal', 'true'); pl.setAttribute('aria-label', 'Player do repertório'); pl.tabIndex = -1;
@@ -140,6 +140,7 @@
       if (!mb) { mb = document.createElement('div'); mb.id = 'am-mb'; mb.setAttribute('role', 'region'); mb.setAttribute('aria-label', 'Player'); app.appendChild(mb); mbAntes = ''; }
       if (html !== mbAntes) { const foco = document.activeElement && mb.contains(document.activeElement) ? document.activeElement.dataset.k : null; mb.innerHTML = html; mbAntes = html; if (foco) { const b = L.$(`[data-k="${foco}"]`, mb); b && b.focus({ preventScroll: true }); } }
     } else if (mb) { mb.remove(); mbAntes = ''; }
+    app.toggleAttribute('data-mb', !!mb && mb.isConnected);
     // ícones de referência nas listas acompanham o player real
     const tid = tocandoId(); L.$$('.am-ref', app).forEach((b) => { const on = !!tid && tid === rowDe(b.dataset.m); if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', on); b.innerHTML = L.ic(on ? 'pausa' : 'play'); } });
   }
@@ -200,6 +201,8 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('am-ply')) { const b = document.querySelector('#am-ply [data-k="min"]'); b && b.click(); } });
   // sincronizações da casca recriam as abas: o player e a foto voltam a refletir o estado real
   const depois0 = A.depois;
-  A.depois = (L, t, s) => { depois0(L, t, s); player(); };
+  // alertas zerados não alarmam: ícone de ok e tom neutro; os demais mostram que abrem a lista
+  const zeraAlertas = (L, s) => s.querySelectorAll('.am-al button[data-tipo=alerta]').forEach((b) => { const n = Number((b.querySelector('b') || {}).textContent || 0); if (n) { if (!b.querySelector('.am-alv')) b.insertAdjacentHTML('beforeend', `<span class="am-alv" aria-hidden="true">${L.ic('seta')}</span>`); b.removeAttribute('data-zero'); } else { b.dataset.zero = '1'; const i = b.querySelector('i'); if (i) i.innerHTML = L.ic('okc'); } });
+  A.depois = (L, t, s) => { depois0(L, t, s); if (t === 'home') zeraAlertas(L, s); player(); };
   if (window.LAB && window.LAB.L) { window.LAB.L.F.repertorio = (id) => repertorio(window.LAB.L, id); }
 })();

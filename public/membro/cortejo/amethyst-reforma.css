@@ -35,11 +35,11 @@
 .amethyst .am-fd li[data-st=agora] .am-fd-t b::after{content:" · agora";color:var(--dest)}
 @media (prefers-reduced-motion:no-preference){.amethyst .am-fd li[data-st=agora] .am-fd-p{animation:am-pulso 2.4s ease-in-out infinite}}
 @keyframes am-pulso{50%{box-shadow:0 0 0 9px #843BD200}}
-.amethyst .am-ffat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:8px;margin:0;padding:0;list-style:none}
+.amethyst .am-ffat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px;margin:0;padding:0;list-style:none}
 .amethyst .am-ffat li{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:12px;border-radius:16px;background:var(--sup2);box-shadow:inset 0 0 0 1px var(--fio)}
 .amethyst .am-ffat li span:last-child{display:grid;gap:2px;min-width:0}
 .amethyst .am-ffat small{font-size:13px;color:var(--t2)}
-.amethyst .am-ffat b{font-size:15px;font-weight:600;color:var(--t);overflow-wrap:break-word;hyphens:auto}
+.amethyst .am-ffat b{font-size:15px;font-weight:600;color:var(--t);overflow-wrap:break-word}
 .amethyst .am-fic{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:12px;background:var(--bg);color:var(--dest);box-shadow:inset 0 0 0 1px var(--fio)}
 .amethyst .am-fic .ic{width:18px;height:18px}
 .amethyst .am-ftr,.amethyst .am-fnv{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border-radius:18px;background:var(--sup2);box-shadow:inset 0 0 0 1px var(--fio);text-align:left;color:var(--t)}
@@ -69,9 +69,10 @@
 .amethyst .am-rowa .ic{width:18px;height:18px}
 
 /* ---------- escala com fotos ---------- */
-.amethyst .am-palco2{position:relative;height:150px;margin:8px 0 14px;perspective:600px}
-.amethyst .am-palco2 .am-chao{position:absolute;left:4%;right:4%;bottom:0;height:70%;border-radius:50%/40%;background:radial-gradient(ellipse at 50% 100%,#843BD240,transparent 70%);transform:rotateX(62deg);transform-origin:50% 100%}
-.amethyst .am-pp{position:absolute;left:var(--x);bottom:var(--y);display:grid;justify-items:center;gap:4px;transform:translateX(-50%) scale(var(--s))}
+.amethyst .am-palco2{position:relative;height:136px;margin:4px 0 14px;perspective:600px}
+.amethyst .am-palco2 .am-chao{position:absolute;left:6%;right:6%;bottom:0;height:86%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#843BD247,#843BD214 55%,transparent 72%);box-shadow:inset 0 2px 0 #D5B6FF2e;transform:rotateX(66deg);transform-origin:50% 100%}
+.amethyst .am-palco2::before{content:"";position:absolute;left:50%;top:-6px;width:58%;height:110px;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 0,#D5B6FF29,transparent 70%);pointer-events:none}
+.amethyst .am-pp{position:absolute;z-index:var(--z,1);left:var(--x);bottom:var(--y);display:grid;justify-items:center;gap:4px;transform:translateX(-50%) scale(var(--s))}
 .amethyst .am-pp .am-av3{width:54px;height:54px;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--fio),0 10px 22px #00000059}
 .amethyst .am-pp[data-st=confirmado] .am-av3{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--minha),0 10px 22px #00000059}
 .amethyst .am-pp[data-st=recusado]{opacity:.55}
@@ -131,13 +132,12 @@
 .amethyst #am-ply header small{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
 .amethyst #am-ply header b{font:400 19px/1.2 var(--sf)}
 .amethyst #am-ply .fx{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio)}
-.amethyst .am-plv{position:relative;width:100%;max-width:560px;margin:18px auto 0;aspect-ratio:16/9;border-radius:20px;background:#000;box-shadow:0 24px 60px #00000073,inset 0 0 0 1px var(--fio);overflow:visible}
-.amethyst .am-plv::after{content:"Vídeo da referência";position:absolute;inset:0;display:grid;place-items:center;border-radius:20px;font-size:14px;color:#ffffff73;pointer-events:none}
-.amethyst .am-plv #harmonics-visible-player-host{position:absolute;inset:0;border-radius:20px;overflow:hidden}
-.amethyst .am-pld{position:absolute;right:0;top:50%;width:56%;aspect-ratio:1;border-radius:50%;transform:translate(8%,-50%);background:repeating-radial-gradient(circle,#1a1224 0 2px,#22182e 2px 4px);box-shadow:0 18px 40px #0000008c;z-index:-1}
+.amethyst .am-plv{position:relative;width:100%;max-width:560px;margin:18px auto 0;aspect-ratio:16/9;border-radius:20px;background:radial-gradient(ellipse at 50% 120%,#843BD24d,transparent 60%),linear-gradient(160deg,#342049,#1a1124);box-shadow:0 24px 60px #00000059,inset 0 0 0 1px var(--fio);overflow:hidden;isolation:isolate}
+.amethyst .am-plv #harmonics-visible-player-host{position:absolute;inset:0;z-index:2;border-radius:20px;overflow:hidden}
+.amethyst .am-pld{position:absolute;left:50%;top:50%;z-index:1;height:78%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 34% 30%,#ffffff1f,transparent 40%),repeating-radial-gradient(circle,#140d1c 0 2px,#22182e 2px 4px);box-shadow:0 18px 40px #0000008c,inset 0 0 0 1px #D5B6FF26}
 .amethyst .am-pld::after{content:"";position:absolute;inset:36%;border-radius:50%;background:linear-gradient(150deg,var(--ac),var(--ac2))}
 @media (prefers-reduced-motion:no-preference){.amethyst #am-ply[data-on="1"] .am-pld{animation:am-gira 3.2s linear infinite}}
-@keyframes am-gira{to{transform:translate(8%,-50%) rotate(360deg)}}
+@keyframes am-gira{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .amethyst .am-plt{margin:20px auto 0;max-width:560px;width:100%;text-align:center}
 .amethyst .am-plt b{display:block;font:400 26px/1.2 var(--sf);overflow-wrap:anywhere}
 .amethyst .am-plt small{display:block;margin-top:4px;font-size:14px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--t2)}
@@ -222,3 +222,16 @@
 .amethyst .am-sup span{display:grid;gap:2px;flex:1}
 .amethyst .am-sup small{font-size:14px;color:var(--t2)}
 @media (min-width:700px){.amethyst .am-ffat{grid-template-columns:repeat(3,1fr)}.amethyst .am-pcg .am-b3{flex-direction:row}}
+
+/* crítica 27/12: títulos das folhas da reforma na serifa editorial; alertas zerados neutros; respiro sob o minibar; foco em campos */
+.amethyst .folha.am-ficha>header h2,.amethyst .folha.am-esc>header h2,.amethyst .folha.am-rep>header h2{font:400 30px/1.1 var(--sf);letter-spacing:0}
+.amethyst .am-al button[data-zero]{background:transparent;color:var(--t2);font-weight:500}
+.amethyst .am-al button[data-zero] i{color:var(--minha)}
+.amethyst .am-al button[data-zero] b{color:var(--t2)}
+.amethyst .am-al .am-alv{display:grid;place-items:center;flex:none;margin-left:2px;color:var(--t2)}
+.amethyst .am-al .am-alv .ic{width:16px;height:16px}
+.amethyst[data-mb] .aba,.amethyst[data-mb] .folha{padding-bottom:calc(var(--navh,64px) + 96px)}
+.amethyst input:focus-visible,.amethyst select:focus-visible,.amethyst textarea:focus-visible{outline:2px solid var(--dest);outline-offset:2px}
+#am-mb .am-mbd2{width:36px;height:36px}
+#am-mb>button:not(.am-mbt2){width:42px;height:44px}
+#am-mb .am-mbt2 b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;font-size:14.5px;line-height:1.2}

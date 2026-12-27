@@ -52,7 +52,7 @@ function Portal() {
   const [menu, setMenu] = useState(false); const fecha = useCallback(() => setMenu(false), []);
   return (<>
     <AmethystPortal dados={dados} acoes={acoes} extra={extra} />
-    <button type="button" onClick={() => setMenu(true)} style={{ position: 'fixed', zIndex: 300, top: '38%', right: 0, writingMode: 'vertical-rl', padding: '10px 4px', borderRadius: '10px 0 0 10px', border: '1px solid #D5B6FF55', borderRight: 0, background: '#100B1Be6', color: '#D5B6FF', font: '700 10.5px/1 system-ui, sans-serif', letterSpacing: '.08em' }} aria-label="Homologação: dados fictícios. Abrir cenários">TESTE · DADOS FICTÍCIOS</button>
+    <button type="button" onClick={() => setMenu(true)} style={{ position: 'fixed', zIndex: 300, top: '50%', right: 0, writingMode: 'vertical-rl', padding: '8px 2px', borderRadius: '8px 0 0 8px', border: '1px solid #D5B6FF40', borderRight: 0, background: '#100B1Bb3', color: '#D5B6FF', font: '700 9px/1 system-ui, sans-serif', letterSpacing: '.1em', opacity: .8 }} aria-label="Homologação: dados fictícios. Abrir cenários">TESTE · DADOS FICTÍCIOS</button>
     {menu ? <div role="dialog" aria-modal="true" aria-label="Cenários de homologação" onClick={(e) => { if (e.target === e.currentTarget) fecha(); }} style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'flex-end', background: '#0009' }}>
       <div style={{ width: '100%', padding: '18px 18px calc(18px + env(safe-area-inset-bottom))', borderRadius: '20px 20px 0 0', background: '#251A36', color: '#F8F3FF', font: '15px/1.4 system-ui, sans-serif' }}>
         <p style={{ margin: '0 0 4px', fontWeight: 700 }}>Cenários de homologação</p>

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
 import { resolveUserFromRequest } from '@/lib/api/require-workspace-access';
-import { buildTracks, transition } from '@/lib/live/session.mjs';
+import { buildTracks, transition, clean } from '@/lib/live/session.mjs';
 import {isOpId,resolveQueued} from '@/lib/live/offline-queue.mjs';
 import {notifyLiveStarted} from '@/lib/automation/notify-live-started';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
@@ -88,9 +88,10 @@ async function readMaterials(db,event,s,index){
 }
 async function refreshTrackMetadata(db,event,session){
   if(!session)return snapshot(db,event);
-  const rows=must(await db.from('repertoire_items').select('id,notes,reference_link,reference_video_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300));
+  const rows=must(await db.from('repertoire_items').select('id,notes,reference_link,reference_video_id,musical_key').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300));
   const metadata=new Map(rows.map(r=>[r.id,r]));
-  return {...session,tracks:session.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||''}:t;})};
+  // tom do repertório (editado no estudo ou no painel) chega ao Live já aberto, como notas e referência
+  return {...session,tracks:session.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||'',key:clean(r.musical_key,12)}:t;})};
 }
 async function view({db,event,auth,session},extra={}){
   const [s,index,config]=await Promise.all([

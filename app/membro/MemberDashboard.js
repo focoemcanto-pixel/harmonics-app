@@ -32,7 +32,8 @@ import AvatarCropEditor from '../../components/membro/AvatarCropEditor';
 import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/support-config';
 import { MemberNavigation } from '../../components/membro/MemberLink';
 import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs';
-import { offlineCandidates, syncOffline } from '@/lib/membro/live-offline.mjs';
+import { offlineCandidates, syncOffline, callLive, liveOffline } from '@/lib/membro/live-offline.mjs';
+import { estudoDoLive, validaMaterial, KINDS } from '@/lib/membro/estudo.mjs';
 import MemberAvailability from '../../components/membro/MemberAvailability';
 import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 import { signOutHere } from '@/lib/membro/local-session.mjs';
@@ -1414,6 +1415,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
 
   // ---- Portal do Membro 2.0 · Cortejo Amethyst: dados reais (já autorizados pelo servidor) e ações reais
   const [amBloqueios, setAmBloqueios] = useState([]);
+  // tom salvo pela central de estudo (mesma rota do repertório): vale na tela até a próxima leitura do servidor
+  const [amTons, setAmTons] = useState({});
   const [amDisponibilidade, setAmDisponibilidade] = useState(false);
   const amWorkspaceId = member?.workspace_id || member?.workspaceId || dashboardWorkspaceId || '';
   const loadAmBloqueios = useCallback(async () => {
@@ -1447,11 +1450,11 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     return {
       member: member ? { ...member, workspace_id: amWorkspaceId } : null,
       agendaItems: snap?.agendaItems ?? agendaItems, repertorios: snap?.repertorios ?? repertorios,
-      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios, trajes: amTrajes,
+      pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios, trajes: amTrajes, tons: amTons,
       // suporte: mesma regra do Perfil atual (só o workspace Foco em Canto)
       suporte: amWorkspaceId === 'f36dcd9b-22a9-487a-bf2e-691d17bd6294' && resolveSupportWhatsAppConfig()?.phone ? buildWhatsAppUrl(resolveSupportWhatsAppConfig().phone, 'Olá! Sou ' + (member?.name || 'membro da Harmonics') + '. Preciso de ajuda com meu perfil.') : '',
     };
-  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios, amTrajes]);
+  }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios, amTrajes, amTons]);
   // Pré-leitura do Live do próximo evento do membro (só memória, mesma conta; leitura pura): a entrada quente abre o palco direto.
   const amLerLive = useCallback((eventId) => prefetchLive({ eventId, getSession: async () => (supabase ? (await supabase.auth.getSession()).data.session : null) }), []);
   const amLiveAlvo = useMemo(() => nextLiveCandidate(agendaItems, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date())), [agendaItems]);
@@ -1517,6 +1520,32 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       else if (k === 'faixa') setTrack(Number(i) || 0, { reason: 'manual_select' }); else if (k === 'min') handleMinimizePlayer();
       else if (k === 'abre') { setIsPlayerModalOpen(true); setIsMiniPlayerVisible(false); } else if (k === 'fecha') handleClosePlayerSession();
       else if (k === 'seek') seek(Number(i) || 0);
+    },
+    // ---- Central de estudo: o mesmo acervo e a mesma autorização do Harmonics Live (nada duplicado)
+    // Lê pela rota do Live; sem conexão, usa a cópia cifrada do Live deste aparelho (mesma conta, validade de 48 h).
+    estudo: async (eventId) => {
+      const sessao = supabase ? (await supabase.auth.getSession()).data.session : null; const uid = sessao?.user?.id || '';
+      const getSession = async () => (supabase ? (await supabase.auth.getSession()).data.session : null);
+      try {
+        const j = await callLive({ eventId, getSession, userId: uid });
+        if (uid) void liveOffline.save(uid, eventId, j, (Date.parse(j.serverNow) || Date.now()) - Date.now());
+        return estudoDoLive(j);
+      } catch (e) {
+        if (e?.denied) return { erro: 'Letras e cifras ficam disponíveis para quem está confirmado na escala deste evento.' };
+        const pack = uid ? await liveOffline.read(uid, eventId) : null;
+        if (pack?.json) return { ...estudoDoLive(pack.json), offline: true };
+        return { erro: 'Sem conexão agora. As letras aparecem quando a internet voltar.' };
+      }
+    },
+    estudoSalva: async (eventId, itemId, tipo, texto) => { const invalido = validaMaterial(tipo, texto); if (invalido) return { erro: invalido }; const sessao = supabase ? (await supabase.auth.getSession()).data.session : null; try { const j = await callLive({ eventId, body: { action: 'material', trackId: itemId, kind: KINDS[tipo], text: texto }, getSession: async () => sessao, userId: sessao?.user?.id || '' }); return estudoDoLive(j); } catch (e) { return { erro: e?.status === 403 ? 'Só quem conduz o Live pode editar letras e cifras.' : e?.status ? (e.message || 'Não foi possível salvar.') : 'Sem conexão: o rascunho fica aberto; salve quando a internet voltar.', rede: !e?.status }; } },
+    tom: async (itemId, tom) => {
+      const sessao = supabase ? (await supabase.auth.getSession()).data.session : null;
+      try {
+        const r = await fetch('/api/membro/repertoire-key', { method: 'PATCH', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(sessao?.access_token ? { Authorization: 'Bearer ' + sessao.access_token } : {}) }, body: JSON.stringify({ itemId, musicalKey: tom }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) return { erro: j.error || 'Não foi possível salvar o tom.' };
+        setAmTons((t) => ({ ...t, [String(itemId)]: j.musicalKey || '—' })); return { ok: true, tom: j.musicalKey || '' };
+      } catch { return { erro: 'Sem conexão: o tom não foi salvo.' }; }
     },
     fotoEscolhe: (file) => amFoto.escolhe(file),
     fotoRemove: () => amFoto.remove(),

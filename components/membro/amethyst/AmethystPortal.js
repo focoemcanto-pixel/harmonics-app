@@ -28,6 +28,7 @@ function carrega(src) {
 export default function AmethystPortal({ dados, acoes, extra = null, player = null }) {
   const raiz = useRef(null); const acoesRef = useRef(acoes); const dadosRef = useRef(dados); const pronto = useRef(false);
   const estudo = useRef({ pede: () => {}, agora: () => Promise.resolve() });
+  const estudoCache = useRef(new Map());
   useEffect(() => { acoesRef.current = acoes; }, [acoes]);
   // estado do player real e da foto: o portal redesenha só o que depende deles (sem recarregar a aba)
   useEffect(() => { window.__AM_EXTRA = extra || {}; window.dispatchEvent(new Event('am-extra')); }, [extra]);
@@ -82,6 +83,18 @@ export default function AmethystPortal({ dados, acoes, extra = null, player = nu
         catch (err) { const x = window.__AM_CORE.ev(id); if (x && [401, 403, 404].includes(err?.status)) x.escala = []; return { erro: err?.status ? err.message : 'Sem conexão para buscar a escala agora.' }; }
       },
       fotoEscolhe(file) { acoesRef.current?.fotoEscolhe?.(file); },
+      // central de estudo: letras/cifras/notas do acervo do Live (cache por evento nesta tela), salvar e tom
+      async estudo(id, forca) {
+        const c = estudoCache.current; if (!forca && c.has(id)) return c.get(id);
+        const r = acoesRef.current?.estudo ? await acoesRef.current.estudo(id) : { erro: 'Indisponível.' };
+        if (!r.erro) c.set(id, r); else if (c.has(id)) return { ...c.get(id), aviso: r.erro };
+        return r;
+      },
+      async estudoSalva(id, itemId, tipo, texto) {
+        const r = acoesRef.current?.estudoSalva ? await acoesRef.current.estudoSalva(id, itemId, tipo, texto) : { erro: 'Indisponível.' };
+        if (!r.erro) estudoCache.current.set(id, r); return r;
+      },
+      async tom(itemId, tom) { return acoesRef.current?.tom ? acoesRef.current.tom(itemId, tom) : { erro: 'Indisponível.' }; },
       trata(k, a, L) {
         const A = acoesRef.current || {}; const id = a.dataset.id; const e = id ? window.__AM_CORE.ev(id) : null; const item = e && e.item;
         const linha = (mid) => String(mid || '').split(':').slice(1).join(':');

@@ -300,7 +300,7 @@
     if (k === 'am-est-mostra') { mostraCtl(); const b = L.$('.folha.am-esi .am-esctl .am-esplay'); b && b.focus({ preventScroll: true }); return true; }
     if (k === 'am-est-imersivo') { ESTADO.imersivo = !ESTADO.imersivo; ls.set('hx-est-imersivo', ESTADO.imersivo ? '1' : '0'); void estudo(L, id, a.dataset.m).then(() => { const b = L.$('.am-esx'); b && b.focus({ preventScroll: true }); }); return true; }
     if (k === 'am-est-t') { paraRol(); void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
-    if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const F = L.$('.folha.am-est'); if (F) void estudo(L, id, F.dataset.m, F.dataset.t); return true; }
+    if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const F = L.$('.folha.am-est'); if (F) void estudo(L, F.dataset.ev, F.dataset.m, F.dataset.t); return true; }
     if (k === 'am-est-ed') { paraRol(); ESTADO.ed = true; ESTADO.msg = ''; void estudo(L, id, a.dataset.m, a.dataset.t).then(() => { const t = L.$('#am-est-in'); t && t.focus(); }); return true; }
     if (k === 'am-est-x') { ESTADO.ed = false; ESTADO.msg = ''; ss.set(chRasc(L, id, rowDe(a.dataset.m), a.dataset.t), null); void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
     if (k === 'am-est-tom') { ESTADO.tomEd = !ESTADO.tomEd; void estudo(L, id, a.dataset.m).then(() => { const t = L.$('#am-tom-in'); t && t.focus(); }); return true; }

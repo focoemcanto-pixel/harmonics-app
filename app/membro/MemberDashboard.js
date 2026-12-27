@@ -1417,14 +1417,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   const [amBloqueios, setAmBloqueios] = useState([]);
   // tom salvo pela central de estudo (mesma rota do repertório): vale na tela até a próxima leitura do servidor
   const [amTons, setAmTons] = useState({});
-  // Quem monta escala: a montagem (código e estilos do Admin 2.0) é baixada no tempo ocioso, e a primeira abertura já é instantânea.
+  // Quem monta escala: a montagem (código e estilos do Admin 2.0) é baixada com rede confirmada, e a primeira abertura já é instantânea.
   const podeMontar = Boolean(member?.isAdmin || member?.canManageSchedules || member?.can_manage_schedules);
-  useEffect(() => {
-    if (!podeMontar || typeof window === 'undefined') return undefined;
-    const pre = () => { void import('../../components/membro/amethyst/MontagemEscalaMembro').catch(() => {}); };
-    const id = 'requestIdleCallback' in window ? window.requestIdleCallback(pre, { timeout: 8000 }) : window.setTimeout(pre, 4000);
-    return () => { if ('cancelIdleCallback' in window) window.cancelIdleCallback(id); else window.clearTimeout(id); };
-  }, [podeMontar]);
+  // A pré-carga acontece junto com a cópia para uso sem rede (abaixo): só depois de o servidor responder, e os arquivos entram na cópia.
   const [amDisponibilidade, setAmDisponibilidade] = useState(false);
   const amWorkspaceId = member?.workspace_id || member?.workspaceId || dashboardWorkspaceId || '';
   const loadAmBloqueios = useCallback(async () => {
@@ -1485,6 +1480,9 @@ export default function MemberDashboard({ routeActive = true } = {}) {
         const sessao = async () => (await supabase.auth.getSession()).data.session;
         const userId = (await sessao())?.user?.id; if (!vivo || !userId || userId !== resolvedUserIdRef.current) return;
         await syncOffline({ userId, eventIds: amOfflineIds ? amOfflineIds.split(',') : [], today: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date()), getSession: sessao, active: () => vivo && resolvedUserIdRef.current === userId });
+        // Rede confirmada pela sincronização: pré-carrega a montagem (quem monta escala) e guarda os arquivos dela junto.
+        if (podeMontar) await import('../../components/membro/amethyst/MontagemEscalaMembro').catch(() => {});
+        if (!vivo) return;
         // A página do membro (sem dados de ninguém) e os arquivos em uso, para o app abrir sem rede.
         const arquivos = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin + '/_next/static/'));
         navigator.serviceWorker?.controller?.postMessage({ guardarMembro: [...new Set(arquivos)] });
@@ -1493,7 +1491,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     const t = setTimeout(guardar, 6000); const iv = setInterval(guardar, 10 * 60 * 1000);
     document.addEventListener('visibilitychange', guardar); window.addEventListener('online', guardar);
     return () => { vivo = false; clearTimeout(t); clearInterval(iv); document.removeEventListener('visibilitychange', guardar); window.removeEventListener('online', guardar); };
-  }, [routeActive, member?.id, loadingData, isMemberPanelDemoGuide, amOfflineIds]);
+  }, [routeActive, member?.id, loadingData, isMemberPanelDemoGuide, amOfflineIds, podeMontar]);
   const amAcoesRef = useRef({});
   useLayoutEffect(() => { amAcoesRef.current = {
     responder: (item, acao, onResult) => { void updateInviteStatus(item, acao === 'accept' ? 'confirmed' : 'declined', { onResult }); },

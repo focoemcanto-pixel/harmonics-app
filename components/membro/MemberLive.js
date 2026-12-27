@@ -510,6 +510,11 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  const browserIndex=browser?browserItems.findIndex(t=>t.id===browser.trackId):-1;
  const openBrowser=()=>{if(track&&tab!=='notes'){setScrolling(false);setSheet('');setBrowser({trackId:track.id,mode:tab});}};
  useLayoutEffect(()=>{setEditing(false);setScrolling(false);},[track?.id,tab]);
+ // Âncora de leitura: o verso que está logo abaixo do topo fixo. Quando o aviso de rede aparece ou some (o topo muda de altura),
+ // a página compensa para o verso ficar no mesmo lugar da tela. O Chromium já faz isso sozinho; o Safari/iPhone não.
+ const ancora=useRef(null);
+ useEffect(()=>{let raf=0;const medir=()=>{raf=0;const topo=document.querySelector('.lv-root .lv-topo');const lim=topo?topo.getBoundingClientRect().bottom:0;for(const v of document.querySelectorAll('.lv-root .lv-pagina .lv-v, .lv-root .lv-pagina .lv-cl')){const t=v.getBoundingClientRect().top;if(t>=lim){ancora.current={v,t};return;}}ancora.current=null;};const on=()=>{if(!raf)raf=requestAnimationFrame(medir);};window.addEventListener('scroll',on,{passive:true});window.addEventListener('resize',on);medir();return()=>{window.removeEventListener('scroll',on);window.removeEventListener('resize',on);if(raf)cancelAnimationFrame(raf);};},[track?.id,tab]);
+ useLayoutEffect(()=>{const a=ancora.current;if(!a||!a.v.isConnected)return;const d=a.v.getBoundingClientRect().top-a.t;if(Math.abs(d)>=1)window.scrollBy(0,d);a.t=a.v.getBoundingClientRect().top;},[connected]);
  useLayoutEffect(()=>{
   if(routeActive&&hasData&&scrollKey)window.scrollTo(0,readLiveResume(scrollKey)||0);
  },[routeActive,scrollKey,hasData]);

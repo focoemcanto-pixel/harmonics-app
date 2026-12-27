@@ -124,52 +124,6 @@
 
 /* ---------- player (o vídeo é o do motor real, posicionado sobre o palco) ---------- */
 .amethyst #am-minibar{display:none!important}
-.amethyst #am-ply{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:calc(10px + var(--st)) 18px calc(20px + var(--sb));background:radial-gradient(120% 60% at 50% 0%,#342049 0%,var(--bg) 62%);color:var(--t);outline:none}
-.amethyst[data-tema=claro] #am-ply{background:radial-gradient(120% 60% at 50% 0%,#EFE7F8 0%,var(--bg) 62%)}
-@media (prefers-reduced-motion:no-preference){.amethyst #am-ply{animation:sobe .36s cubic-bezier(.2,.8,.2,1)}}
-.amethyst #am-ply header{display:flex;align-items:center;gap:10px}
-.amethyst #am-ply header p{display:grid;flex:1;margin:0;text-align:center}
-.amethyst #am-ply header small{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
-.amethyst #am-ply header b{font:400 19px/1.2 var(--sf)}
-.amethyst #am-ply .fx{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio)}
-.amethyst .am-plv{position:relative;width:100%;max-width:560px;margin:18px auto 0;aspect-ratio:16/9;border-radius:20px;background:radial-gradient(ellipse at 50% 120%,#843BD24d,transparent 60%),linear-gradient(160deg,#342049,#1a1124);box-shadow:0 24px 60px #00000059,inset 0 0 0 1px var(--fio);overflow:hidden;isolation:isolate}
-.amethyst .am-plv #harmonics-visible-player-host{position:absolute;inset:0;z-index:2;border-radius:20px;overflow:hidden}
-.amethyst .am-pld{position:absolute;left:50%;top:50%;z-index:1;height:78%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 34% 30%,#ffffff1f,transparent 40%),repeating-radial-gradient(circle,#140d1c 0 2px,#22182e 2px 4px);box-shadow:0 18px 40px #0000008c,inset 0 0 0 1px #D5B6FF26}
-.amethyst .am-pld::after{content:"";position:absolute;inset:36%;border-radius:50%;background:linear-gradient(150deg,var(--ac),var(--ac2))}
-@media (prefers-reduced-motion:no-preference){.amethyst #am-ply[data-on="1"] .am-pld{animation:am-gira 3.2s linear infinite}}
-@keyframes am-gira{to{transform:translate(-50%,-50%) rotate(360deg)}}
-.amethyst .am-plt{margin:20px auto 0;max-width:560px;width:100%;text-align:center}
-.amethyst .am-plt b{display:block;font:400 26px/1.2 var(--sf);overflow-wrap:anywhere}
-.amethyst .am-plt small{display:block;margin-top:4px;font-size:14px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--t2)}
-.amethyst .am-plt p{margin:10px 0 0;font-size:15px;line-height:1.45;color:var(--t2)}
-.amethyst .am-plc{display:flex;align-items:center;justify-content:center;gap:22px;margin:18px 0 4px}
-.amethyst .am-plc button{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio);color:var(--t)}
-.amethyst .am-plc .am-plp{width:76px;height:76px;background:linear-gradient(150deg,var(--ac),var(--ac2));color:#fff;box-shadow:0 12px 30px #6929CB66}
-.amethyst .am-plc .am-plp .ic{width:30px;height:30px}
-.amethyst .am-plc button:disabled{opacity:.4}
-.amethyst .am-pldin{width:100%;max-width:560px;margin:0 auto}
-.amethyst .am-pll{display:grid;gap:6px;margin:0;padding:0;list-style:none}
-.amethyst .am-pll button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px;border-radius:16px;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio);text-align:left;color:var(--t)}
-.amethyst .am-pll button[aria-current=true]{background:var(--sup2);box-shadow:inset 0 0 0 1.5px var(--dest)}
-.amethyst .am-pll button>span:nth-child(2){display:grid;gap:2px;flex:1;min-width:0}
-.amethyst .am-pll b{font-size:16px;font-weight:600;overflow-wrap:anywhere}
-.amethyst .am-pll small{font-size:13px;color:var(--t2)}
-.amethyst .am-eq{display:flex;align-items:flex-end;gap:2px;height:16px}
-.amethyst .am-eq s{width:3px;height:40%;border-radius:2px;background:var(--dest)}
-@media (prefers-reduced-motion:no-preference){.amethyst .am-eq[data-on=true] s{animation:am-barra .9s ease-in-out infinite}.amethyst .am-eq s:nth-child(2){animation-delay:-.3s}.amethyst .am-eq s:nth-child(3){animation-delay:-.6s}}
-@keyframes am-barra{50%{height:100%}}
-#am-mb{position:absolute;z-index:31;left:10px;right:10px;bottom:calc(var(--navh) + var(--sb) + 8px);display:flex;align-items:center;gap:4px;padding:8px 6px 8px 10px;border-radius:20px;background:#251A36f2;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 14px 34px #00000066,inset 0 0 0 1px var(--fio);color:var(--t)}
-.amethyst[data-tema=claro] #am-mb{background:#FFFFFFf2}
-@media (prefers-reduced-motion:no-preference){#am-mb{animation:sobe .3s cubic-bezier(.2,.8,.2,1)}}
-#am-mb .am-mbd2{flex:none;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,var(--ac) 0 22%,#1a1224 23% 100%);box-shadow:inset 0 0 0 1px var(--fio)}
-@media (prefers-reduced-motion:no-preference){#am-mb .am-mbd2[data-on=true]{animation:am-gira2 3.2s linear infinite}}
-@keyframes am-gira2{to{transform:rotate(360deg)}}
-#am-mb .am-mbv{flex:none;width:96px;height:54px;border-radius:10px;overflow:hidden;background:#000}
-#am-mb .am-mbt2{display:grid;gap:1px;flex:1;min-width:0;min-height:44px;padding:0 4px;text-align:left;color:var(--t)}
-#am-mb .am-mbt2 b{overflow:hidden;font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-#am-mb .am-mbt2 small{overflow:hidden;font-size:12.5px;text-overflow:ellipsis;white-space:nowrap;color:var(--t2)}
-#am-mb>button:not(.am-mbt2){display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;color:var(--t)}
-#am-mb>button:disabled{opacity:.4}
 
 /* ---------- Perfil ---------- */
 .amethyst .am-pid{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;margin-top:8px}
@@ -232,6 +186,6 @@
 .amethyst .am-al .am-alv .ic{width:16px;height:16px}
 .amethyst[data-mb] .aba,.amethyst[data-mb] .folha{padding-bottom:calc(var(--navh,64px) + 96px)}
 .amethyst input:focus-visible,.amethyst select:focus-visible,.amethyst textarea:focus-visible{outline:2px solid var(--dest);outline-offset:2px}
-#am-mb .am-mbd2{width:36px;height:36px}
-#am-mb>button:not(.am-mbt2){width:42px;height:44px}
-#am-mb .am-mbt2 b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;font-size:14.5px;line-height:1.2}
+
+/* player único (components/membro/player): minibar acima do dock do portal */
+.amethyst #am-mb.hxp{--hxp-base:calc(var(--navh) + var(--sb,0px) + 8px)}

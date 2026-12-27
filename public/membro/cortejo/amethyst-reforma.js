@@ -111,36 +111,11 @@
     L.folha('Repertório', html, 'am-folha am-rep');
   }
 
-  // ---------- PLAYER (motor real de vídeo; aqui só a interface) ----------
-  let plAntes = ''; let mbAntes = '';
+  // ---------- PLAYER: a tela e o minibar são o player único do app (components/membro/player/PlayerHarmonics.jsx),
+  // o mesmo do Harmonics Live. Aqui só: respiro da lista quando o minibar aparece e a marca da música tocando.
   function player() {
     const L = window.LAB && window.LAB.L; const app = L && L.$('#app'); if (!app) return; const p = X().player || {};
-    let pl = L.$('#am-ply', app); let mb = L.$('#am-mb', app);
-    if (p.aberto && p.faixas && p.faixas.length) {
-      if (mb) { mb.remove(); mbAntes = ''; } app.removeAttribute('data-mb');
-      const f = p.faixas[p.i] || p.faixas[0] || {};
-      if (!pl) {
-        pl = document.createElement('section'); pl.id = 'am-ply'; pl.setAttribute('role', 'dialog'); pl.setAttribute('aria-modal', 'true'); pl.setAttribute('aria-label', 'Player do repertório'); pl.tabIndex = -1;
-        pl.innerHTML = `<header><button type="button" class="fx" data-a="am-pl" data-k="min" aria-label="Minimizar player">${ic2('reduz')}</button><p><small>Tocando agora</small><b class="am-plev"></b></p><button type="button" class="fx" data-a="am-pl" data-k="fecha" aria-label="Encerrar player">${L.ic('x')}</button></header>
-          <div class="am-plv"><span class="am-pld" aria-hidden="true"></span><div id="harmonics-visible-player-host" data-player-layer="member"></div></div><div class="am-pldin"></div>`;
-        app.appendChild(pl); plAntes = ''; requestAnimationFrame(() => pl.focus({ preventScroll: true }));
-      }
-      const din = `<div class="am-plt"><b>${esc(f.titulo)}</b><small>${esc(f.sub)}</small>${f.nota ? `<p>${esc(f.nota)}</p>` : ''}</div>
-        <div class="am-plc" role="group" aria-label="Controles"><button type="button" data-a="am-pl" data-k="ant" aria-label="Faixa anterior"${p.i <= 0 ? ' disabled' : ''}>${L.ic('ant')}</button><button type="button" class="am-plp" data-a="am-pl" data-k="toca" aria-label="${p.tocando ? 'Pausar' : 'Tocar'}">${L.ic(p.tocando ? 'pausa' : 'play')}</button><button type="button" data-a="am-pl" data-k="prox" aria-label="Próxima faixa"${p.i >= p.faixas.length - 1 ? ' disabled' : ''}>${L.ic('prox')}</button></div>
-        <h3 class="am-h2">Faixas · ${p.faixas.length}</h3><ol class="am-pll">${p.faixas.map((x, i) => `<li><button type="button" data-a="am-pl" data-k="faixa" data-i="${i}"${i === p.i ? ' aria-current="true"' : ''}><span class="am-n">${pad(i + 1)}</span><span><b>${esc(x.titulo)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${i === p.i ? `<i class="am-eq" aria-hidden="true" data-on="${p.tocando}"><s></s><s></s><s></s></i>` : ''}</button></li>`).join('')}</ol>
-        <p class="am-nota">No iPhone, a imagem sobre imagem aparece pelo próprio vídeo quando o sistema permite.</p>`;
-      pl.dataset.on = p.tocando ? '1' : ''; L.$('.am-plev', pl).textContent = p.titulo || 'Repertório';
-      if (din !== plAntes) { const ant = L.$('.am-pldin', pl); const foco = document.activeElement && pl.contains(document.activeElement) ? document.activeElement.dataset : null; ant.innerHTML = din; plAntes = din; if (foco && foco.k) { const b = L.$(`.am-pldin [data-k="${foco.k}"]${foco.i != null ? `[data-i="${foco.i}"]` : ''}`, pl) || L.$('.am-plp', pl); b && b.focus({ preventScroll: true }); } }
-      return;
-    }
-    if (pl) { pl.remove(); plAntes = ''; }
-    if (p.mini && p.faixas && p.faixas.length) {
-      const f = p.faixas[p.i] || {};
-      const html = `<span class="am-mbd2" aria-hidden="true" data-on="${p.tocando}"></span>${p.video ? '<div id="harmonics-visible-player-host" class="am-mbv" data-player-layer="member"></div>' : ''}<button type="button" class="am-mbt2" data-a="am-pl" data-k="abre" aria-label="Abrir player: ${esc(f.titulo)}"><b>${esc(f.titulo)}</b><small>${esc(p.titulo || f.sub || 'Referência')}</small></button><button type="button" data-a="am-pl" data-k="ant" aria-label="Faixa anterior"${p.i <= 0 ? ' disabled' : ''}>${L.ic('ant')}</button><button type="button" data-a="am-pl" data-k="toca" aria-label="${p.tocando ? 'Pausar' : 'Tocar'}">${L.ic(p.tocando ? 'pausa' : 'play')}</button><button type="button" data-a="am-pl" data-k="prox" aria-label="Próxima faixa"${p.i >= p.faixas.length - 1 ? ' disabled' : ''}>${L.ic('prox')}</button><button type="button" data-a="am-pl" data-k="fecha" aria-label="Encerrar player">${L.ic('x')}</button>`;
-      if (!mb) { mb = document.createElement('div'); mb.id = 'am-mb'; mb.setAttribute('role', 'region'); mb.setAttribute('aria-label', 'Player'); app.appendChild(mb); mbAntes = ''; }
-      if (html !== mbAntes) { const foco = document.activeElement && mb.contains(document.activeElement) ? document.activeElement.dataset.k : null; mb.innerHTML = html; mbAntes = html; if (foco) { const b = L.$(`[data-k="${foco}"]`, mb); b && b.focus({ preventScroll: true }); } }
-    } else if (mb) { mb.remove(); mbAntes = ''; }
-    app.toggleAttribute('data-mb', !!mb && mb.isConnected);
+    app.toggleAttribute('data-mb', !!(!p.aberto && p.mini && p.faixas && p.faixas.length));
     // ícones de referência nas listas acompanham o player real
     const tid = tocandoId(); L.$$('.am-ref', app).forEach((b) => { const on = !!tid && tid === rowDe(b.dataset.m); if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', on); b.innerHTML = L.ic(on ? 'pausa' : 'play'); } });
   }
@@ -198,7 +173,6 @@
   document.addEventListener('change', (ev) => { const t = ev.target; if (!t || t.id !== 'am-foto-in' || !t.files || !t.files[0]) return; const f = t.files[0]; t.value = ''; if (ponte() && ponte().fotoEscolhe) ponte().fotoEscolhe(f); });
   let fotoAntes = '';
   addEventListener('am-extra', () => { const L = window.LAB && window.LAB.L; if (!L || !L.$('#app')) return; player(); const f = JSON.stringify(X().foto || {}); if (f !== fotoAntes) { fotoAntes = f; reFoto(L); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('am-ply')) { const b = document.querySelector('#am-ply [data-k="min"]'); b && b.click(); } });
   // sincronizações da casca recriam as abas: o player e a foto voltam a refletir o estado real
   const depois0 = A.depois;
   // alertas zerados não alarmam: ícone de ok e tom neutro; os demais mostram que abrem a lista

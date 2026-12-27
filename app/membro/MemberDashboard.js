@@ -20,7 +20,8 @@ import MemberStartupShell, { MemberAnimatedStartup } from '../../components/memb
 import { canImportRepertoire } from '@/lib/repertorio/import-permissions.mjs';
 import { buildMemberDashboardData } from '../../lib/membro/membro-invites';
 import { useAppToast } from '../../components/ui/ToastProvider';
-import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerProvider';
+import { useGlobalPlayerControls, motorAtual } from '../../components/player/GlobalPlayerProvider';
+import { faixaDoPlayer } from '@/lib/membro/referencia.mjs';
 
 
 // Load core tabs before revealing the portal; defer only optional overlays.
@@ -683,8 +684,11 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       setTrack,
       replacePlaylist,
       closeSession,
+      seek,
     },
   } = useGlobalPlayerControls();
+  // relógio do motor real para a barra de progresso do player único (lido só com a tela aberta)
+  const amRelogio = useCallback(() => { const r = motorAtual.ref; return { t: r?.getCurrentTime?.() || 0, d: r?.getDuration?.() || 0 }; }, []);
 
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
   const [scaleModalMounted, setScaleModalMounted] = useState(false);
@@ -1512,6 +1516,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       if (k === 'toca') handleTogglePlaying(); else if (k === 'prox') handleNextTrack(); else if (k === 'ant') handlePrevTrack();
       else if (k === 'faixa') setTrack(Number(i) || 0, { reason: 'manual_select' }); else if (k === 'min') handleMinimizePlayer();
       else if (k === 'abre') { setIsPlayerModalOpen(true); setIsMiniPlayerVisible(false); } else if (k === 'fecha') handleClosePlayerSession();
+      else if (k === 'seek') seek(Number(i) || 0);
     },
     fotoEscolhe: (file) => amFoto.escolhe(file),
     fotoRemove: () => amFoto.remove(),
@@ -1523,10 +1528,15 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     player: {
       aberto: !!(routeActive && isPlayerModalOpen && playerPlaylist.length), mini: !!(currentTrack && !isPlayerModalOpen && (isMiniPlayerVisible || currentTrack.liveEventId || isPlaying)),
       titulo: playerEventTitle || currentTrack?.eventTitle || '', i: playerIndex, tocando: !!isPlaying, video: !hasUserUnlockedPlayback,
-      faixas: playerPlaylist.map((t) => ({ titulo: t?.title || '', sub: t?.subtitle || '', nota: t?.notes || '', id: String(t?.itemId || '') })),
+      faixas: playerPlaylist.map((t) => faixaDoPlayer(t || {})),
     },
     foto: amFoto.estado,
   }), [routeActive, isPlayerModalOpen, playerPlaylist, currentTrack, isMiniPlayerVisible, isPlaying, playerEventTitle, playerIndex, hasUserUnlockedPlayback, amFoto.estado]);
+  // player único (o mesmo do Live): estado do motor real + as mesmas ações
+  const amPlayer = useMemo(() => ({ estado: amExtra.player, acao: (k, i) => amAcoesRef.current.playerAcao?.(k, i), relogio: amRelogio }), [amExtra.player, amRelogio]);
+  // faixa sem YouTube (Instagram, link): o motor de vídeo para; quem toca é o quadro oficial do provedor
+  const faixaSemYoutube = !!currentTrack && faixaDoPlayer(currentTrack).prov !== 'youtube';
+  useEffect(() => { if (faixaSemYoutube && isPlaying) pause(); }, [faixaSemYoutube, isPlaying, pause]);
   // objeto estável: o portal lê sempre a versão mais nova das funções
   const amAcoes = useMemo(() => new Proxy({}, { get: (_, k) => amAcoesRef.current[k] }), []);
 
@@ -1981,7 +1991,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   // dela. No modo literal a .am-root não gera caixa (display: contents) e só entrega cor e variáveis às folhas e modais.
   return (
     <>
-    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} extra={amExtra} /> : null}
+    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} extra={amExtra} player={amPlayer} /> : null}
     {amethystLiteral && amFoto.arquivo ? <AvatarCropEditor file={amFoto.arquivo} uploadError={amFoto.estado.msg} busy={amFoto.estado.ocupado} onCancel={amFoto.cancela} onConfirm={(crop) => { void amFoto.confirma(crop); }} /> : null}
     <div className={amethystLiteral ? 'am-root text-white' : 'am-root min-h-screen text-white'} data-tema="escuro" style={amethystLiteral ? { display: 'contents' } : undefined}>
       {amethystLiteral ? (<>

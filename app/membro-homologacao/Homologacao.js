@@ -24,7 +24,7 @@ function Portal() {
   const [pl, setPl] = useState({ aberto: false, mini: false, i: 0, tocando: false, titulo: '', faixas: [] });
   const [foto, setFoto] = useState({ src: '', elegivel: true, ocupado: false, msg: '', lida: true }); const fotoUrl = useRef('');
   const aviso = (t) => { const L = window.LAB && window.LAB.L; if (L) L.aviso(t); };
-  const faixas = (item) => (item.repertorioItems || []).map((m) => ({ titulo: m.musica, sub: m.momento, nota: m.observacao || '', id: String(m.id) }));
+  const faixas = (item) => (item.repertorioItems || []).map((m) => ({ titulo: m.musica, sub: m.momento, nota: m.observacao || '', id: String(m.id), prov: 'youtube', emb: '', url: '' }));
   const dados = useMemo(() => ({ ...base, agendaItems: agenda, pendentes: pend, bloqueios: bloq, suporte: 'https://wa.me/5571900000000?text=' + encodeURIComponent('Homologação: teste do suporte.') }), [base, agenda, pend, bloq]);
   // todas as ações só usam setters estáveis e os dados do cenário: o objeto muda só quando o cenário muda
   const acoes = useMemo(() => ({
@@ -39,6 +39,7 @@ function Portal() {
     fechaReferencia: () => setPl({ aberto: false, mini: false, i: 0, tocando: false, titulo: '', faixas: [] }),
     playerAcao: (k, i) => setPl((p) => {
       if (k === 'toca') return { ...p, tocando: !p.tocando }; if (k === 'prox') return { ...p, i: Math.min(p.faixas.length - 1, p.i + 1) }; if (k === 'ant') return { ...p, i: Math.max(0, p.i - 1) };
+      if (k === 'seek') return p;
       if (k === 'faixa') return { ...p, i: Number(i) || 0, tocando: true }; if (k === 'min') return { ...p, aberto: false, mini: true }; if (k === 'abre') return { ...p, aberto: true, mini: false };
       return { aberto: false, mini: false, i: 0, tocando: false, titulo: '', faixas: [] };
     }),
@@ -49,9 +50,11 @@ function Portal() {
     disponibilidade: (k, i) => { if (k === 'bloq-sai') setBloq((l) => l.filter((_, j) => j !== Number(i))); else { setBloq((l) => [...l, [new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), '']]); aviso('Data bloqueada (homologação).'); } },
   }), [base]);
   const extra = useMemo(() => ({ player: { ...pl, video: false }, foto }), [pl, foto]);
+  // o mesmo player único do app; aqui sem motor de vídeo (dados fictícios), o palco mostra o disco
+  const player = useMemo(() => ({ estado: extra.player, acao: (k, i) => acoes.playerAcao(k, i), relogio: null }), [extra.player, acoes]);
   const [menu, setMenu] = useState(false); const fecha = useCallback(() => setMenu(false), []);
   return (<>
-    <AmethystPortal dados={dados} acoes={acoes} extra={extra} />
+    <AmethystPortal dados={dados} acoes={acoes} extra={extra} player={player} />
     <button type="button" onClick={() => setMenu(true)} style={{ position: 'fixed', zIndex: 300, top: '50%', right: 0, writingMode: 'vertical-rl', padding: '8px 2px', borderRadius: '8px 0 0 8px', border: '1px solid #D5B6FF40', borderRight: 0, background: '#100B1Bb3', color: '#D5B6FF', font: '700 9px/1 system-ui, sans-serif', letterSpacing: '.1em', opacity: .8 }} aria-label="Homologação: dados fictícios. Abrir cenários">TESTE · DADOS FICTÍCIOS</button>
     {menu ? <div role="dialog" aria-modal="true" aria-label="Cenários de homologação" onClick={(e) => { if (e.target === e.currentTarget) fecha(); }} style={{ position: 'fixed', inset: 0, zIndex: 400, display: 'flex', alignItems: 'flex-end', background: '#0009' }}>
       <div style={{ width: '100%', padding: '18px 18px calc(18px + env(safe-area-inset-bottom))', borderRadius: '20px 20px 0 0', background: '#251A36', color: '#F8F3FF', font: '15px/1.4 system-ui, sans-serif' }}>

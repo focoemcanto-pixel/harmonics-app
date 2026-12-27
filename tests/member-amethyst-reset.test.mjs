@@ -54,7 +54,7 @@ test('o CSS do primeiro porte só vale dentro de .am-root e da abertura (nunca n
   assert.deepEqual(fora, []);
   const painel = fs.readFileSync(new URL('../app/membro/MemberDashboard.js', import.meta.url), 'utf8');
   // o portal literal (e o recorte da foto, que é dele) vêm antes e fora do .am-root
-  assert.match(painel, /\{amethystLiteral \? <AmethystPortal dados=\{amDados\} acoes=\{amAcoes\} extra=\{amExtra\} \/> : null\}\n    \{amethystLiteral && amFoto\.arquivo \? <AvatarCropEditor [^\n]*\n    <div className=\{amethystLiteral \? 'am-root text-white'/, 'portal literal fora de .am-root');
+  assert.match(painel, /\{amethystLiteral \? <AmethystPortal dados=\{amDados\} acoes=\{amAcoes\} extra=\{amExtra\} player=\{amPlayer\} \/> : null\}\n    \{amethystLiteral && amFoto\.arquivo \? <AvatarCropEditor [^\n]*\n    <div className=\{amethystLiteral \? 'am-root text-white'/, 'portal literal fora de .am-root');
 });
 
 test('a sincronização de dados usa a entrada que mantém a cena montada', () => {

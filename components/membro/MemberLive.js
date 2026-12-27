@@ -11,8 +11,9 @@ import {PACK_MAX_AGE_MS,isDenied,liveOffline,refusalReason} from '@/lib/membro/l
 import {QUEUEABLE,enqueue,makeOp,overlay} from '@/lib/live/offline-queue.mjs';
 import {useGlobalPlayerControls} from '@/components/player/GlobalPlayerProvider';
 import {clearLiveCheckpoint,clearLiveResume,isMemberStandalone,liveResumeKey,readLiveResume,restoreLiveCheckpoint,saveLiveCheckpoint,writeLiveResume} from '@/lib/membro/live-resume.mjs';
-import MiniPlayerBar from '@/components/membro/MiniPlayerBar';
-import MembroPlayerModal from '@/components/membro/MembroPlayerModal';
+import PlayerHarmonics from '@/components/membro/player/PlayerHarmonics';
+import {motorAtual} from '@/components/player/GlobalPlayerProvider';
+import {faixaDoPlayer,instagramEmbed} from '@/lib/membro/referencia.mjs';
 import {extractYoutubeId} from '@/lib/membro/membro-invites';
 import {songKey,timing,trackReference} from '@/lib/live/session.mjs';
 import {Play,Square,ChevronLeft,ChevronRight,ChevronUp,ChevronDown,Plus,NotebookPen,Radio,Music2,ArrowLeft,WifiOff,Maximize,Clock3,Sun,Moon,Search,ListMusic,Type,ArrowDownToLine,Pause,BookOpen,CircleAlert,Check,X} from 'lucide-react';
@@ -355,13 +356,19 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  const expandReader=()=>{setScrolling(false);setFocusReader(true);};
  const browserItems=browser?tracks.map(t=>({...t,subtitle:t.moment})):[];
  const livePlayer=player.currentTrack?.liveEventId===id;
+ const liveRelogio=useCallback(()=>{const r=motorAtual.ref;return{t:r?.getCurrentTime?.()||0,d:r?.getDuration?.()||0};},[]);
+ // faixa do Instagram: o motor de vídeo para; quem toca é o quadro oficial
+ const semYoutube=!!player.currentTrack&&faixaDoPlayer(player.currentTrack).prov!=='youtube';
+ useEffect(()=>{if(semYoutube&&player.isPlaying)playerActions.pause();},[semYoutube,player.isPlaying,playerActions]);
  const openReference=t=>{
   const url=trackReference(t);if(!url)return;
   const videoId=extractYoutubeId(url);
-  if(!/^[\w-]{11}$/.test(videoId||'')){window.open(url,'_blank','noopener,noreferrer');return;}
+  // player único: YouTube pelo motor oficial e Instagram pela incorporação oficial; outros links abrem no navegador
+  if(!/^[\w-]{11}$/.test(videoId||'')&&!instagramEmbed(url)){window.open(url,'_blank','noopener,noreferrer');return;}
   const playlist=tracks.flatMap(row=>{
    const link=trackReference(row),vid=extractYoutubeId(link);
-   return link&&/^[\w-]{11}$/.test(vid||'')?[{itemId:row.id,title:row.title,subtitle:row.moment,notes:row.notes,url:link,videoId:vid,liveEventId:id,eventTitle:data?.event?.title}]:[];
+   const yt=/^[\w-]{11}$/.test(vid||'');
+   return link&&(yt||instagramEmbed(link))?[{itemId:row.id,title:row.title,subtitle:row.moment,notes:row.notes,url:link,videoId:yt?vid:'',liveEventId:id,eventTitle:data?.event?.title}]:[];
   });
   const index=playlist.findIndex(row=>row.itemId===t.id);
   if(index<0)return;
@@ -452,7 +459,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   {data?.canControl&&<LivePreparation open={routeActive&&preparing} tracks={tracks} onReference={openReference} instructions={data.instructions} materials={data.materials} busy={busy} connected={connected} serverError={err} sourceEnabled={data.authorizedSourceEnabled===true} onLookupVersions={async trackId=>{const r=await request({action:'lrclib_versions',trackId});return r.versions||[];}} onSuggest={async()=>{const r=await request({action:'suggest_materials'});return r.candidates||[];}} onClose={()=>setPreparing(false)} onSearch={(t,kind)=>setBrowser({trackId:t.id,mode:kind})} onApprove={items=>command('material_batch',{items,authorized:true})}/>}
   {routeActive&&focusReader&&!preparing&&!browser&&data&&track&&tab!=='notes'&&<LiveFocusReader track={track} material={material} kind={tab} font={font} light={lightReader} onTheme={toggleReaderTheme} onClose={()=>setFocusReader(false)} onNext={()=>navigate(1)} canNext={canNext} onPrev={()=>navigate(-1)} canPrev={idx>0&&(!busy||selecting.current)} onSearch={openBrowser} onReference={openReference} onFirst={goFirst} canFirst={idx>0&&!busy} resumeKey={resumeKey} instructions={data.instructions}/>}
   {browser&&browserIndex>=0&&<LyricsBrowserOverlay open={routeActive} items={browserItems} index={browserIndex} mode={browser.mode} storageKey="harmonics:live-music-browser" backLabel="Voltar ao Live" onReference={openReference} onIndexChange={i=>{const next=browserItems[i];if(next)setBrowser(b=>b?{...b,trackId:next.id}:null);}} onClose={()=>setBrowser(null)}/>}
-  {player.currentTrack&&<><MiniPlayerBar key={player.currentTrack?.itemId} live showVideo={!player.hasUserUnlockedPlayback} isMiniPlayerVisible={routeActive&&!playerOpen} currentTrack={player.currentTrack} eventTitle={player.currentTrack.eventTitle || data.event.title} isPlaying={player.isPlaying} onExpand={()=>setPlayerOpen(true)} onCloseSession={()=>{setPlayerOpen(false);playerActions.closeSession();}} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/>
-  <MembroPlayerModal live open={routeActive&&playerOpen} eventTitle={player.currentTrack.eventTitle || data.event.title} playlist={player.playlist} currentIndex={player.currentTrackIndex} isPlaying={player.isPlaying} onClose={()=>setPlayerOpen(false)} onSelectTrack={i=>playerActions.setTrack(i)} onPrev={()=>playerActions.prev()} onNext={()=>playerActions.next()} onTogglePlay={()=>player.isPlaying?playerActions.pause():playerActions.play()}/></>}
+  {player.currentTrack&&routeActive&&<PlayerHarmonics fixo camada="live" tema={lightReader?'claro':'escuro'} relogio={liveRelogio}
+   estado={{aberto:playerOpen,mini:!playerOpen,titulo:player.currentTrack.eventTitle||data?.event?.title||'',i:player.currentTrackIndex,tocando:!!player.isPlaying,video:!player.hasUserUnlockedPlayback,faixas:(player.playlist||[]).map(t=>faixaDoPlayer(t||{}))}}
+   acao={(k,i)=>{if(k==='toca')player.isPlaying?playerActions.pause():playerActions.play();else if(k==='prox')playerActions.next();else if(k==='ant')playerActions.prev();else if(k==='faixa')playerActions.setTrack(Number(i)||0);else if(k==='min')setPlayerOpen(false);else if(k==='abre')setPlayerOpen(true);else if(k==='fecha'){setPlayerOpen(false);playerActions.closeSession();}else if(k==='seek')playerActions.seek(Number(i)||0);}}/>}
  </main>;
 }

@@ -4,7 +4,9 @@
 // servidos de public/membro/cortejo/ (ajustes listados em amethyst-manifest.json). Este componente só:
 //  1) fornece #app e #aviso; 2) injeta o núcleo REAL (lib/membro/amethyst-nucleo.mjs) no lugar do nucleo.js fictício;
 //  3) encaminha as ações do artefato para as funções reais do painel (convites, Maps, Live, escala, player, PDF, sair).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import PlayerHarmonics from '@/components/membro/player/PlayerHarmonics';
 import { createRealCore, linhasEscala } from '@/lib/membro/amethyst-nucleo.mjs';
 import { buildWhatsAppMessage } from '@/lib/escalas/roster-whatsapp.mjs';
 import { syncStudy } from '@/lib/membro/song-study.mjs';
@@ -23,7 +25,7 @@ function carrega(src) {
   return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.amethyst = '1'; s.onload = ok; s.onerror = erro; document.body.appendChild(s); });
 }
 
-export default function AmethystPortal({ dados, acoes, extra = null }) {
+export default function AmethystPortal({ dados, acoes, extra = null, player = null }) {
   const raiz = useRef(null); const acoesRef = useRef(acoes); const dadosRef = useRef(dados); const pronto = useRef(false);
   const estudo = useRef({ pede: () => {}, agora: () => Promise.resolve() });
   useEffect(() => { acoesRef.current = acoes; }, [acoes]);
@@ -122,7 +124,22 @@ export default function AmethystPortal({ dados, acoes, extra = null }) {
     return () => { vivo = false; pronto.current = false; links.forEach((l) => l.remove()); reset.remove(); document.querySelectorAll('script[data-amethyst]').forEach((s) => s.remove()); document.documentElement.style.background = ''; delete window.__AM_ACOES; };
   }, []);
 
+  // Player único (o mesmo do Live) dentro de #app, acima do dock. A casca pode refazer #app por inteiro; o nó do player
+  // é sempre devolvido ao lugar (o React continua desenhando nele) e segue o tema escolhido no portal.
+  const [palco, setPalco] = useState(null); const [tema, setTema] = useState('escuro');
+  useEffect(() => {
+    const app = raiz.current; if (!app) return undefined;
+    const no = document.createElement('div'); no.className = 'am-player-raiz';
+    const prende = () => { if (!no.isConnected) app.appendChild(no); const t = app.dataset.tema === 'claro' ? 'claro' : 'escuro'; setTema((v) => (v === t ? v : t)); };
+    // nó externo ao React (dentro do #app da casca): só existe depois de montar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    prende(); setPalco(no);
+    const mo = new MutationObserver(prende); mo.observe(app, { childList: true, attributes: true, attributeFilter: ['data-tema'] });
+    return () => { mo.disconnect(); no.remove(); };
+  }, []);
+
   return (<>
+    {palco && player ? createPortal(<PlayerHarmonics estado={player.estado} acao={player.acao} relogio={player.relogio} tema={tema} camada="member" />, palco) : null}
     {/* line-height: o html do app herda 1.5 do Tailwind; o artefato foi desenhado com 'normal' */}
     <div id="app" ref={raiz} className="app amethyst" style={{ lineHeight: 'normal' }} />
     <div id="aviso" role="status" aria-live="polite" style={{ lineHeight: 'normal' }} />

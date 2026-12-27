@@ -35,8 +35,8 @@ test('o reset não tem especificidade, não usa all, não toca no desenho do SVG
 
 test('nenhuma classe do artefato tem nome de utilitário do Tailwind (a camada utilities voltaria a valer dentro do portal)', () => {
   const dir = new URL('../public/membro/cortejo/', import.meta.url); const classes = new Set();
-  for (const f of ['base7.css', 'amethyst.css']) for (const m of fs.readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|\{[^{}]*\}/g, ' ').matchAll(/\.([A-Za-z_][\w-]*)/g)) classes.add(m[1]);
-  for (const f of ['casca.js', 'amethyst.js', 'amethyst-abas.js', 'comum3.js']) for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/class\s*=\s*\\?["']([^"'`]*)/g)) for (const c of m[1].replace(/\$\{[^}]*\}/g, ' ').match(/[A-Za-z_][\w-]*/g) || []) classes.add(c);
+  for (const f of ['base7.css', 'amethyst.css', 'amethyst-reforma.css']) for (const m of fs.readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\/|\{[^{}]*\}/g, ' ').matchAll(/\.([A-Za-z_][\w-]*)/g)) classes.add(m[1]);
+  for (const f of ['casca.js', 'amethyst.js', 'amethyst-abas.js', 'comum3.js', 'amethyst-reforma.js']) for (const m of fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/class\s*=\s*\\?["']([^"'`]*)/g)) for (const c of m[1].replace(/\$\{[^}]*\}/g, ' ').match(/[A-Za-z_][\w-]*/g) || []) classes.add(c);
   assert.ok(classes.size > 150, 'classes do artefato lidas');
   const utilitarios = ['flex', 'grid', 'block', 'inline', 'hidden', 'contents', 'table', 'relative', 'absolute', 'fixed', 'sticky', 'static', 'visible', 'invisible', 'collapse', 'isolate', 'truncate', 'container', 'underline', 'italic', 'uppercase', 'lowercase', 'capitalize', 'antialiased', 'border', 'rounded', 'shadow', 'ring', 'outline', 'filter', 'blur', 'transition', 'transform', 'resize', 'grow', 'shrink', 'sr-only', 'prose', 'peer', 'group', 'grayscale', 'invert', 'overline', 'ordinal', 'italic', 'list-item', 'flow-root', 'inline-block', 'inline-flex', 'inline-grid'];
   assert.deepEqual(utilitarios.filter((u) => classes.has(u)), []);
@@ -53,7 +53,8 @@ test('o CSS do primeiro porte só vale dentro de .am-root e da abertura (nunca n
   assert.ok(n > 400, 'regras lidas');
   assert.deepEqual(fora, []);
   const painel = fs.readFileSync(new URL('../app/membro/MemberDashboard.js', import.meta.url), 'utf8');
-  assert.ok(painel.includes("{amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} /> : null}\n    <div className={amethystLiteral ? 'am-root text-white'"), 'portal literal fora de .am-root');
+  // o portal literal (e o recorte da foto, que é dele) vêm antes e fora do .am-root
+  assert.match(painel, /\{amethystLiteral \? <AmethystPortal dados=\{amDados\} acoes=\{amAcoes\} extra=\{amExtra\} \/> : null\}\n    \{amethystLiteral && amFoto\.arquivo \? <AvatarCropEditor [^\n]*\n    <div className=\{amethystLiteral \? 'am-root text-white'/, 'portal literal fora de .am-root');
 });
 
 test('a sincronização de dados usa a entrada que mantém a cena montada', () => {

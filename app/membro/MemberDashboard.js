@@ -26,6 +26,9 @@ import { useGlobalPlayerControls } from '../../components/player/GlobalPlayerPro
 // Load core tabs before revealing the portal; defer only optional overlays.
 import MembroPerfilTab from '../../components/membro/MembroPerfilTab';
 import AmethystPortal from '../../components/membro/amethyst/AmethystPortal';
+import { useAmethystFoto } from '../../components/membro/amethyst/useAmethystFoto';
+import AvatarCropEditor from '../../components/membro/AvatarCropEditor';
+import { buildWhatsAppUrl, resolveSupportWhatsAppConfig } from '@/lib/whatsapp/support-config';
 import { MemberNavigation } from '../../components/membro/MemberLink';
 import { nextLiveCandidate, prefetchLive } from '@/lib/membro/live-prefetch.mjs';
 import { offlineCandidates, syncOffline } from '@/lib/membro/live-offline.mjs';
@@ -1441,6 +1444,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       member: member ? { ...member, workspace_id: amWorkspaceId } : null,
       agendaItems: snap?.agendaItems ?? agendaItems, repertorios: snap?.repertorios ?? repertorios,
       pendentes, recusados, scaleRows: demoScaleRows, bloqueios: amBloqueios, trajes: amTrajes,
+      // suporte: mesma regra do Perfil atual (só o workspace Foco em Canto)
+      suporte: amWorkspaceId === 'f36dcd9b-22a9-487a-bf2e-691d17bd6294' && resolveSupportWhatsAppConfig()?.phone ? buildWhatsAppUrl(resolveSupportWhatsAppConfig().phone, 'Olá! Sou ' + (member?.name || 'membro da Harmonics') + '. Preciso de ajuda com meu perfil.') : '',
     };
   }, [member, amWorkspaceId, loadingData, homeSnapshot, agendaItems, repertorios, pendentes, recusados, demoScaleRows, amBloqueios, amTrajes]);
   // Pré-leitura do Live do próximo evento do membro (só memória, mesma conta; leitura pura): a entrada quente abre o palco direto.
@@ -1490,7 +1495,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       const eventId = String(item.eventId); const guarda = (rows) => setDemoScaleRows((old) => [...old.filter((row) => String(row.event_id) !== eventId), ...rows]);
       const controle = new AbortController(); const prazo = setTimeout(() => controle.abort(), 8000);
       try {
-        const r = await fetch('/api/membro/escala/by-client?eventId=' + encodeURIComponent(eventId), { cache: 'no-store', signal: controle.signal, headers: amWorkspaceId ? { 'x-workspace-id': String(amWorkspaceId) } : undefined });
+        const r = await fetch('/api/membro/escala/by-client?fotos=1&eventId=' + encodeURIComponent(eventId), { cache: 'no-store', signal: controle.signal, headers: amWorkspaceId ? { 'x-workspace-id': String(amWorkspaceId) } : undefined });
         const j = await r.json().catch(() => null);
         if (!r.ok || !j?.ok || j.event?.id !== eventId || !Array.isArray(j.musicians)) { if ([401, 403, 404].includes(r.status)) guarda([]); throw Object.assign(new Error(j?.error || 'Não foi possível confirmar a escala.'), { status: r.status }); }
         guarda(j.musicians); return j.musicians;
@@ -1503,7 +1508,25 @@ export default function MemberDashboard({ routeActive = true } = {}) {
     sair: () => { void handleLogout(); },
     sessao: async () => (supabase && !isMemberPanelDemoGuide ? (await supabase.auth.getSession()).data.session : null),
     disponibilidade: () => setAmDisponibilidade(document.getElementById('app')?.dataset.tema || 'escuro'),
+    playerAcao: (k, i) => {
+      if (k === 'toca') handleTogglePlaying(); else if (k === 'prox') handleNextTrack(); else if (k === 'ant') handlePrevTrack();
+      else if (k === 'faixa') setTrack(Number(i) || 0, { reason: 'manual_select' }); else if (k === 'min') handleMinimizePlayer();
+      else if (k === 'abre') { setIsPlayerModalOpen(true); setIsMiniPlayerVisible(false); } else if (k === 'fecha') handleClosePlayerSession();
+    },
+    fotoEscolhe: (file) => amFoto.escolhe(file),
+    fotoRemove: () => amFoto.remove(),
   }; });
+  // foto de perfil e player: o portal desenha, o app real faz (mesmas rotas e o mesmo motor de vídeo)
+  const amSessao = useCallback(async () => (supabase ? (await supabase.auth.getSession()).data.session : null), []);
+  const amFoto = useAmethystFoto({ workspaceId: amWorkspaceId, getSession: amSessao, ativo: !isMemberPanelDemoGuide && routeActive && !!member?.id });
+  const amExtra = useMemo(() => ({
+    player: {
+      aberto: !!(routeActive && isPlayerModalOpen && playerPlaylist.length), mini: !!(currentTrack && !isPlayerModalOpen && (isMiniPlayerVisible || currentTrack.liveEventId || isPlaying)),
+      titulo: playerEventTitle || currentTrack?.eventTitle || '', i: playerIndex, tocando: !!isPlaying, video: !hasUserUnlockedPlayback,
+      faixas: playerPlaylist.map((t) => ({ titulo: t?.title || '', sub: t?.subtitle || '', nota: t?.notes || '', id: String(t?.itemId || '') })),
+    },
+    foto: amFoto.estado,
+  }), [routeActive, isPlayerModalOpen, playerPlaylist, currentTrack, isMiniPlayerVisible, isPlaying, playerEventTitle, playerIndex, hasUserUnlockedPlayback, amFoto.estado]);
   // objeto estável: o portal lê sempre a versão mais nova das funções
   const amAcoes = useMemo(() => new Proxy({}, { get: (_, k) => amAcoesRef.current[k] }), []);
 
@@ -1958,7 +1981,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
   // dela. No modo literal a .am-root não gera caixa (display: contents) e só entrega cor e variáveis às folhas e modais.
   return (
     <>
-    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} /> : null}
+    {amethystLiteral ? <AmethystPortal dados={amDados} acoes={amAcoes} extra={amExtra} /> : null}
+    {amethystLiteral && amFoto.arquivo ? <AvatarCropEditor file={amFoto.arquivo} uploadError={amFoto.estado.msg} busy={amFoto.estado.ocupado} onCancel={amFoto.cancela} onConfirm={(crop) => { void amFoto.confirma(crop); }} /> : null}
     <div className={amethystLiteral ? 'am-root text-white' : 'am-root min-h-screen text-white'} data-tema="escuro" style={amethystLiteral ? { display: 'contents' } : undefined}>
       {amethystLiteral ? (<>
         {amDisponibilidade ? (
@@ -2251,7 +2275,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       />}
 
       <MembroPlayerModal
-        open={routeActive && isPlayerModalOpen}
+        open={!amethystLiteral && routeActive && isPlayerModalOpen}
         eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}
         playlist={playerPlaylist}
         currentIndex={playerIndex}
@@ -2281,7 +2305,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       ) : null}
 
       <MiniPlayerBar
-        isMiniPlayerVisible={routeActive && (isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen))}
+        isMiniPlayerVisible={!amethystLiteral && routeActive && (isMiniPlayerVisible || (!!currentTrack?.liveEventId && !isPlayerModalOpen))}
         showVideo={!!currentTrack?.liveEventId && !hasUserUnlockedPlayback}
         currentTrack={currentTrack}
         eventTitle={playerEventTitle || currentTrack?.eventTitle || ''}

@@ -423,6 +423,22 @@
    "sha256_original": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
    "sha256_final": "dd546974bf236d177d7f0b3b23247c6278f6bd3a061d348b42e262c61809233d",
    "ajustes": []
+  },
+  {
+   "de": null,
+   "para": "amethyst-reforma.js",
+   "proprio": true,
+   "sha256_original": "675f5f0ce593d8b7fcde8ba2536c35149731edd6eb0c98fdf4440d8924451696",
+   "sha256_final": "675f5f0ce593d8b7fcde8ba2536c35149731edd6eb0c98fdf4440d8924451696",
+   "ajustes": []
+  },
+  {
+   "de": null,
+   "para": "amethyst-reforma.css",
+   "proprio": true,
+   "sha256_original": "724b7cb4264b24ad4a9d74807f623fc443adb99f20c82f7ed27b1354dff3a4a5",
+   "sha256_final": "724b7cb4264b24ad4a9d74807f623fc443adb99f20c82f7ed27b1354dff3a4a5",
+   "ajustes": []
   }
  ]
 }

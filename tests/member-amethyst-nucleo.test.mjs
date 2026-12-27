@@ -103,7 +103,7 @@ test('paraEvento: antessala, convite e agenda global', () => {
 test('escala do evento vem das linhas reais (ativas) do evento', () => {
   const rows = [{ event_id: 'e1', member_name: 'Ana Souza', role_name: 'Voz', member_phone: '71 99999-0000', status: 'confirmed' }, { event_id: 'e1', member_name: 'Bruno', role_name: 'Violão', status: 'pending', is_active: false }, { event_id: 'e2', member_name: 'Caio', role_name: 'Piano' }];
   const C = createRealCore(base(musico, { scaleRows: rows }), {}, null);
-  assert.deepEqual(C.ev('e1').escala, [{ nome: 'Ana Souza', funcao: 'Voz', tel: '71 99999-0000', st: 'confirmado' }]);
+  assert.deepEqual(C.ev('e1').escala, [{ nome: 'Ana Souza', funcao: 'Voz', tel: '71 99999-0000', st: 'confirmado', mid: '', foto: '' }]);
   assert.equal(C.ev('e2').escala.length, 1);
 });
 
@@ -114,8 +114,8 @@ test('escala no formato real do painel: função, nome e telefone de cada músic
   ];
   const ev = paraEvento({ id: 'c1', eventId: 'e1', clientName: 'Ana & Leo', eventDate: '2027-01-10', eventTime: '16:00', inviteStatus: 'confirmed' }, { scaleRows: linhas, member: null, repIds: new Set() });
   assert.deepEqual(ev.escala, [
-    { nome: 'Rafa Lima', funcao: 'Vocal Masculino', tel: '11900000007', st: 'confirmado' },
-    { nome: 'Duda Reis', funcao: 'Tecladista', tel: '', st: 'pendente' },
+    { nome: 'Rafa Lima', funcao: 'Vocal Masculino', tel: '11900000007', st: 'confirmado', mid: 'm1', foto: '' },
+    { nome: 'Duda Reis', funcao: 'Tecladista', tel: '', st: 'pendente', mid: 'm2', foto: '' },
   ]);
 });
 
@@ -137,7 +137,7 @@ test('escala: recusado e reserva não viram "pendente"; editar segue a permissã
 test('escala: a janela busca a equipe ao abrir e a cena mede o corredor quando a Home aparece', async () => {
   const fs = await import('node:fs'); const ler = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   const abas = ler('public/membro/cortejo/amethyst-abas.js'); assert.ok(abas.includes('window.__AM_ACOES.equipe(id).then') && abas.includes('Buscando a equipe…'));
-  assert.ok(ler('app/membro/MemberDashboard.js').includes("fetch('/api/membro/escala/by-client?eventId='"));
+  assert.ok(ler('app/membro/MemberDashboard.js').includes("fetch('/api/membro/escala/by-client?fotos=1&eventId='"));
   const cena = ler('public/membro/cortejo/amethyst.js'); assert.ok(cena.includes('c.ro = new ResizeObserver(mede)') && cena.includes('if (!W || !H) return;'));
 });
 
@@ -145,4 +145,10 @@ test('escala: a mensagem do WhatsApp é a mesma do portal atual', async () => {
   const { buildWhatsAppMessage } = await import('../lib/escalas/roster-whatsapp.mjs');
   const m = buildWhatsAppMessage({ name: 'Ana Souza', role: 'Voz', status: 'confirmed' }, 'Marina & Caio', 'https://x.test');
   assert.ok(m.startsWith('Oi, Ana!') && m.includes('Função: Voz') && m.includes('está confirmada') && m.endsWith('https://x.test/membro'));
+});
+
+test('escala: foto do colega só de URL https assinada (ou da homologação); qualquer outra é descartada', async () => {
+  const { linhasEscala } = await import('../lib/membro/amethyst-nucleo.mjs');
+  const l = linhasEscala([{ name: 'A', photo_url: 'https://x.supabase.co/storage/v1/object/sign/contact-avatars/w/a.jpg?token=t' }, { name: 'B', photo_url: 'javascript:alert(1)' }, { name: 'C', photo_url: 'http://x/a.jpg' }]);
+  assert.deepEqual(l.map((x) => x.foto.slice(0, 8)), ['https://', '', '']);
 });

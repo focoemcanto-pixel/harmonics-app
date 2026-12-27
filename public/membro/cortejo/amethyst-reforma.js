@@ -1,0 +1,205 @@
+// CORTEJO AMETHYST · reforma de 27/12/2026 (autorização do dono: "conclusão integral das reformas pendentes").
+// Camada sobre o porte literal: não altera comum3/casca/amethyst/amethyst-abas; acrescenta ou substitui só estas telas:
+//  · Ficha do evento (toque no nome ou na data): o dia em linha do tempo, formação da cerimônia e do receptivo, traje, notas.
+//  · Escala com as fotos já cadastradas dos colegas (iniciais quando não há foto), ícone por função e status reais.
+//  · Repertório por momento (tom, quem entra, observação da noiva, estudadas) e player próprio sobre o motor real de vídeo.
+//  · Perfil completo: foto editável, métricas, trajetória sem parede de texto, conta, compromissos, segurança, suporte.
+//  · Atenção operacional com a ação de cada alerta (só aparece para quem tem a permissão).
+(() => {
+  const A = DIR.amethyst; if (!A || A._reforma) return; A._reforma = 1;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const P = {
+    camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8',
+    escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+    ajuda: 'M12 21a9 9 0 100-18 9 9 0 000 18M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 4M12 17h.01',
+    agenda: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
+    porta: 'M5 21V4h10v17M15 8h4v13M11 12h.01',
+    flor: 'M12 7a3 3 0 110 6 3 3 0 010-6M12 3v4M12 13v8M7 9l3 2M17 9l-3 2',
+    taca: 'M8 3h8l-1 7a3 3 0 01-6 0zM12 13v6M8 21h8',
+    vela: 'M12 3c1.5 2 2 3 2 4a2 2 0 01-4 0c0-1 .5-2 2-4M10 11h4v10h-4z',
+    lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+    lista: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    expande: 'M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7',
+    reduz: 'M10 4v6H4M14 20v-6h6M4 10l6-6M20 14l-6 6',
+  };
+  const ic2 = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+  const pad = (n) => String(n).padStart(2, '0'); const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes()); const hh = (L, d) => L.h(hm(d));
+  const X = () => window.__AM_EXTRA || {};
+  const ponte = () => window.__AM_ACOES;
+  const MOM = { antessala: 'vela', cortejo: 'flor', cerimonia: 'okc', saida: 'seta', receptivo: 'taca' };
+  const icMom = (L, nome) => { const k = MOM[L.C.norm(nome || '').split(' ')[0]]; return k ? (P[k] ? ic2(k) : L.ic(k)) : L.ic('nota'); };
+  const ini = (nome) => (String(nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => (p.match(/\p{L}/u) || [''])[0]).join('').toUpperCase()) || '·';
+  // avatar: foto já cadastrada (URL assinada curta) por cima das iniciais; se a foto falhar, ficam as iniciais
+  const av = (nome, foto, cls) => `<span class="am-av3 ${cls || ''}" aria-hidden="true"><b>${esc(ini(nome))}</b>${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>`;
+
+  // ---------- FICHA DO EVENTO ----------
+  function linhaDoDia(L, o) {
+    const e = o.e; const ini0 = new Date(e.data + 'T' + e.hora); const sv = o.sv || [];
+    const ante = sv.find((s) => /ante/i.test(s.tipo) || /antess?ala/i.test(s.nome)); const antMin = ante && ante.min ? ante.min : (/^\d+/.test(o.ante) ? parseInt(o.ante, 10) : 0);
+    const rec = sv.find((s) => /recep/i.test(s.tipo) || /recep/i.test(s.nome));
+    const fim = L.C.fimPrevisto ? L.C.fimPrevisto(e) : null;
+    const passos = [{ h: o.cheg, d: new Date(e.data + 'T' + o.cheg), rot: 'Chegada da equipe', det: 'Montagem e passagem de som', ic: L.ic('relogio') }];
+    if (o.ante) passos.push({ h: antMin ? hh(L, new Date(ini0 - antMin * 60000)) : '', d: antMin ? new Date(ini0 - antMin * 60000) : null, rot: 'Antessala', det: antMin ? antMin + ' min antes da cerimônia' : 'Incluída', ic: ic2('vela') });
+    passos.push({ h: o.hora, d: ini0, rot: 'Cerimônia', det: [o.formacao, o.instrumentos].filter(Boolean).join(' · '), ic: L.ic('okc') });
+    if (o.rec) passos.push({ h: hh(L, new Date(+ini0 + 60 * 60000)), d: new Date(+ini0 + 60 * 60000), rot: 'Receptivo', det: [rec && rec.formacao, rec && rec.funcoes, o.rec].filter(Boolean).join(' · '), ic: ic2('taca') });
+    if (fim && o.t.fase !== 'cancelado') passos.push({ h: hh(L, fim), d: fim, rot: 'Término previsto', det: 'Estimativa pelos serviços contratados', ic: L.ic('ok'), fim: 1 });
+    const hoje = ['hoje', 'andamento', 'encerrando'].includes(o.t.fase); const agora = L.C.agora();
+    let atual = -1; if (hoje) passos.forEach((p, i) => { if (p.d && agora >= p.d) atual = i; });
+    return `<ol class="am-fd" aria-label="Seu dia">${passos.map((p, i) => `<li data-st="${!hoje || o.feito ? (o.feito ? 'feito' : '') : i < atual ? 'feito' : i === atual ? 'agora' : ''}"${i === atual && hoje && !o.feito ? ' aria-current="step"' : ''}><span class="am-fd-h">${esc(p.h) || '—'}</span><span class="am-fd-p" aria-hidden="true">${p.ic}</span><span class="am-fd-t"><b>${esc(p.rot)}</b>${p.det ? `<small>${esc(p.det)}</small>` : ''}</span></li>`).join('')}</ol>`;
+  }
+  function ficha(L, id) {
+    const e = L.C.ev(id); if (!e) return; const o = L.op(e); const sv = o.sv || [];
+    const rec = sv.find((s) => /recep/i.test(s.tipo) || /recep/i.test(s.nome));
+    const outros = sv.filter((s) => s !== rec && !/primary|cerim/i.test(s.tipo + ' ' + s.nome) && !/ante/i.test(s.tipo + ' ' + s.nome) && (s.nome || s.formacao));
+    const fatos = [['Cerimônia', [o.formacao, o.instrumentos].filter(Boolean).join(' · ') || '—', L.ic('okc')]];
+    if (o.funcao) fatos.push(['Minha função', o.funcao, L.ic(L.instr(o.funcao))]);
+    if (o.rec) fatos.push(['Receptivo', [rec && rec.formacao, rec && rec.funcoes].filter(Boolean).join(' · ') || o.rec, ic2('taca')]);
+    if (o.ante) fatos.push(['Antessala', o.ante, ic2('vela')]);
+    if (o.som) fatos.push(['Sonorização', 'Incluída neste evento', L.ic('som')]);
+    outros.forEach((s) => fatos.push([s.nome || 'Serviço', [s.formacao, s.funcoes, s.duracao].filter(Boolean).join(' · ') || 'Incluído', L.ic('mais')]));
+    const notas = [o.nota ? ['Nota da banda', o.nota] : null, ...L.notas(o)].filter(Boolean).concat(sv.filter((s) => s.notas).map((s) => [s.nome || 'Serviço', s.notas]));
+    const noiva = L.noiva(o).filter((m) => m && m.obsNoiva);
+    const quando = o.e.notaEm ? `Atualizada em ${esc(String(o.e.notaEm).slice(8, 10) + '/' + String(o.e.notaEm).slice(5, 7))}${o.e.notaPor ? ' por ' + esc(o.e.notaPor) : ''}` : '';
+    const html = `<section class="am-fh" data-c="${o.cor}"><span class="am-fdt" aria-hidden="true"><small>${esc(o.sc)}</small><b>${o.dia}</b><small>${esc(o.mc)}</small></span>
+        <div><p class="am-sit">${L.situ(o)}${o.feito && /Conclu/i.test(o.cont) ? '' : L.tempo(o)}</p><h3 class="am-fnm">${esc(o.e.cliente)}</h3><p class="am-flug">${L.ic('mapa')}<span>${esc(o.e.local || 'Local a confirmar')}</span></p></div></section>
+      ${o.vivo && o.t.det ? `<p class="am-vivo">${esc(o.t.det)}</p>` : ''}
+      <h3 class="am-fsec">Seu dia</h3>${linhaDoDia(L, o)}
+      <h3 class="am-fsec">Formação e serviços</h3><ul class="am-ffat">${fatos.map(([r, v, i]) => `<li><span class="am-fic" aria-hidden="true">${i}</span><span><small>${esc(r)}</small><b>${esc(v)}</b></span></li>`).join('')}</ul>
+      <h3 class="am-fsec">Traje</h3>${o.tr ? `<button type="button" class="am-ftr" data-a="traje" data-id="${o.id}"><span class="am-ftr-c" aria-hidden="true">${o.tr.p.cores.map((c) => `<i style="background:${c[1]}"></i>`).join('')}</span><span><b>${esc(o.tr.p.nome)}</b><small>${o.tr.tipo === 'obrigatorio' ? 'Traje obrigatório' : 'Referência de paleta'} · ver referências</small></span>${L.ic('seta')}</button>` : '<p class="am-fvz">Traje ainda não definido para este evento.</p>'}
+      <h3 class="am-fsec">Observações</h3>${notas.length ? `<div class="am-fnt">${notas.map(([t, v]) => `<p><b>${esc(t)}</b>${esc(v)}</p>`).join('')}${quando ? `<p class="am-nota">${quando}</p>` : ''}</div>` : '<p class="am-fvz">Sem observações da banda para este evento.</p>'}
+      ${noiva.length ? `<button type="button" class="am-fnv" data-a="repertorio" data-id="${o.id}">${L.ic('alerta')}<span><b>${noiva.length} música${noiva.length === 1 ? '' : 's'} com observação da noiva</b><small>${esc(noiva.slice(0, 3).map((m) => m.titulo).join(' · '))}${noiva.length > 3 ? '…' : ''}</small></span>${L.ic('seta')}</button>` : ''}
+      <div class="am-fat">${L.atalhos(o).map((x) => `<button type="button" data-a="${x.a}" data-id="${o.id}">${L.ic(x.i)}<span>${x.r === 'Harmonics Live' ? 'Live' : /repert/i.test(x.r) ? 'Repertório' : x.r}</span></button>`).join('')}</div>`;
+    L.folha('Detalhes do evento', html, 'am-folha am-ficha');
+  }
+  // toque no nome ou na data abre a ficha; o atalho "Escala" continua abrindo a escala
+  const paraFicha = (h) => String(h).replace(/<h3><button type="button" data-a="escala"/g, '<h3><button type="button" data-a="am-ficha"').replace(/class="am-ld" data-a="escala"/g, 'class="am-ld" data-a="am-ficha"').replace(/aria-label="Abrir escala de /g, 'aria-label="Abrir detalhes de ').replace(/class="am-row" data-a="escala"/g, 'class="am-row" data-a="am-ficha"');
+  ['cartao', 'cartaoDia'].forEach((k) => { const f = A[k]; if (typeof f === 'function') A[k] = function (...a) { return paraFicha(f.apply(this, a)); }; });
+  // linha da lista da Home: nos alertas de gestão, a ação de cada um ao lado (a permissão já filtrou quem vê)
+  const linha0 = A.linha;
+  A.linha = function (L, o) {
+    const h = paraFicha(linha0.call(this, L, o)); const hl = L.S().hl7; if (!hl || hl.tipo !== 'alerta') return h;
+    const ac = hl.id === 'vazia' || hl.id === 'parcial' ? (L.C.montaEscala() ? ['gerir-escala', hl.id === 'vazia' ? 'Montar escala' : 'Completar escala', L.ic('gente')] : ['escala', 'Ver escala', L.ic('gente')]) : hl.id === 'rep' ? ['repertorio', 'Ver repertório', L.ic('nota')] : ['am-ficha', 'Ver detalhes', L.ic('texto')];
+    return `<div class="am-rowx">${h}<button type="button" class="am-rowa" data-a="${ac[0]}" data-id="${o.id}">${ac[2]}<span>${ac[1]}</span></button></div>`;
+  };
+
+  // ---------- ESCALA COM FOTOS ----------
+  function escala(L, id, cg) {
+    const o = L.op(L.C.ev(id)); const eq = o.eq; const n = eq.length; const busca = !cg && ponte() && ponte().equipe; const E = cg || (busca ? { lendo: 1 } : {}); const antes = JSON.stringify(eq);
+    const eu = L.C.D.membro.nome; const ST = { confirmado: 'Confirmado', recusado: 'Recusado', reserva: 'Reserva' };
+    const html = `<p class="f-sub">${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}, ${o.hora}${o.formacao ? ' · ' + esc(o.formacao) : ''}</p>
+      ${n ? `<div class="am-palco2" aria-hidden="true"><span class="am-chao"></span>${eq.map((x, i) => { const t = n === 1 ? 0 : i / (n - 1) - .5; return `<span class="am-pp" style="--x:${(50 + t * 76).toFixed(1)}%;--y:${(10 + (1 - 4 * t * t) * 58).toFixed(0)}px;--s:${(1 - (1 - 4 * t * t) * .14).toFixed(2)};--i:${i}" data-st="${x.st}">${av(x.nome, x.foto)}<i class="am-pi">${L.ic(L.instr(x.funcao))}</i><small>${esc(x.nome.split(' ')[0])}</small></span>`; }).join('')}</div>
+      <ul class="am-eq2">${eq.map((x, i) => `<li${x.nome === eu ? ' data-eu="1"' : ''}>${av(x.nome, x.foto)}<span class="am-eqt"><b>${esc(x.nome)}${x.nome === eu ? ' <em>você</em>' : ''}</b><small>${L.ic(L.instr(x.funcao))}${esc(x.funcao || 'Função a definir')}</small></span><span class="am-eqs" data-st="${x.st}">${ST[x.st] || 'Pendente'}</span>${x.tel ? `<a class="am-eqw" href="#" data-a="wa" data-tel="${esc(x.tel)}" data-id="${o.id}" data-i="${i}" aria-label="Abrir WhatsApp de ${esc(x.nome)}">${L.ic('zap')}</a>` : ''}</li>`).join('')}</ul>`
+      : E.lendo ? '<p role="status" class="am-fvz">Buscando a equipe…</p>' : E.erro ? `<p role="alert"><b>${esc(E.erro)}</b></p><button type="button" class="am-b3 am-w" data-a="escala" data-id="${o.id}">Tentar de novo</button>` : '<p class="am-fvz"><b>Sem escala montada até o momento.</b> A escala deste evento ainda não foi definida pela administração.</p>'}
+      ${L.C.montaEscala() && !(!n && (E.lendo || E.erro)) ? `<button type="button" class="am-b1 am-w" data-a="gerir-escala" data-id="${o.id}">${L.ic('gente')}${n ? 'Editar escala' : 'Montar escala'}</button>` : ''}`;
+    const F = L.$('.folha.am-esc');
+    if (cg && F) { [...F.children].slice(1).forEach((x) => x.remove()); F.insertAdjacentHTML('beforeend', html); } else { L.folha('Escala', html, 'am-folha am-esc'); L.$('.folha.am-esc').dataset.ev = id; }
+    if (busca) ponte().equipe(id).then((r) => { const f = L.$('.folha.am-esc'); if (f && f.dataset.ev === id && (!n || r.erro || JSON.stringify(L.op(L.C.ev(id)).eq) !== antes)) { if (!r.erro || !L.op(L.C.ev(id)).eq.length) escala(L, id, r); else L.aviso(r.erro); } });
+  }
+
+  // ---------- REPERTÓRIO (folha) ----------
+  const tocandoId = () => { const p = X().player; return p && p.tocando && p.faixas && p.faixas[p.i] ? p.faixas[p.i].id : ''; };
+  const rowDe = (m) => String(m || '').split(':').slice(1).join(':');
+  function repertorio(L, id) {
+    const e = L.C.ev(id); if (!e) return; const o = L.op(e); let n = 0; const tid = tocandoId(); const p = o.pg.total ? o.pg.feitas / o.pg.total : 0;
+    const topo = `<div class="am-rph"><span class="am-anel" style="--p:${p}" aria-hidden="true"></span><p><span><b>${o.pg.feitas} de ${o.pg.total}</b> estudadas</span><small>${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}</small></p></div>`;
+    const html = !o.disp ? `${topo}<p class="am-fvz">O cliente ainda não enviou o repertório deste evento.</p>`
+      : `${topo}<div class="am-rpa"><button type="button" class="am-b1" data-a="simula" data-t="Abrir player" data-id="${o.id}">${L.ic('play')}Ouvir em sequência</button><button type="button" class="am-b3" data-a="live" data-id="${o.id}">${L.ic('live')}Live</button><button type="button" class="am-b3" data-a="simula" data-t="Visualizar PDF" data-id="${o.id}">${L.ic('pdf')}PDF</button></div>
+      ${(e.repertorio || []).map((s) => `<section class="am-rps"><h3>${icMom(L, s.nome)}<span>${esc(s.nome)}</span><small>${s.ids.filter((m) => L.C.estudada(o.id, m)).length}/${s.ids.length}</small></h3>${s.estilo || s.obs || s.duracao || s.generos || s.artistas ? `<p class="am-rpo">${esc([s.estilo, s.obs, s.duracao && 'Duração ' + s.duracao, s.generos, s.artistas].filter(Boolean).join(' · '))}</p>` : ''}
+        <ol class="am-rpl" start="${n + 1}">${s.ids.map((m) => { const x = L.C.mus(m); const ok = L.C.estudada(o.id, m); const on = tid && tid === rowDe(m); n++; return `<li data-ok="${ok}"><span class="am-n">${pad(n)}</span><span class="am-rpt"><b>${esc(x.titulo)}</b><small>${esc(x.artista || '')}${x.artista ? ' · ' : ''}<span class="am-tom">Tom ${esc(L.C.tom(o.id, m))}</span>${x.quemEntra && x.quemEntra !== '—' ? ' · ' + esc(x.quemEntra) : ''}</small>${x.obsNoiva ? `<details class="am-rpn"><summary>${L.ic('alerta')}Observação da noiva</summary><p>${esc(x.obsNoiva)}</p></details>` : ''}</span>
+          <button type="button" class="am-ref" data-a="am-ref" data-id="${o.id}" data-m="${m}" aria-pressed="${!!on}" aria-label="${on ? 'Pausar' : 'Ouvir'} referência de ${esc(x.titulo)}">${L.ic(on ? 'pausa' : 'play')}</button>
+          <button type="button" class="f-ck am-ck" data-a="estuda" data-id="${o.id}" data-m="${m}" aria-pressed="${ok}" aria-label="${esc(x.titulo)}: ${ok ? 'estudada' : 'marcar como estudada'}">${L.ic('ok')}</button></li>`; }).join('')}</ol></section>`).join('')}`;
+    L.folha('Repertório', html, 'am-folha am-rep');
+  }
+
+  // ---------- PLAYER (motor real de vídeo; aqui só a interface) ----------
+  let plAntes = ''; let mbAntes = '';
+  function player() {
+    const L = window.LAB && window.LAB.L; const app = L && L.$('#app'); if (!app) return; const p = X().player || {};
+    let pl = L.$('#am-ply', app); let mb = L.$('#am-mb', app);
+    if (p.aberto && p.faixas && p.faixas.length) {
+      if (mb) { mb.remove(); mbAntes = ''; }
+      const f = p.faixas[p.i] || p.faixas[0] || {};
+      if (!pl) {
+        pl = document.createElement('section'); pl.id = 'am-ply'; pl.setAttribute('role', 'dialog'); pl.setAttribute('aria-modal', 'true'); pl.setAttribute('aria-label', 'Player do repertório'); pl.tabIndex = -1;
+        pl.innerHTML = `<header><button type="button" class="fx" data-a="am-pl" data-k="min" aria-label="Minimizar player">${ic2('reduz')}</button><p><small>Tocando agora</small><b class="am-plev"></b></p><button type="button" class="fx" data-a="am-pl" data-k="fecha" aria-label="Encerrar player">${L.ic('x')}</button></header>
+          <div class="am-plv"><span class="am-pld" aria-hidden="true"></span><div id="harmonics-visible-player-host" data-player-layer="member"></div></div><div class="am-pldin"></div>`;
+        app.appendChild(pl); plAntes = ''; requestAnimationFrame(() => pl.focus({ preventScroll: true }));
+      }
+      const din = `<div class="am-plt"><b>${esc(f.titulo)}</b><small>${esc(f.sub)}</small>${f.nota ? `<p>${esc(f.nota)}</p>` : ''}</div>
+        <div class="am-plc" role="group" aria-label="Controles"><button type="button" data-a="am-pl" data-k="ant" aria-label="Faixa anterior"${p.i <= 0 ? ' disabled' : ''}>${L.ic('ant')}</button><button type="button" class="am-plp" data-a="am-pl" data-k="toca" aria-label="${p.tocando ? 'Pausar' : 'Tocar'}">${L.ic(p.tocando ? 'pausa' : 'play')}</button><button type="button" data-a="am-pl" data-k="prox" aria-label="Próxima faixa"${p.i >= p.faixas.length - 1 ? ' disabled' : ''}>${L.ic('prox')}</button></div>
+        <h3 class="am-h2">Faixas · ${p.faixas.length}</h3><ol class="am-pll">${p.faixas.map((x, i) => `<li><button type="button" data-a="am-pl" data-k="faixa" data-i="${i}"${i === p.i ? ' aria-current="true"' : ''}><span class="am-n">${pad(i + 1)}</span><span><b>${esc(x.titulo)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${i === p.i ? `<i class="am-eq" aria-hidden="true" data-on="${p.tocando}"><s></s><s></s><s></s></i>` : ''}</button></li>`).join('')}</ol>
+        <p class="am-nota">No iPhone, a imagem sobre imagem aparece pelo próprio vídeo quando o sistema permite.</p>`;
+      pl.dataset.on = p.tocando ? '1' : ''; L.$('.am-plev', pl).textContent = p.titulo || 'Repertório';
+      if (din !== plAntes) { const ant = L.$('.am-pldin', pl); const foco = document.activeElement && pl.contains(document.activeElement) ? document.activeElement.dataset : null; ant.innerHTML = din; plAntes = din; if (foco && foco.k) { const b = L.$(`.am-pldin [data-k="${foco.k}"]${foco.i != null ? `[data-i="${foco.i}"]` : ''}`, pl) || L.$('.am-plp', pl); b && b.focus({ preventScroll: true }); } }
+      return;
+    }
+    if (pl) { pl.remove(); plAntes = ''; }
+    if (p.mini && p.faixas && p.faixas.length) {
+      const f = p.faixas[p.i] || {};
+      const html = `<span class="am-mbd2" aria-hidden="true" data-on="${p.tocando}"></span>${p.video ? '<div id="harmonics-visible-player-host" class="am-mbv" data-player-layer="member"></div>' : ''}<button type="button" class="am-mbt2" data-a="am-pl" data-k="abre" aria-label="Abrir player: ${esc(f.titulo)}"><b>${esc(f.titulo)}</b><small>${esc(p.titulo || f.sub || 'Referência')}</small></button><button type="button" data-a="am-pl" data-k="ant" aria-label="Faixa anterior"${p.i <= 0 ? ' disabled' : ''}>${L.ic('ant')}</button><button type="button" data-a="am-pl" data-k="toca" aria-label="${p.tocando ? 'Pausar' : 'Tocar'}">${L.ic(p.tocando ? 'pausa' : 'play')}</button><button type="button" data-a="am-pl" data-k="prox" aria-label="Próxima faixa"${p.i >= p.faixas.length - 1 ? ' disabled' : ''}>${L.ic('prox')}</button><button type="button" data-a="am-pl" data-k="fecha" aria-label="Encerrar player">${L.ic('x')}</button>`;
+      if (!mb) { mb = document.createElement('div'); mb.id = 'am-mb'; mb.setAttribute('role', 'region'); mb.setAttribute('aria-label', 'Player'); app.appendChild(mb); mbAntes = ''; }
+      if (html !== mbAntes) { const foco = document.activeElement && mb.contains(document.activeElement) ? document.activeElement.dataset.k : null; mb.innerHTML = html; mbAntes = html; if (foco) { const b = L.$(`[data-k="${foco}"]`, mb); b && b.focus({ preventScroll: true }); } }
+    } else if (mb) { mb.remove(); mbAntes = ''; }
+    // ícones de referência nas listas acompanham o player real
+    const tid = tocandoId(); L.$$('.am-ref', app).forEach((b) => { const on = !!tid && tid === rowDe(b.dataset.m); if (b.getAttribute('aria-pressed') !== String(on)) { b.setAttribute('aria-pressed', on); b.innerHTML = L.ic(on ? 'pausa' : 'play'); } });
+  }
+
+  // ---------- PERFIL ----------
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const MESF = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const fotoBloco = (L, m) => { const f = X().foto || {}; const rm = L.S().amFotoRm;
+    return `<span class="am-pav">${av(m.nome, f.src, 'am-av-g')}${f.elegivel ? `<label class="am-pcam" for="am-foto-in" aria-label="${f.src ? 'Alterar' : 'Adicionar'} foto de perfil">${ic2('camera')}</label><input id="am-foto-in" class="so" type="file" accept="image/*,.heic,.heif"${f.ocupado ? ' disabled' : ''}>` : ''}</span>
+      <p class="am-pmsg" role="status">${f.ocupado ? 'Atualizando a foto…' : esc(f.msg || '')}</p>${f.elegivel && f.src && !f.ocupado ? (rm ? `<p class="am-prm"><span>Remover a foto?</span><button type="button" class="am-b3" data-a="am-foto-rm">Remover</button><button type="button" class="am-b3" data-a="am-foto-nao">Cancelar</button></p>` : `<button type="button" class="am-plink" data-a="am-foto-sim">${ic2('lixo')}Remover foto</button>`) : ''}`; };
+  const card = (ic, tit, sub, corpo, aberto) => `<details class="am-pc"${aberto ? ' open' : ''}><summary><span class="am-fic" aria-hidden="true">${ic}</span><span><b>${tit}</b><small>${sub}</small></span></summary><div class="am-pcb">${corpo}</div></details>`;
+  const info = (r, v) => `<div><dt>${r}</dt><dd>${esc(v || '—')}</dd></div>`;
+  A.perfil = function (L, M) {
+    const m = M.m; const mx = Math.max(...M.traj, 1); const sel = L.S().amTec != null ? L.S().amTec : L.C.agora().getMonth(); const tema = L.S().amTema || 'sistema';
+    const hm2 = M.hist.filter((x) => +x.d.split('/')[1] === sel + 1); const lim = L.S().amHist || 12;
+    const grupos = []; M.hist.slice(0, lim).forEach((x) => { const [, mm, aa] = x.d.split('/'); const k = (aa || '') + '-' + mm; let g = grupos[grupos.length - 1]; if (!g || g.k !== k) grupos.push(g = { k, rot: MESF[+mm - 1] + (aa ? ' ' + aa : ''), l: [] }); g.l.push(x); });
+    return `<div class="am-pad">${A.topo(L, 'Perfil')}
+      <section class="am-pid">${fotoBloco(L, m)}<div class="am-pidt"><h1>${esc(m.nome)}</h1><p>${esc(m.funcao || 'Membro da equipe')}${m.desde ? ' · desde ' + esc(m.desde) : ''}</p>${m.instrumentos && m.instrumentos !== m.funcao ? `<p class="am-pchips">${String(m.instrumentos).split(/[,;/]/).map((x) => x.trim()).filter(Boolean).slice(0, 4).map((x) => `<span>${L.ic(L.instr(x))}${esc(x)}</span>`).join('')}</p>` : ''}</div></section>
+      <div class="am-pmet"><button type="button" data-a="am-p-hist"><b data-conta>${M.ind.ant}</b><span>Anteriores</span></button><button type="button" data-a="aba" data-t="escalas"><b data-conta>${M.ind.prox}</b><span>Próximos</span></button><button type="button" data-a="aba" data-t="repertorios"><b data-conta>${M.ind.estudar}</b><span>Para estudar</span></button></div>
+      <section class="am-sec"><h2 class="am-h2">Minha trajetória em ${M.ano}</h2>${[0, 6].map((o) => `<div class="am-tec" role="group" aria-label="Eventos de ${MESES[o]} a ${MESES[o + 5]}">${M.traj.slice(o, o + 6).map((v, j) => { const i = o + j; return `<button type="button" data-a="am-tec" data-i="${i}" aria-pressed="${i === sel}" style="--v:${v / mx}" aria-label="${MESES[i]}: ${v} evento${v === 1 ? '' : 's'}"><i aria-hidden="true"></i><b>${v}</b><small>${MESES[i]}</small></button>`; }).join('')}<span class="am-pretas" aria-hidden="true">${[0, 1, 3, 4].map((k) => `<i style="--i:${k}"></i>`).join('')}</span></div>`).join('')}
+        <div class="am-ptm" aria-live="polite"><p><b>${MESF[sel]}</b><span>${M.traj[sel]} evento${M.traj[sel] === 1 ? '' : 's'}</span></p>${hm2.length ? `<ul>${hm2.map((x) => `<li><span class="am-pdd">${esc(x.d.slice(0, 5))}</span>${esc(x.n)}</li>`).join('')}</ul>` : '<p class="am-nota">Nenhum evento anterior neste mês.</p>'}</div>
+        <p class="am-nota">Escalas confirmadas em datas anteriores; não comprova presença.</p></section>
+      <section class="am-sec" id="am-p-hist"><h2 class="am-h2">Histórico de participações</h2>${M.hist.length ? `${grupos.map((g) => `<details class="am-phg"${g === grupos[0] ? ' open' : ''}><summary><b>${esc(g.rot)}</b><span>${g.l.length}</span></summary><ul>${g.l.map((x) => `<li><span class="am-pdd">${esc(x.d.slice(0, 5))}</span>${esc(x.n)}</li>`).join('')}</ul></details>`).join('')}${M.hist.length > lim ? `<button type="button" class="am-b3 am-w" data-a="am-p-mais">Mostrar mais (${M.hist.length - lim})</button>` : ''}` : '<p class="am-nota">Nenhuma participação anterior registrada.</p>'}</section>
+      <section class="am-sec"><h2 class="am-h2">Minha conta</h2>
+        ${card(L.ic('eu'), 'Dados pessoais', 'Informações do cadastro', `<dl class="am-dl">${info('Nome', m.nome)}${info('E-mail', m.email)}${info('WhatsApp', m.whats)}</dl><p class="am-nota">Informações sincronizadas com o cadastro central.</p>`)}
+        ${card(L.ic('nota'), 'Perfil musical', 'Função registrada na equipe', `<dl class="am-dl">${info('Função', m.funcao || 'Membro')}${m.instrumentos && m.instrumentos !== m.funcao ? info('Instrumentos', m.instrumentos) : ''}</dl><p class="am-nota">Informações sincronizadas com o cadastro central.</p>`)}
+        ${card(ic2('agenda'), 'Meus compromissos', 'Agenda, convites e repertórios', `<div class="am-pcg"><button type="button" class="am-b3" data-a="aba" data-t="escalas">${L.ic('cal')}Agenda</button><button type="button" class="am-b3" data-a="aba" data-t="pendentes">${L.ic('sino')}Solicitações</button><button type="button" class="am-b3" data-a="aba" data-t="repertorios">${L.ic('nota')}Repertórios</button></div>`)}
+        ${card(L.ic('cal'), 'Minha disponibilidade', M.bloq.length ? M.bloq.length + ' bloqueio' + (M.bloq.length === 1 ? '' : 's') : 'Bloquear datas ou períodos', `${M.bloq.length ? `<ul class="am-hist">${M.bloq.map(([a, z], i) => `<li><b>${a.split('-').reverse().join('/')}${z ? ' a ' + z.split('-').reverse().join('/') : ''}</b><button type="button" class="am-b3" data-a="bloq-sai" data-i="${i}">Liberar</button></li>`).join('')}</ul>` : '<p class="am-nota">Nenhuma data bloqueada.</p>'}<button type="button" class="am-b3 am-w" data-a="bloq-add">Bloquear data/período</button>`)}
+        ${card(ic2('escudo'), 'Segurança e acesso', 'Conta vinculada ao login Harmonics', `<dl class="am-dl">${info('E-mail da conta', m.email)}</dl><p class="am-nota">A foto só pode ser alterada pelo titular do contato autenticado.</p>`)}
+        ${card(L.ic('grade'), 'Preferências', 'Tema e movimento', `<div class="am-seg" role="radiogroup" aria-label="Tema">${[['sistema', 'Sistema'], ['escuro', 'Escuro'], ['claro', 'Claro']].map(([k, r]) => `<button type="button" role="radio" data-a="am-tema" data-k="${k}" aria-checked="${tema === k}">${r}</button>`).join('')}</div><p class="am-nota">Movimento: segue o ajuste "Reduzir movimento" do iPhone.</p>`)}
+      </section>
+      ${m.suporte ? `<a class="am-sup" href="${esc(m.suporte)}" target="_blank" rel="noopener noreferrer">${L.ic('zap')}<span><b>Falar com o suporte</b><small>WhatsApp da equipe Harmonics</small></span>${L.ic('seta')}</a>` : ''}
+      <button type="button" class="am-sair" data-a="sair">${L.ic('sair')}Sair da conta</button></div>`;
+  };
+
+  // ---------- ações ----------
+  const acao0 = A.acao;
+  A.acao = (k, a, L) => {
+    const id = a.dataset.id;
+    if (k === 'am-ficha') { ficha(L, id); return true; }
+    if (k === 'escala') { escala(L, id); return true; }
+    if (k === 'repertorio') { repertorio(L, id); return true; }
+    if (k === 'am-ref') { // referência real (o player do app); a marca da lista segue o player
+      const on = tocandoId() === rowDe(a.dataset.m); a.dataset.liga = on ? '' : '1';
+      if (ponte()) ponte().trata('am-ref2', a, L); L.C.set({ amRef: on ? null : { id, m: a.dataset.m } }); return true;
+    }
+    if (k === 'am-ref-x') { if (ponte()) ponte().trata('am-ref-x', a, L); L.C.set({ amRef: null }); return true; }
+    if (k === 'am-foto-sim' || k === 'am-foto-nao') { L.C.set({ amFotoRm: k === 'am-foto-sim' }); reFoto(L); const b = L.$(k === 'am-foto-sim' ? '.am-prm .am-b3' : '.am-plink'); b && b.focus({ preventScroll: true }); return true; }
+    if (k === 'am-foto-rm') { L.C.set({ amFotoRm: false }); return false; } // a ponte remove de verdade
+    if (k === 'am-p-mais') { L.C.set({ amHist: (L.S().amHist || 12) + 12 }); const s = L.$('.aba[data-aba="perfil"]'); const top = s.scrollTop; L.render('perfil'); s.scrollTop = top; return true; }
+    if (k === 'am-p-hist') { const s = L.$('.aba[data-aba="perfil"]'); const t = L.$('#am-p-hist', s); t && s.scrollTo({ top: t.offsetTop - 12, behavior: L.reduz() ? 'auto' : 'smooth' }); return true; }
+    return acao0(k, a, L);
+  };
+  function reFoto(L) { const s = L.$('.aba[data-aba="perfil"]'); const b = s && L.$('.am-pid', s); if (!b) return; const pav = L.$('.am-pav', b); if (!pav) return; const tmp = document.createElement('div'); tmp.innerHTML = fotoBloco(L, L.C.D.membro); [...b.children].filter((x) => x !== L.$('.am-pidt', b)).forEach((x) => x.remove()); b.prepend(...tmp.childNodes); }
+  document.addEventListener('change', (ev) => { const t = ev.target; if (!t || t.id !== 'am-foto-in' || !t.files || !t.files[0]) return; const f = t.files[0]; t.value = ''; if (ponte() && ponte().fotoEscolhe) ponte().fotoEscolhe(f); });
+  let fotoAntes = '';
+  addEventListener('am-extra', () => { const L = window.LAB && window.LAB.L; if (!L || !L.$('#app')) return; player(); const f = JSON.stringify(X().foto || {}); if (f !== fotoAntes) { fotoAntes = f; reFoto(L); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('am-ply')) { const b = document.querySelector('#am-ply [data-k="min"]'); b && b.click(); } });
+  // sincronizações da casca recriam as abas: o player e a foto voltam a refletir o estado real
+  const depois0 = A.depois;
+  A.depois = (L, t, s) => { depois0(L, t, s); player(); };
+  if (window.LAB && window.LAB.L) { window.LAB.L.F.repertorio = (id) => repertorio(window.LAB.L, id); }
+})();

@@ -12,8 +12,9 @@ import { amethystResetCss } from '@/lib/membro/amethyst-reset.mjs';
 import { AMETHYST_VERSAO as VERSAO } from '@/lib/membro/amethyst-versao.mjs';
 
 const BASE = '/membro/cortejo/';
-const SCRIPTS = ['comum3.js', 'casca.js', 'amethyst.js', 'amethyst-abas.js'];
-const CSS = ['base7.css', 'amethyst.css'];
+// amethyst-reforma.*: telas da reforma de 27/12 (ficha do evento, Perfil, Repertório e player, Escala com fotos), sobre o porte literal
+const SCRIPTS = ['comum3.js', 'casca.js', 'amethyst.js', 'amethyst-abas.js', 'amethyst-reforma.js'];
+const CSS = ['base7.css', 'amethyst.css', 'amethyst-reforma.css'];
 
 // estado da interface compartilhado entre núcleos (o núcleo é recriado a cada atualização de dados)
 const estados = new Map();
@@ -22,10 +23,12 @@ function carrega(src) {
   return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.async = false; s.dataset.amethyst = '1'; s.onload = ok; s.onerror = erro; document.body.appendChild(s); });
 }
 
-export default function AmethystPortal({ dados, acoes }) {
+export default function AmethystPortal({ dados, acoes, extra = null }) {
   const raiz = useRef(null); const acoesRef = useRef(acoes); const dadosRef = useRef(dados); const pronto = useRef(false);
   const estudo = useRef({ pede: () => {}, agora: () => Promise.resolve() });
   useEffect(() => { acoesRef.current = acoes; }, [acoes]);
+  // estado do player real e da foto: o portal redesenha só o que depende deles (sem recarregar a aba)
+  useEffect(() => { window.__AM_EXTRA = extra || {}; window.dispatchEvent(new Event('am-extra')); }, [extra]);
 
   // núcleo real sempre atualizado; a casca lê pelo proxy (HXN.create devolve uma fachada estável)
   useEffect(() => {
@@ -76,6 +79,7 @@ export default function AmethystPortal({ dados, acoes }) {
         try { const rows = await acoesRef.current.equipe(e.item); const x = window.__AM_CORE.ev(id); if (x) x.escala = linhasEscala(rows); return {}; }
         catch (err) { const x = window.__AM_CORE.ev(id); if (x && [401, 403, 404].includes(err?.status)) x.escala = []; return { erro: err?.status ? err.message : 'Sem conexão para buscar a escala agora.' }; }
       },
+      fotoEscolhe(file) { acoesRef.current?.fotoEscolhe?.(file); },
       trata(k, a, L) {
         const A = acoesRef.current || {}; const id = a.dataset.id; const e = id ? window.__AM_CORE.ev(id) : null; const item = e && e.item;
         const linha = (mid) => String(mid || '').split(':').slice(1).join(':');
@@ -93,6 +97,7 @@ export default function AmethystPortal({ dados, acoes }) {
           }
           case 'am-ref': { const r = L.S().amRef; if (item) A.referencia?.(item, linha(a.dataset.m), !(r && r.m === a.dataset.m)); return false; } // a interface do artefato segue (minibar)
           case 'am-ref-x': A.fechaReferencia?.(); return false;
+          case 'am-ref2': if (item) A.referencia?.(item, linha(a.dataset.m), a.dataset.liga === '1'); return true; // reforma: liga/desliga pela situação real do player
           case 'notificacoes': if (A.notificacoes) A.notificacoes(); else L.irAba('pendentes'); return true; // o sino leva às Solicitações (os convites são as notificações do membro)
           case 'sair': { // sobe o que ainda está na fila (até 1,5 s) antes de apagar o estado do aparelho
             const fila = Object.keys(window.__AM_CORE.S().estudoFila || {}).length;
@@ -100,6 +105,8 @@ export default function AmethystPortal({ dados, acoes }) {
             if (fila) void Promise.race([estudo.current.agora(), new Promise((ok) => setTimeout(ok, 1500))]).then(fim, fim); else fim();
             return true;
           }
+          case 'am-pl': A.playerAcao?.(a.dataset.k, a.dataset.i); return true;
+          case 'am-foto-rm': A.fotoRemove?.(); return true;
           case 'bloq-add': case 'bloq-sai': if (A.disponibilidade) A.disponibilidade(k, a.dataset.i); else L.aviso('Disponibilidade: use o cadastro central.'); return true;
           default: return false;
         }

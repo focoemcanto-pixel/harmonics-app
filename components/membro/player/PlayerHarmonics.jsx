@@ -49,21 +49,21 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
   if (!aberto && !mini) return null;
   const host = <div id="harmonics-visible-player-host" data-player-layer={camada} />;
   const ytToca = prov === 'youtube';
-  const ant = <button type="button" data-a="am-pl" data-k="ant" aria-label="Faixa anterior" disabled={p.i <= 0} onClick={() => acao?.('ant')}><Ic n="ant" /></button>;
-  const prox = <button type="button" data-a="am-pl" data-k="prox" aria-label="Próxima faixa" disabled={p.i >= faixas.length - 1} onClick={() => acao?.('prox')}><Ic n="prox" /></button>;
+  const ant = <button type="button" data-k="ant" aria-label="Faixa anterior" disabled={p.i <= 0} onClick={() => acao?.('ant')}><Ic n="ant" /></button>;
+  const prox = <button type="button" data-k="prox" aria-label="Próxima faixa" disabled={p.i >= faixas.length - 1} onClick={() => acao?.('prox')}><Ic n="prox" /></button>;
 
   if (mini) {
     return (
       <div id="am-mb" className={`hxp${fixo ? ' hxp-fixo' : ''}`} data-tema={tema} role="region" aria-label="Player">
         <span className="am-mbd2" aria-hidden="true" data-on={String(!!p.tocando)} />
         {p.video && ytToca ? <div className="am-mbv">{host}</div> : null}
-        <button type="button" className="am-mbt2" data-a="am-pl" data-k="abre" aria-label={`Abrir player: ${f.titulo || 'faixa'}`} onClick={() => acao?.('abre')}><b>{f.titulo}</b><small>{p.titulo || f.sub || 'Referência'}</small></button>
+        <button type="button" className="am-mbt2" data-k="abre" aria-label={`Abrir player: ${f.titulo || 'faixa'}`} onClick={() => acao?.('abre')}><b>{f.titulo}</b><small>{p.titulo || f.sub || 'Referência'}</small></button>
         {ant}
         {ytToca
-          ? <button type="button" data-a="am-pl" data-k="toca" aria-label={p.tocando ? 'Pausar' : 'Tocar'} onClick={() => acao?.('toca')}><Ic n={p.tocando ? 'pausa' : 'play'} /></button>
-          : <button type="button" data-a="am-pl" data-k="abre" aria-label={`Abrir ${ROTULO[prov] || 'referência'} no player`} onClick={() => acao?.('abre')}><Ic n="play" /></button>}
+          ? <button type="button" data-k="toca" aria-label={p.tocando ? 'Pausar' : 'Tocar'} onClick={() => acao?.('toca')}><Ic n={p.tocando ? 'pausa' : 'play'} /></button>
+          : <button type="button" data-k="abre" aria-label={`Abrir ${ROTULO[prov] || 'referência'} no player`} onClick={() => acao?.('abre')}><Ic n="play" /></button>}
         {prox}
-        <button type="button" data-a="am-pl" data-k="fecha" aria-label="Encerrar player" onClick={() => acao?.('fecha')}><Ic n="x" /></button>
+        <button type="button" data-k="fecha" aria-label="Encerrar player" onClick={() => acao?.('fecha')}><Ic n="x" /></button>
       </div>
     );
   }
@@ -73,9 +73,9 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
     <section id="am-ply" ref={tela} tabIndex={-1} className={`hxp${fixo ? ' hxp-fixo' : ''}`} data-tema={tema} data-modo={ytToca ? modo : 'video'} data-prov={prov} data-on={p.tocando ? '1' : ''} role="dialog" aria-modal="true" aria-label="Player do repertório">
       <div className="hxp-mi">
         <header>
-          <button type="button" className="fx" data-a="am-pl" data-k="min" aria-label="Minimizar player" onClick={() => acao?.('min')}><Ic n="reduz" /></button>
+          <button type="button" className="fx" data-k="min" aria-label="Minimizar player" onClick={() => acao?.('min')}><Ic n="reduz" /></button>
           <p><small>Tocando agora</small><b className="am-plev">{p.titulo || 'Repertório'}</b></p>
-          <button type="button" className="fx" data-a="am-pl" data-k="fecha" aria-label="Encerrar player" onClick={() => acao?.('fecha')}><Ic n="x" /></button>
+          <button type="button" className="fx" data-k="fecha" aria-label="Encerrar player" onClick={() => acao?.('fecha')}><Ic n="x" /></button>
         </header>
         {ytToca ? (
           <div className="hxp-modo" role="group" aria-label="Tamanho do vídeo">
@@ -104,7 +104,7 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
             <div className="am-plc" role="group" aria-label="Controles">
               {ant}
               {ytToca
-                ? <button type="button" className="am-plp" data-a="am-pl" data-k="toca" aria-label={p.tocando ? 'Pausar' : 'Tocar'} onClick={() => acao?.('toca')}><Ic n={p.tocando ? 'pausa' : 'play'} /></button>
+                ? <button type="button" className="am-plp" data-k="toca" aria-label={p.tocando ? 'Pausar' : 'Tocar'} onClick={() => acao?.('toca')}><Ic n={p.tocando ? 'pausa' : 'play'} /></button>
                 : <button type="button" className="am-plp" disabled aria-label={prov === 'instagram' ? 'Toque no vídeo do Instagram para tocar' : 'Abra a referência no site de origem'}><Ic n="play" /></button>}
               {prox}
             </div>
@@ -118,7 +118,7 @@ export default function PlayerHarmonics({ estado, acao, camada = 'member', fixo 
               const cur = i === p.i;
               return (
                 <li key={x.id || i}>
-                  <button type="button" ref={cur ? atual : null} data-a="am-pl" data-k="faixa" data-i={i} aria-current={cur ? 'true' : undefined} onClick={() => acao?.('faixa', i)}>
+                  <button type="button" ref={cur ? atual : null} data-k="faixa" data-i={i} aria-current={cur ? 'true' : undefined} onClick={() => acao?.('faixa', i)}>
                     <span className="am-n">{pad(i + 1)}</span>
                     <span><b>{x.titulo}</b>{x.sub ? <small>{x.sub}</small> : null}</span>
                     {x.prov && x.prov !== 'youtube' ? <span className="hxp-tag">{ROTULO[x.prov] || x.prov}</span> : null}

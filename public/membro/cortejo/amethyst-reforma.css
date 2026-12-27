@@ -269,3 +269,9 @@
 .amethyst .am-dcz img{max-width:100%;max-height:calc(100dvh - 120px);border-radius:18px}
 .amethyst .am-dcz .fx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px}
 @media (prefers-reduced-motion:no-preference){.amethyst .am-dct{transform-origin:50% 100%;animation:am-tecido .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}@keyframes am-tecido{from{transform:rotateX(-14deg) translateY(10px);opacity:0}to{transform:none;opacity:1}}}
+/* estudo: os chips "Ouvir" e "Estudada" reaproveitam as ações .am-ref/.am-ck, mas em forma de chip (não o botão redondo de 44 px) */
+.amethyst .am-esb .am-chip.am-ref,.amethyst .am-esb .am-chip.am-estok{display:inline-flex;width:auto;height:auto;min-height:40px;border-radius:999px;place-items:initial}
+.amethyst .am-esb .am-chip.am-ref[aria-pressed=true]{background:var(--ac2);color:#fff}
+.amethyst .am-estt i{position:static;display:inline-block;margin-left:6px;vertical-align:.15em}
+.amethyst .am-est-cf{font-size:clamp(13px,calc(var(--fs,21px) - 6px),18px)}
+.amethyst .am-est[data-tipo=cifra] .am-est-tx{padding-inline:14px}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { provedorReferencia, instagramEmbed, youtubeId, linkSeguro, faixaDoPlayer } from '../lib/membro/referencia.mjs';
 
 test('provedor da referência: YouTube, Instagram oficial, link comum', () => {
@@ -32,7 +33,7 @@ test('faixa do player: Instagram com incorporação, YouTube sem link externo', 
 });
 
 test('player único: portal e Live usam o mesmo componente; o player antigo não aparece mais no Live', async () => {
-  const fs = await import('node:fs');
+
   const live = fs.readFileSync(new URL('../components/membro/MemberLive.js', import.meta.url), 'utf8');
   assert.ok(live.includes('<PlayerHarmonics') && !/<MiniPlayerBar\b|<MembroPlayerModal\b/.test(live));
   const portal = fs.readFileSync(new URL('../components/membro/amethyst/AmethystPortal.js', import.meta.url), 'utf8');
@@ -41,4 +42,11 @@ test('player único: portal e Live usam o mesmo componente; o player antigo não
   assert.ok(/data-modo=\{ytToca \? modo : 'video'\}/.test(comp), 'modo compacto só para YouTube');
   const css = fs.readFileSync(new URL('../components/membro/player/player-harmonics.css', import.meta.url), 'utf8');
   assert.ok(/\[data-modo=compacto\] \.am-plv\{width:200px;height:200px/.test(css), 'vídeo do YouTube nunca menor que 200×200');
+});
+
+test('player único: cada toque vale uma vez (sem a ponte antiga do artefato também tratando o botão)', () => {
+  const j = fs.readFileSync(new URL('../components/membro/player/PlayerHarmonics.jsx', import.meta.url), 'utf8');
+  const a = fs.readFileSync(new URL('../components/membro/amethyst/AmethystPortal.js', import.meta.url), 'utf8');
+  assert.ok(!/data-a="am-pl"/.test(j), 'botões do player sem data-a do artefato');
+  assert.ok(!/case 'am-pl'/.test(a), 'ponte sem o caso do player antigo');
 });

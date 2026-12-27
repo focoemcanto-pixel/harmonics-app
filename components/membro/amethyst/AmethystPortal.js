@@ -120,7 +120,7 @@ export default function AmethystPortal({ dados, acoes, extra = null, player = nu
             if (fila) void Promise.race([estudo.current.agora(), new Promise((ok) => setTimeout(ok, 1500))]).then(fim, fim); else fim();
             return true;
           }
-          case 'am-pl': A.playerAcao?.(a.dataset.k, a.dataset.i); return true;
+          // o player único (PlayerHarmonics) trata os próprios toques no React; nada aqui, senão cada toque valeria duas vezes
           case 'am-foto-rm': A.fotoRemove?.(); return true;
           case 'bloq-add': case 'bloq-sai': if (A.disponibilidade) A.disponibilidade(k, a.dataset.i); else L.aviso('Disponibilidade: use o cadastro central.'); return true;
           default: return false;

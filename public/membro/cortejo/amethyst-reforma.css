@@ -235,3 +235,37 @@
 .amethyst .am-esn small{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
 .amethyst .am-esn b{overflow:hidden;font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.amethyst .am-est-tx{scroll-behavior:smooth}.amethyst .folha.am-est .am-est{animation:sobe .32s cubic-bezier(.2,.8,.2,1)}}
+
+/* ---------- Dress code: painel de inspiração (tecidos da paleta, combinação, modelos aprovados) ---------- */
+.amethyst .am-dcq{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0;height:176px;border-radius:24px;overflow:hidden;box-shadow:0 26px 60px -30px rgba(0,0,0,.8),inset 0 0 0 1px rgba(213,182,255,.16);perspective:900px}
+.amethyst .am-dct{position:relative;margin:0;display:flex;align-items:flex-end;padding:12px;background:var(--c);color:#FFFFFF;min-width:0}
+.amethyst .am-dct[data-claro=true]{color:#1E1230}
+.amethyst .am-dct span{position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.07) 0 2px,transparent 2px 7px),linear-gradient(160deg,rgba(255,255,255,.22) 0%,transparent 42%,rgba(0,0,0,.24) 100%);mix-blend-mode:soft-light;pointer-events:none}
+.amethyst .am-dct+.am-dct{box-shadow:-10px 0 18px -12px rgba(0,0,0,.55)}
+.amethyst .am-dct figcaption{position:relative;display:grid;gap:1px;min-width:0}
+.amethyst .am-dct b{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.amethyst .am-dct small{font-size:11px;font-weight:600;letter-spacing:.06em;opacity:.8}
+.amethyst .am-dch{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
+.amethyst .am-dch h3{margin:0;font:400 27px/1.1 var(--sf)}
+.amethyst .am-dcr{padding:5px 12px;border-radius:999px;font-size:13px;font-weight:700;color:var(--dest);box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-dcr[data-obr=true]{background:#D5B6FF;color:#1E1230;box-shadow:none}
+.amethyst .am-dcx{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--t2)}
+.amethyst .am-dci{margin:14px 0 0;padding:12px 14px;border-left:3px solid var(--dest);border-radius:0 14px 14px 0;background:var(--sup);font-size:15.5px;line-height:1.5;color:var(--t)}
+.amethyst .am-dcg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.amethyst .am-dcg figure{margin:0;display:grid;gap:6px}
+.amethyst .am-dcg button{display:block;padding:0;border-radius:18px;overflow:hidden;box-shadow:0 18px 40px -24px rgba(0,0,0,.8)}
+.amethyst .am-dcg img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 30%}
+.amethyst .am-dcg figcaption{font-size:12.5px;font-weight:600;color:var(--t2)}
+.amethyst .am-dcc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:16px}
+.amethyst .am-dcc section{padding:14px;border-radius:18px;background:var(--sup);box-shadow:inset 0 0 0 1px var(--fio);min-width:0}
+.amethyst .am-dcc h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;font-weight:700;color:var(--t)}
+.amethyst .am-dcc h4 .ic{width:18px;height:18px;color:var(--dest)}
+.amethyst .am-dcc p{margin:0 0 8px;font-size:14.5px;line-height:1.45;color:var(--t2)}
+.amethyst .am-dcc ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.6;color:var(--t)}
+.amethyst .am-dcf{display:flex;flex-wrap:wrap;gap:6px;padding:0!important;list-style:none}
+.amethyst .am-dcf li{padding:3px 10px;border-radius:999px;font-size:13px;box-shadow:inset 0 0 0 1px var(--fio)}
+.amethyst .am-dc .am-nota{margin:14px 0}
+.amethyst .am-dcz{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:20px;background:rgba(16,11,27,.92)}
+.amethyst .am-dcz img{max-width:100%;max-height:calc(100dvh - 120px);border-radius:18px}
+.amethyst .am-dcz .fx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px}
+@media (prefers-reduced-motion:no-preference){.amethyst .am-dct{transform-origin:50% 100%;animation:am-tecido .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 70ms)}@keyframes am-tecido{from{transform:rotateX(-14deg) translateY(10px);opacity:0}to{transform:none;opacity:1}}}

@@ -114,6 +114,30 @@
     if (o.disp && ponte() && ponte().estudo) ponte().estudo(id).then((E) => { const F = L.$('.folha.am-rep'); if (!F || !E || !E.porItem) return; L.$$('.am-rpm', F).forEach((sp) => { const d = E.porItem[rowDe(sp.dataset.m)]; if (!d) return; sp.textContent = [d.letra && 'Letra', d.cifra && 'Cifra'].filter(Boolean).join(' · '); }); });
   }
 
+  // ---------- DRESS CODE: painel de inspiração (paleta salva no Admin → membro, sem passo extra) ----------
+  // Cores como tecidos, combinação, regra (obrigatório × inspiração), como compor e os modelos aprovados no Admin.
+  // A imagem é ilustrativa e só aparece depois de aprovada; sem imagem, o painel de tecidos e as orientações bastam.
+  const FEM = ['Vestido', 'Macacão', 'Saia', 'Conjunto'];
+  const lum = (hex) => { const n = parseInt(String(hex).slice(1), 16); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  function traje(L, id) {
+    const o = L.op(L.C.ev(id)); const t = o.tr;
+    if (!t) { L.folha('Traje', '<p class="am-fvz"><b>Traje ainda não definido.</b> Quando a administração salvar a paleta deste evento, ela aparece aqui sozinha.</p>', 'am-folha am-dc'); return; }
+    const imgs = ['masculino', 'feminino'].filter((k) => (t.imagens || {})[k]); const sep = !!(L.S().ok || {})['traje:' + o.id]; const obr = t.tipo === 'obrigatorio';
+    const html = `<p class="f-sub">${esc(o.e.cliente)} · ${o.sem}, ${o.dia} de ${o.mes}</p>
+      <div class="am-dcq" style="--n:${t.p.cores.length}">${t.p.cores.map((c, i) => `<figure class="am-dct" style="--c:${c[1]};--i:${i}" data-claro="${lum(c[1]) > 0.62}"><span aria-hidden="true"></span><figcaption><b>${esc(c[0])}</b><small>${esc(String(c[1]).toUpperCase())}</small></figcaption></figure>`).join('')}</div>
+      <div class="am-dch"><h3>${esc(t.p.nome)}</h3><span class="am-dcr" data-obr="${obr}">${obr ? 'Traje obrigatório' : 'Inspiração'}</span></div>
+      <p class="am-dcx">${obr ? 'Use estas cores. As peças podem variar dentro da paleta.' : 'Referência para a equipe combinar; escolha peças dentro da paleta.'}</p>
+      ${t.instrucoes ? `<blockquote class="am-dci">${esc(t.instrucoes)}</blockquote>` : ''}
+      ${imgs.length ? `<div class="am-dcg" role="list" aria-label="Modelos de referência">${imgs.map((k) => `<figure role="listitem"><button type="button" data-a="am-dc-z" data-k="${k}" data-id="${o.id}" aria-label="Ampliar modelo ${k}"><img src="${esc(t.imagens[k])}" alt="Modelo ${k} na paleta ${esc(t.p.nome)}" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"></button><figcaption>${k === 'masculino' ? 'Masculino' : 'Feminino'} · ilustrativo</figcaption></figure>`).join('')}</div>` : ''}
+      <div class="am-dcc">
+        <section><h4>${ic2('lista')}Masculino</h4><ul>${((t.p.m || []).length ? t.p.m : ['Peças dentro da paleta']).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>
+        <section><h4>${ic2('flor')}Feminino</h4><p>${esc(t.p.nota || 'Livre dentro da paleta, sem divisão fixa das cores.')}</p><ul class="am-dcf">${FEM.map((x) => `<li>${x}</li>`).join('')}</ul></section>
+      </div>
+      <p class="am-nota">${imgs.length ? 'Modelos ilustrativos aprovados pela administração: a regra é a paleta e as orientações acima.' : 'Os modelos visuais aparecem aqui assim que a administração aprovar.'}</p>
+      <button type="button" class="am-b1 am-w" data-a="traje-ok" data-id="${o.id}" aria-pressed="${sep}">${L.ic('ok')}${sep ? 'Traje separado' : 'Já separei o traje'}</button>`;
+    L.folha('Traje', html, 'am-folha am-dc'); L.$('.folha.am-dc').dataset.ev = id;
+  }
+
   // ---------- CENTRAL DE ESTUDO (letra, cifra, observações e tom: o mesmo acervo do Harmonics Live) ----------
   const TIPOS = [['letra', 'Letra'], ['cifra', 'Cifra'], ['notas', 'Observações']];
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
@@ -221,6 +245,8 @@
       const on = tocandoId() === rowDe(a.dataset.m); a.dataset.liga = on ? '' : '1';
       if (ponte()) ponte().trata('am-ref2', a, L); L.C.set({ amRef: on ? null : { id, m: a.dataset.m } }); return true;
     }
+    if (k === 'am-dc-z') { const t = L.op(L.C.ev(id)).tr; const src = t && t.imagens && t.imagens[a.dataset.k]; if (!src) return true; const z = document.createElement('div'); z.className = 'am-dcz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Modelo ampliado'); z.innerHTML = `<img src="${esc(src)}" alt="Modelo ${esc(a.dataset.k)} ampliado"><button type="button" class="fx" data-a="am-dc-zx" aria-label="Fechar">${L.ic('x')}</button>`; L.$('#app').appendChild(z); L.$('[data-a="am-dc-zx"]', z).focus(); return true; }
+    if (k === 'am-dc-zx') { const z = L.$('.am-dcz'); if (z) z.remove(); const b = L.$('.am-dcg button'); b && b.focus({ preventScroll: true }); return true; }
     if (k === 'am-est') { void estudo(L, id, a.dataset.m, null, a.dataset.f === '1'); return true; }
     if (k === 'am-est-t') { void estudo(L, id, a.dataset.m, a.dataset.t); return true; }
     if (k === 'am-est-f') { ls.set('hx-est-fonte', String(fonte() + Number(a.dataset.d || 0))); const d = L.$('.folha.am-est > .am-est'); if (d) d.style.setProperty('--fs', fonte() + 'px'); return true; }
@@ -254,5 +280,5 @@
   // alertas zerados não alarmam: ícone de ok e tom neutro; os demais mostram que abrem a lista
   const zeraAlertas = (L, s) => s.querySelectorAll('.am-al button[data-tipo=alerta]').forEach((b) => { const n = Number((b.querySelector('b') || {}).textContent || 0); if (n) { if (!b.querySelector('.am-alv')) b.insertAdjacentHTML('beforeend', `<span class="am-alv" aria-hidden="true">${L.ic('seta')}</span>`); b.removeAttribute('data-zero'); } else { b.dataset.zero = '1'; const i = b.querySelector('i'); if (i) i.innerHTML = L.ic('okc'); } });
   A.depois = (L, t, s) => { depois0(L, t, s); if (t === 'home') zeraAlertas(L, s); player(); };
-  if (window.LAB && window.LAB.L) { window.LAB.L.F.repertorio = (id) => repertorio(window.LAB.L, id); }
+  if (window.LAB && window.LAB.L) { window.LAB.L.F.repertorio = (id) => repertorio(window.LAB.L, id); window.LAB.L.F.traje = (id) => traje(window.LAB.L, id); }
 })();

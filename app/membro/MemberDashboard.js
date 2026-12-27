@@ -1442,7 +1442,8 @@ export default function MemberDashboard({ routeActive = true } = {}) {
         const r = res.ok ? await res.json() : null; if (vivo && Array.isArray(r?.outfits)) setAmTrajes((antes) => (JSON.stringify(antes) === JSON.stringify(r.outfits) ? antes : r.outfits)); else if (!r) lidoEm = 0;
       } catch { lidoEm = 0; /* sem rede: mantém os últimos */ }
     };
-    void ler(); const iv = setInterval(ler, 45 * 60 * 1000); document.addEventListener('visibilitychange', ler);
+    // traje salvo no Admin chega sozinho: ao voltar ao app (após 5 min) e a cada 10 min com o app aberto
+    void ler(); const iv = setInterval(ler, 10 * 60 * 1000); document.addEventListener('visibilitychange', ler);
     return () => { vivo = false; clearInterval(iv); document.removeEventListener('visibilitychange', ler); setAmTrajes([]); };
   }, [member?.id, amWorkspaceId, isMemberPanelDemoGuide]);
   const amDados = useMemo(() => {

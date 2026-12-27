@@ -1490,7 +1490,7 @@ export default function MemberDashboard({ routeActive = true } = {}) {
       let foi = false; const vai = () => { if (foi) return; foi = true; navigateMember(href); };
       const t = setTimeout(vai, 1200); void amLerLive(item.eventId).finally(() => { clearTimeout(t); vai(); });
     },
-    gerirEscala: (item) => handleOpenScale(item),
+    gerirEscala: (item) => handleOpenScale({ ...item, amMontagem: true }),
     equipe: async (item) => {
       const eventId = String(item.eventId); const guarda = (rows) => setDemoScaleRows((old) => [...old.filter((row) => String(row.event_id) !== eventId), ...rows]);
       const controle = new AbortController(); const prazo = setTimeout(() => controle.abort(), 8000);
@@ -2236,7 +2236,12 @@ export default function MemberDashboard({ routeActive = true } = {}) {
         onRosterUpdated={(eventId,rows)=>{setDemoScaleRows(old=>[...old.filter(row=>String(row.event_id)!==String(eventId)),...rows]);}}
         key={String(member?.id||'')+':'+String(scaleModalEvent?.eventId||'')}
         canManageSchedule={Boolean(member?.isAdmin || member?.canManageSchedules || member?.can_manage_schedules)}
+        agendaEventos={agendaItems}
+        escalas={demoScaleRows}
+        abrirMontagem={Boolean(amethystLiteral && scaleModalEvent?.amMontagem)}
         onClose={() => {
+          // montagem aberta pelo portal: relê a escala do evento (contadores, alertas e a folha da Escala)
+          if (amethystLiteral && scaleModalEvent?.amMontagem && scaleModalEvent?.eventId) void amAcoesRef.current?.equipe?.(scaleModalEvent).catch(() => {});
           setScaleModalOpen(false);
           setScaleModalEvent(null);
           setScaleModalMusicians([]);

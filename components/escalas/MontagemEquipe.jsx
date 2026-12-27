@@ -31,7 +31,7 @@ function Pessoa({ contato, etiqueta, ocupado, verbo, disponibilidade, onEscolher
   );
 }
 
-export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicial, cabecalho }) {
+export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicial, cabecalho, linksAdmin = true }) {
   const {
     eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs,
     instrumentos, equipe, equipeSalva, equipeLocal, resumo, diferenca, templateSugerido, itensTemplate, outrasSugestoes,
@@ -149,7 +149,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
         ) : null}
         <p className="flex flex-wrap gap-x-5 text-[15px] text-slate-500">
           {abertoLabel ? <span className="inline-flex items-center gap-1">{Number(evento?.open_amount || 0) > 0 ? `Falta receber ${abertoLabel}.` : 'Tudo recebido.'}<Link className="hx-liga" href="/pagamentos">Pagamentos</Link></span> : null}
-          <span className="inline-flex items-center gap-1">Repertório: {repertorioLabel}.<Link className="hx-liga" href="/repertorios">Repertórios</Link></span>
+          <span className="inline-flex items-center gap-1">Repertório: {repertorioLabel}.{linksAdmin ? <Link className="hx-liga" href="/repertorios">Repertórios</Link> : null}</span>
         </p>
         <details className="hx-indice"><summary>Serviços contratados</summary><EventServices eventId={eventId} onLoad={setServiceSpecs} /></details>
       </div>

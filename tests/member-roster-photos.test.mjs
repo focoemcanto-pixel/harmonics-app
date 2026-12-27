@@ -26,3 +26,19 @@ test('rota da escala: fotos só depois da mesma autorização e só quando pedid
   const aut = s.indexOf('mayReadOwnRoster(rows,invites,ids)'); const fot = s.indexOf('withRosterPhotos(db,event.workspace_id');
   assert.ok(aut > 0 && fot > aut, 'fotos depois da autorização'); assert.ok(s.includes("searchParams.get('fotos')==='1'"));
 });
+import { fotoGoogle, _limpaCacheContas } from '../lib/escalas/roster-photos.mjs';
+test('fotos da escala: sem foto enviada, usa a foto da conta Google do mesmo contato (mesmo workspace); senão iniciais', async () => {
+  _limpaCacheContas(); const consultas = [];
+  const db = {
+    storage: { from: () => ({ createSignedUrls: async (paths) => ({ data: paths.map((p) => ({ path: p, error: 'Object not found' })) }) }) },
+    from: (t) => ({ select: () => ({ eq: (c, v) => ({ in: async (c2, ids) => { consultas.push({ t, c, v, ids }); return { data: [{ id: c1, email: 'Ana@Exemplo.com' }, { id: c2, email: 'b@exemplo.com' }] }; } }) }) }),
+    auth: { admin: { listUsers: async () => ({ data: { users: [{ email: 'ana@exemplo.com', user_metadata: { avatar_url: 'https://lh3.googleusercontent.com/a/abc=s96-c' } }, { email: 'b@exemplo.com', user_metadata: { picture: 'http://evil.example/x.png' } }] } }) } },
+  };
+  const r = await withRosterPhotos(db, W, [{ musician_id: c1 }, { musician_id: c2 }]);
+  assert.equal(r[0].photo_url, 'https://lh3.googleusercontent.com/a/abc=s96-c'); assert.equal(r[1].photo_url, undefined);
+  assert.deepEqual(consultas, [{ t: 'contacts', c: 'workspace_id', v: W, ids: [c1, c2] }]);
+});
+test('foto da conta: só https do Google', () => {
+  assert.equal(fotoGoogle({ picture: 'https://lh3.googleusercontent.com/a/x' }), 'https://lh3.googleusercontent.com/a/x');
+  assert.equal(fotoGoogle({ picture: 'https://googleusercontent.com.evil.com/a' }), ''); assert.equal(fotoGoogle({ avatar_url: 'javascript:alert(1)' }), ''); assert.equal(fotoGoogle(null), '');
+});

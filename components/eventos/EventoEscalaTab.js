@@ -4,7 +4,7 @@ import { availabilityText } from '@/lib/contacts/availability-policy.mjs';
 import { memberAvailabilityEnabled } from '@/lib/contacts/availability-config.mjs';
 const availabilityEnabled=memberAvailabilityEnabled();
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../lib/supabase';
 import { diffEscala } from '../../lib/escalas/escalas-sync';
@@ -478,21 +478,29 @@ function SearchResultCard({ contact, onAdd }) {
 }
 
 export default function EventoEscalaTab({ eventId, hideFinancial = false, renderTela = null }) {
-  const [evento, setEvento] = useState(null);
-  const [serviceSpecs, setServiceSpecs] = useState(null);
-  const [contatos, setContatos] = useState([]);
-  const [escalaSalva, setEscalaSalva] = useState([]);
-  const [escalaLocal, setEscalaLocal] = useState([]);
-  const [templateSugerido, setTemplateSugerido] = useState(null);
-  const [outrasSugestoes, setOutrasSugestoes] = useState([]);
-  const [repertorioStatus, setRepertorioStatus] = useState('');
+  // Reabrir nasce com a cópia já lida (primeiro quadro sem esqueleto); a conferência silenciosa vem depois.
+  const [inicial] = useState(() => getCachedScale(eventId));
+  const [evento, setEvento] = useState(() => inicial?.evento || null);
+  const [serviceSpecs, setServiceSpecsBruto] = useState(() => (Array.isArray(inicial?.servicos) ? inicial.servicos : null));
+  // Serviços contratados chegam junto com a escala (e ficam no cache); recargas do painel de serviços só trocam se mudou de fato,
+  // e o "limpar" ao remontar é ignorado: as funções do quadro não piscam nem voltam para a formação genérica.
+  const setServiceSpecs = useCallback((valor) => { if (Array.isArray(valor)) setServiceSpecsBruto((antes) => (JSON.stringify(antes) === JSON.stringify(valor) ? antes : valor)); }, []);
+  const [contatos, setContatos] = useState(() => (Array.isArray(inicial?.contatos) ? inicial.contatos : []));
+  const [escalaSalva, setEscalaSalva] = useState(() => (Array.isArray(inicial?.escalaSalva) ? inicial.escalaSalva : []));
+  const [escalaLocal, setEscalaLocal] = useState(() => (Array.isArray(inicial?.escalaLocal) ? inicial.escalaLocal : []));
+  const [templateSugerido, setTemplateSugerido] = useState(() => inicial?.templateSugerido || null);
+  const [outrasSugestoes, setOutrasSugestoes] = useState(() => (Array.isArray(inicial?.outrasSugestoes) ? inicial.outrasSugestoes : []));
+  const [repertorioStatus, setRepertorioStatus] = useState(() => String(inicial?.repertorioStatus || ''));
 
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => !inicial);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
   const [busca, setBusca] = useState('');
   const [editando, setEditando] = useState(false);
+  // a conferência silenciosa precisa saber se há edição em curso (sem refazer o carregamento a cada tecla)
+  const editandoRef = useRef(false); const escalaLocalRef = useRef([]);
+  useEffect(() => { editandoRef.current = editando; escalaLocalRef.current = escalaLocal; }, [editando, escalaLocal]);
   const [enviandoConvites, setEnviandoConvites] = useState(false);
   const [inviteProgress, setInviteProgress] = useState({ current: 0, total: 0 });
   const toast = useAppToast();
@@ -509,6 +517,7 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false, render
     setTemplateSugerido(snapshot.templateSugerido || null);
     setOutrasSugestoes(Array.isArray(snapshot.outrasSugestoes) ? snapshot.outrasSugestoes : []);
     setRepertorioStatus(String(snapshot.repertorioStatus || ''));
+    if (Array.isArray(snapshot.servicos)) setServiceSpecs(snapshot.servicos);
   }
 
   useEffect(() => {
@@ -526,13 +535,15 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false, render
       return;
     }
 
+    // Reabrir: mostra o que já foi lido e confere em silêncio (sem esqueleto). Sem disponibilidade ativa e lido há menos de 60 s, nem confere.
     const cached = getCachedScale(eventId);
-    if (cached && !availabilityEnabled) {
+    if (cached) {
       applyScaleSnapshot(cached);
       setCarregando(false);
       setErro('');
-      return;
+      if (!availabilityEnabled && Date.now() - (cached.cachedAt || 0) < 60000) return;
     }
+    const silencioso = Boolean(cached);
 
     if (!supabase) {
       if (!isMountedRef.current) return;
@@ -541,21 +552,25 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false, render
       return;
     }
 
+    let servicosLidos = null;
     try {
       if (!isMountedRef.current) return;
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       let bootstrap;
       try {
+        const servicosPromessa = fetch(`/api/events/${eventId}/services`, { cache: 'no-store', signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.ok && Array.isArray(j.service_specs) ? j.service_specs : null)).catch(() => null);
         const response = await fetch(`/api/events/${eventId}/scale-data`, {
           method: 'GET',
           cache: 'no-store',
           signal: controller.signal,
         });
         const payload = await response.json().catch(() => ({}));
+        servicosLidos = await servicosPromessa;
         if (!response.ok || !payload?.ok) {
           throw new Error(payload?.error || 'Não foi possível carregar a montagem da escala.');
         }
@@ -673,12 +688,15 @@ export default function EventoEscalaTab({ eventId, hideFinancial = false, render
         templateSugerido: templateSugeridoAtual,
         outrasSugestoes: escalaData.length > 0 ? [] : outrasSugestoesAtuais,
         repertorioStatus: repertorioStatusAtual,
+        servicos: servicosLidos || getCachedScale(eventId)?.servicos || null,
       };
       setCachedScale(eventId, snapshot);
-      applyScaleSnapshot(snapshot);
+      // conferência silenciosa durante uma edição não apaga o que a pessoa está montando
+      if (silencioso && editandoRef.current) { const { escalaLocal: _local, ...resto } = snapshot; applyScaleSnapshot({ ...resto, escalaLocal: escalaLocalRef.current }); } else applyScaleSnapshot(snapshot);
     } catch (e) {
       console.error('Erro ao carregar escala do evento:', e);
       if (!isMountedRef.current) return;
+      if (silencioso) return; // sem rede na conferência: fica o que já está na tela
       setErro(
         e?.message
           ? `Não foi possível carregar a escala deste evento. ${e.message}`
@@ -1105,6 +1123,7 @@ async function persistirEscala({ sendInvites = false } = {}) {
       templateSugerido: null,
       outrasSugestoes: safeOutrasSugestoes,
       repertorioStatus,
+      servicos: serviceSpecs,
     });
   }
 
@@ -1208,7 +1227,7 @@ async function salvarEEnviarConvites() {
   // Sem renderTela (portal de membros), nada muda.
   if (renderTela) {
     return renderTela({
-      eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs,
+      eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs, serviceSpecs,
       instrumentos: safeInstrumentos, equipe: escalaOrdenadaPreview, equipeSalva: escalaSalvaSegura, equipeLocal: escalaLocalSegura,
       resumo: resumoStatus, diferenca: diffResumo, templateSugerido, itensTemplate: itensTemplateSugerido, outrasSugestoes: safeOutrasSugestoes,
       formatarTemplate: formatTemplateDisplay, repertorioLabel, abertoLabel: hideFinancial ? '' : formatMoney(evento?.open_amount),

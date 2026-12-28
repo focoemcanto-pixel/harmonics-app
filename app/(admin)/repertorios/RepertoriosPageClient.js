@@ -1,6 +1,7 @@
 'use client';
 
 import { dia, mes } from '@/components/instrumento/datas';
+import { sortRepertoireItems } from '@/lib/repertorio/order.mjs';
 import SmartEmptyState from '@/components/onboarding/SmartEmptyState';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -275,14 +276,8 @@ export default function RepertoriosPage() {
       map.get(key).push(item);
     }
 
-    for (const [, eventItems] of map) {
-      eventItems.sort((a, b) => {
-        const sectionA = String(a.section || '');
-        const sectionB = String(b.section || '');
-        if (sectionA !== sectionB) return sectionA.localeCompare(sectionB);
-        return Number(a.item_order || 0) - Number(b.item_order || 0);
-      });
-    }
+    // ordem canônica da montagem do cliente (antes: seções em ordem alfabética)
+    for (const [key, eventItems] of map) map.set(key, sortRepertoireItems(eventItems));
 
     return map;
   }, [items]);

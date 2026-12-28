@@ -3,7 +3,10 @@ import EventServices from '@/components/contracts/EventServices';
 
 import { useEffect, useState } from 'react';
 import { rosterName } from '@/lib/escalas/member-roster.mjs';
-import EventoEscalaTab from '../eventos/EventoEscalaTab';
+import { buildWhatsAppMessage } from '@/lib/escalas/roster-whatsapp.mjs';
+import dynamic from 'next/dynamic';
+// montagem homologada do Admin 2.0 (CSS do instrumento só carrega ao abrir)
+const MontagemEscalaMembro = dynamic(() => import('./amethyst/MontagemEscalaMembro'), { ssr: false });
 
 
 function StatusBadge({ status }) {
@@ -31,24 +34,6 @@ function normalizePhone(value) {
   if (!digits || ![10,11,12,13].includes(digits.length)) return '';
   if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
   return digits;
-}
-
-function buildWhatsAppMessage(item, eventTitle) {
-  const name = rosterName(item).split(/\s+/)[0] || 'tudo bem';
-  const role = String(item?.role || item?.suggested_role_name || item?.contact_tag_text || '').trim();
-  const status = String(item?.status || 'pending').toLowerCase();
-  const platformUrl = typeof window !== 'undefined' ? `${window.location.origin}/membro` : '';
-  const eventLine = `Evento: ${eventTitle || 'evento da Harmonics'}${role ? `\nFunção: ${role}` : ''}`;
-
-  if (status === 'confirmed') {
-    return `Oi, ${name}! Passando para lembrar da sua escala na Harmonics. 🎶\n\n${eventLine}\n\nSua presença está confirmada. Você pode conferir os detalhes, repertório e informações do evento aqui:\n${platformUrl}`;
-  }
-
-  if (status === 'pending') {
-    return `Oi, ${name}! Sua escala na Harmonics ainda está pendente de resposta. 🎶\n\n${eventLine}\n\nPor favor, acesse a plataforma para confirmar. Se não puder participar, recuse por lá para conseguirmos ajustar a equipe:\n${platformUrl}`;
-  }
-
-  return `Oi, ${name}! Estou entrando em contato sobre esta escala da Harmonics. 🎶\n\n${eventLine}\n\nConfira os detalhes na plataforma:\n${platformUrl}`;
 }
 
 function MusicianRow({ item, eventTitle }) {
@@ -79,11 +64,11 @@ function MusicianRow({ item, eventTitle }) {
   );
 }
 
-export default function MembroEscalaModal({ open, syncRevision = 0, eventTitle, eventId = null, musicians = [], canManageSchedule = false, workspaceId, onRosterUpdated, onClose }) {
+export default function MembroEscalaModal({ open, syncRevision = 0, eventTitle, eventId = null, musicians = [], canManageSchedule = false, workspaceId, onRosterUpdated, onClose, agendaEventos = [], escalas = [], abrirMontagem = false }) {
   const [fresh,setFresh]=useState(null);
   const [fallbackLoading,setFallbackLoading]=useState(true);
   const [fallbackError,setFallbackError]=useState('');
-  const [builderOpen,setBuilderOpen]=useState(false);
+  const [builderOpen,setBuilderOpen]=useState(Boolean(abrirMontagem&&canManageSchedule&&eventId));
   const [refreshKey,setRefreshKey]=useState(0);
   const displayedMusicians=Array.isArray(fresh)?fresh:(Array.isArray(musicians)?musicians:[]);
   const hasScale=displayedMusicians.length>0;
@@ -128,6 +113,8 @@ export default function MembroEscalaModal({ open, syncRevision = 0, eventTitle, 
     return()=>{cancelled=true;controller.abort();};
   },[open,eventId,workspaceId,refreshKey,syncRevision,builderOpen]);
   if (!open) return null;
+  // Pelo Portal Amethyst ("Editar escala"), abre direto a montagem do Admin 2.0; fechar volta à ficha.
+  if (abrirMontagem && immediateEventId) return canEditScale ? <MontagemEscalaMembro eventId={immediateEventId} eventTitle={eventTitle} subtitulo="Montar escala" eventos={agendaEventos} escalas={escalas} onClose={onClose} /> : null;
   function handleBackdropClick(e) { if (e.target === e.currentTarget) onClose?.(); }
   function closeBuilderAndRefresh() { setBuilderOpen(false); setFallbackLoading(true); setRefreshKey(value=>value+1); }
 
@@ -154,7 +141,7 @@ export default function MembroEscalaModal({ open, syncRevision = 0, eventTitle, 
           </div>
         </div>
       </div>
-      {builderOpen && immediateEventId ? <div className="fixed inset-0 z-[220] bg-[#080411]/95 backdrop-blur-md"><div className="flex h-[100dvh] flex-col overflow-hidden"><div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#120a22] px-4 py-3 text-white"><div className="min-w-0"><div className="text-[15px] font-black">Montar escala</div><div className="truncate text-[11px] font-semibold text-white/50">{eventTitle || 'Evento'}</div></div><button type="button" onClick={closeBuilderAndRefresh} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[12px] font-black">Concluir</button></div><div className="min-h-0 flex-1 overflow-y-auto bg-[#f7f4fb] px-2 py-3 md:px-5"><EventoEscalaTab eventId={immediateEventId} hideFinancial /></div></div></div> : null}
+      {builderOpen && immediateEventId ? <MontagemEscalaMembro eventId={immediateEventId} eventTitle={eventTitle} subtitulo="Montar escala" eventos={agendaEventos} escalas={escalas} onClose={abrirMontagem ? onClose : closeBuilderAndRefresh} /> : null}
     </>
   );
 }

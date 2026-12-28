@@ -1,0 +1,18 @@
+/* Montagem de escala dentro do Portal do Membro: o portal faz todo botão herdar a cor do texto (.am-root button{color:inherit}),
+   o que apagava o texto escuro das teclas claras ("Salvar e enviar convites", "Escalar"). Aqui a montagem volta a usar as cores
+   do próprio Admin 2.0 e ganha estados explícitos: normal, pressionado, desabilitado e carregando. */
+.hx-admin.am-montagem .hx-tecla{color:var(--tec-t,#171019)}
+.hx-admin.am-montagem .hx-tecla svg{color:#5b32c9}
+.hx-admin.am-montagem .hx-laca{color:#fff}
+.hx-admin.am-montagem .hx-redondo{color:#f6efe1}
+.hx-admin.am-montagem .hx-liga{color:var(--vio-t)}
+.hx-admin.am-montagem .hx-liga.perigo{color:var(--cor-t)}
+.hx-admin.am-montagem .hx-bt.underline{color:#d9d0ec}
+.hx-admin.am-montagem .hx-vagas li>button{color:var(--f1)}
+.hx-admin.am-montagem :is(.hx-tecla,.hx-laca,.hx-bt,.hx-liga,.hx-redondo):focus-visible{outline:3px solid #D5B6FF;outline-offset:3px}
+.hx-admin.am-montagem :is(.hx-tecla,.hx-laca):disabled{opacity:1;filter:saturate(.35) brightness(.82);cursor:not-allowed;transform:none}
+.hx-admin.am-montagem .hx-tecla:disabled{--al:2px}
+.hx-admin.am-montagem :is(.hx-tecla,.hx-laca)[aria-busy=true]{cursor:progress;filter:none}
+.hx-admin.am-montagem :is(.hx-tecla,.hx-laca)[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:am-gira .8s linear infinite}
+@keyframes am-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.hx-admin.am-montagem :is(.hx-tecla,.hx-laca)[aria-busy=true]::before{animation:none;border-right-color:currentColor;opacity:.6}}

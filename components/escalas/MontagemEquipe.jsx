@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Replace, Search, Trash2 } from 'lucide-react';
 import EventServices from '@/components/contracts/EventServices';
 import Vagas from '@/components/instrumento/Vagas';
-import { lerVagas, nomeFuncao } from '@/lib/escalas/painel.mjs';
+import { nomeFuncao } from '@/lib/escalas/painel.mjs';
+import { vagasDaEscala, funcoesNormalizadas } from '@/lib/escalas/coverage-policy.mjs';
 import { availabilityText } from '@/lib/contacts/availability-policy.mjs';
 
 const STATUS = { confirmed: ['Confirmado', 'emerald'], pending: ['Aguarda resposta', 'amber'], backup: ['Reserva', 'azul'], declined: ['Recusou', 'red'] };
@@ -31,17 +32,26 @@ function Pessoa({ contato, etiqueta, ocupado, verbo, disponibilidade, onEscolher
   );
 }
 
-export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicial, cabecalho }) {
+export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicial, cabecalho, linksAdmin = true }) {
   const {
-    eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs,
-    instrumentos, equipe, equipeSalva, equipeLocal, resumo, diferenca, templateSugerido, itensTemplate, outrasSugestoes,
+    eventId, evento, carregando, erro, sucesso, editando, salvando, enviandoConvites, inviteProgress, setServiceSpecs, serviceSpecs,
+    equipe, equipeSalva, equipeLocal, resumo, diferenca, templateSugerido, itensTemplate, outrasSugestoes,
     formatarTemplate, repertorioLabel, abertoLabel, busca, setBusca, contatos, contatosFiltrados, sugeridos, etiquetaDe,
     disponibilidadeAtiva, acoes,
   } = tela;
   const [funcao, setFuncao] = useState('');
   const [troca, setTroca] = useState(null);
 
-  const vagas = useMemo(() => lerVagas(instrumentos, equipe, (item) => item.contact_tag_text), [instrumentos, equipe]);
+  // Mesma regra do indicador de cobertura (agenda, alertas): funções normalizadas, uma exigência por serviço contratado.
+  const vagas = useMemo(() => vagasDaEscala({ servicos: serviceSpecs, evento, equipe }), [serviceSpecs, evento, equipe]);
+  // Vaga tocada: quem faz aquela função, pela mesma equivalência de nomes (Piano = Pianista = Tecladista…), sem quem já está na equipe.
+  const naEquipe = useMemo(() => new Set(equipeLocal.map((i) => String(i.musician_id))), [equipeLocal]);
+  const porFuncao = useMemo(() => {
+    if (!funcao || funcao === 'músico') return null;
+    const alvo = funcoesNormalizadas(funcao)[0] || funcao; // vaga vinda da mesa do Admin pode chegar com o nome cadastrado ("Piano")
+    const casa = (x) => x === alvo || (alvo === 'voz' && x.startsWith('voz'));
+    return contatos.filter((c) => !naEquipe.has(String(c.id)) && funcoesNormalizadas(etiquetaDe(c)).some(casa)).slice(0, 12);
+  }, [funcao, contatos, naEquipe, etiquetaDe]);
   const abertas = vagas.filter((vaga) => vaga.estado === 'vaga');
   const mudou = editando && JSON.stringify(equipeLocal.map((i) => [i.musician_id, i.role, i.status, i.notes])) !== JSON.stringify(equipeSalva.map((i) => [i.musician_id, i.role, i.status, i.notes]));
   useEffect(() => { onMudanca?.(mudou); }, [mudou, onMudanca]);
@@ -56,7 +66,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
     if (!editando) acoes.iniciarEdicao();
     setTroca(null);
     setFuncao(funcao === nome && editando ? '' : nome);
-    setBusca(funcao === nome && editando ? '' : nome);
+    setBusca('');
     window.setTimeout(() => document.getElementById('hx-quem')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
   }
 
@@ -84,7 +94,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
       if (troca.papel) acoes.atualizarItem(index >= 0 ? equipeLocal.length - 1 : equipeLocal.length, 'role', troca.papel);
     } else {
       acoes.adicionarMusico(contato);
-      if (funcao) acoes.atualizarItem(equipeLocal.length, 'role', nomeFuncao(funcao));
+      if (funcao && funcao !== 'músico') acoes.atualizarItem(equipeLocal.length, 'role', nomeFuncao(funcao));
     }
     setTroca(null);
     setFuncao('');
@@ -99,7 +109,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
   if (carregando) return <div className="space-y-3" role="status" aria-label="Carregando equipe"><div className="hx-skeleton h-24 rounded-[10px]" /><div className="hx-skeleton h-56 rounded-[10px]" /></div>;
   if (erro) return <div className="hx-aviso erro" role="alert">{erro}</div>;
 
-  const lista = busca.trim() ? contatosFiltrados : sugeridos;
+  const lista = porFuncao && !troca && !busca.trim() ? porFuncao : busca.trim() ? contatosFiltrados : sugeridos;
   const frase = resumo.total === 0
     ? 'Ninguém escalado ainda.'
     : `${plural(resumo.confirmados, 'confirmado', 'confirmados')} de ${plural(resumo.total, 'músico', 'músicos')}${resumo.pendentes ? `, ${resumo.pendentes} sem resposta` : ''}${resumo.recusados ? `, ${plural(resumo.recusados, 'recusa', 'recusas')}` : ''}.`;
@@ -149,7 +159,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
         ) : null}
         <p className="flex flex-wrap gap-x-5 text-[15px] text-slate-500">
           {abertoLabel ? <span className="inline-flex items-center gap-1">{Number(evento?.open_amount || 0) > 0 ? `Falta receber ${abertoLabel}.` : 'Tudo recebido.'}<Link className="hx-liga" href="/pagamentos">Pagamentos</Link></span> : null}
-          <span className="inline-flex items-center gap-1">Repertório: {repertorioLabel}.<Link className="hx-liga" href="/repertorios">Repertórios</Link></span>
+          <span className="inline-flex items-center gap-1">Repertório: {repertorioLabel}.{linksAdmin ? <Link className="hx-liga" href="/repertorios">Repertórios</Link> : null}</span>
         </p>
         <details className="hx-indice"><summary>Serviços contratados</summary><EventServices eventId={eventId} onLoad={setServiceSpecs} /></details>
       </div>
@@ -161,7 +171,7 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
       {quadro}
       <div className="hx-duas mt-7">
         <section aria-labelledby="hx-quem">
-          <h3 id="hx-quem" className="hx-titulo mb-3 scroll-mt-4 text-[26px]">{troca ? `Quem entra no lugar de ${troca.nome}?` : funcao ? `Quem faz ${nomeFuncao(funcao).toLowerCase()}?` : 'Quem pode tocar'}</h3>
+          <h3 id="hx-quem" className="hx-titulo mb-3 scroll-mt-4 text-[26px]">{troca ? `Quem entra no lugar de ${troca.nome}?` : funcao && funcao !== 'músico' ? `Quem faz ${nomeFuncao(funcao).toLowerCase()}?` : 'Quem pode tocar'}</h3>
           <div className="hx-folha">
             <label className="hx-campo"><span className="inline-flex items-center gap-1.5"><Search size={15} aria-hidden="true" />Nome, função, WhatsApp ou e-mail</span>
               <input type="search" value={busca} onChange={(e) => { setBusca(e.target.value); setFuncao(''); }} autoComplete="off" />
@@ -228,10 +238,10 @@ export default function MontagemEquipe({ tela, ocupados, onMudanca, funcaoInicia
           {diferenca.funcoesVazias ? `, ${plural(diferenca.funcoesVazias, 'função vazia', 'funções vazias')}` : ''}.
         </p>
         <div className="hx-acoes">
-          <button type="button" className="hx-tecla disabled:opacity-60" disabled={salvando || enviandoConvites} onClick={acoes.salvarEEnviarConvites}>
+          <button type="button" className="hx-tecla disabled:opacity-60" disabled={salvando || enviandoConvites} aria-busy={enviandoConvites || undefined} onClick={acoes.salvarEEnviarConvites}>
             {enviandoConvites ? `Enviando convites (${inviteProgress.current}/${inviteProgress.total})` : 'Salvar e enviar convites'}
           </button>
-          <button type="button" className="hx-laca disabled:opacity-60" disabled={salvando || enviandoConvites} onClick={acoes.salvarEscala}>{salvando && !enviandoConvites ? 'Salvando…' : 'Só salvar'}</button>
+          <button type="button" className="hx-laca disabled:opacity-60" disabled={salvando || enviandoConvites} aria-busy={(salvando && !enviandoConvites) || undefined} onClick={acoes.salvarEscala}>{salvando && !enviandoConvites ? 'Salvando…' : 'Só salvar'}</button>
           <button type="button" className="hx-bt text-[#d9d0ec] underline underline-offset-4" disabled={salvando || enviandoConvites} onClick={cancelar}>Cancelar</button>
         </div>
       </div>

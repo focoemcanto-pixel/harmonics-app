@@ -1,9 +1,12 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { extractYoutubeId } from '@/lib/membro/membro-invites';
 
 const GlobalPlayerContext = createContext(null);
+// instância atual do motor (YouTube IFrame API) para leituras pontuais (tempo/duração) sem assinar o contexto inteiro,
+// que muda a cada 750 ms enquanto toca
+export const motorAtual = { ref: null };
 const GlobalPlayerControlsContext = createContext(null);
 
 function resolveTrackVideoId(track = {}) {
@@ -23,6 +26,7 @@ export function GlobalPlayerProvider({ children }) {
   const [isTrackTransitioning, setIsTrackTransitioning] = useState(false);
 
   const currentTrack = playlist[currentTrackIndex] || null;
+  useEffect(() => { motorAtual.ref = playerRef; }, [playerRef]);
   const videoId = resolveTrackVideoId(currentTrack);
 
   const shouldKeepPlaying = useCallback((options = {}) => {

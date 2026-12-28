@@ -5,6 +5,7 @@ import {requireMemberAgendaAccess} from '@/lib/api/require-schedule-manager-acce
 import {getUserFromCookieSession} from '@/lib/auth/cookie-access-token';
 import {hydrateMemberRoster} from '@/lib/escalas/member-roster-server';
 import {mayReadOwnRoster} from '@/lib/escalas/member-roster.mjs';
+import {withRosterPhotos} from '@/lib/escalas/roster-photos.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const reply=(body,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -42,7 +43,9 @@ export async function GET(request){
   // Only use invitations when no actual roster has ever been written. Removed
   // participants must not reappear because a legacy invitation is still open.
   const source=rows.length?rows:invites.filter(i=>['confirmed','pending','declined'].includes(i.status));
-  const musicians=await hydrateMemberRoster(db,event.workspace_id,source);
+  const lidos=await hydrateMemberRoster(db,event.workspace_id,source);
+  // ?fotos=1: a mesma autorização acima libera a foto de cada colega da escala (URL assinada curta)
+  const musicians=new URL(request.url).searchParams.get('fotos')==='1'?await withRosterPhotos(db,event.workspace_id,lidos):lidos;
   return reply({ok:true,event:{id:event.id,client_name:event.client_name,event_date:event.event_date,event_time:event.event_time},musicians});
  }catch(error){console.error('[MEMBER_ROSTER]',error?.code||'error');return reply({ok:false,error:'Não foi possível carregar a escala. Tente novamente.'},500);}
 }

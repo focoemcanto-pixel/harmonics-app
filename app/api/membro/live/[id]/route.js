@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { requireScheduleManagerAccess } from '@/lib/api/require-schedule-manager-access';
 import { resolveUserFromRequest } from '@/lib/api/require-workspace-access';
-import { buildTracks, transition } from '@/lib/live/session.mjs';
+import { buildTracks, transition, clean } from '@/lib/live/session.mjs';
+import {isOpId,resolveQueued} from '@/lib/live/offline-queue.mjs';
 import {notifyLiveStarted} from '@/lib/automation/notify-live-started';
 import {makeMusicIndex,materialKeys,collectMaterials} from '@/lib/live/material-memory.mjs';
 import { randomUUID } from 'node:crypto';
@@ -87,11 +88,12 @@ async function readMaterials(db,event,s,index){
 }
 async function refreshTrackMetadata(db,event,session){
   if(!session)return snapshot(db,event);
-  const rows=must(await db.from('repertoire_items').select('id,notes,reference_link,reference_video_id').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300));
+  const rows=must(await db.from('repertoire_items').select('id,notes,reference_link,reference_video_id,musical_key').eq('event_id',event.id).eq('workspace_id',event.workspace_id).limit(300));
   const metadata=new Map(rows.map(r=>[r.id,r]));
-  return {...session,tracks:session.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||''}:t;})};
+  // tom do repertório (editado no estudo ou no painel) chega ao Live já aberto, como notas e referência
+  return {...session,tracks:session.tracks.map(t=>{const r=metadata.get(t.id);return r?{...t,notes:r.notes||'',reference:r.reference_link||'',videoId:r.reference_video_id||'',key:clean(r.musical_key,12)}:t;})};
 }
-async function view({db,event,auth,session}){
+async function view({db,event,auth,session},extra={}){
   const [s,index,config]=await Promise.all([
     refreshTrackMetadata(db,event,session),getMusicIndex(db,event.workspace_id),
     db.from('repertoire_config').select('general_notes,ante_room_notes,reception_notes,exit_notes,desired_songs').eq('event_id',event.id).maybeSingle()
@@ -99,7 +101,7 @@ async function view({db,event,auth,session}){
   const c=must(config)||{},tracks=s.tracks;
   const materials=await readMaterials(db,event,s,index);
   const {audit_log,original_tracks,workspace_id,...publicState}=s;
-  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:{...publicState,tracks},instructions:c,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString()});
+  return reply({ok:true,event:{id:event.id,title:event.client_name,date:event.event_date,time:event.event_time},session:{...publicState,tracks},instructions:c,persisted:!!session,canControl:auth.canControl,role:auth.role,materials,authorizedSourceEnabled:auth.canControl&&!!providerConfig(process.env,event.workspace_id),serverNow:new Date().toISOString(),...extra});
 }
 export async function GET(req,ctx){
   try {
@@ -178,18 +180,28 @@ export async function POST(req,ctx){
       return view(x);
     }
     if(!auth.canControl)return fail('Apenas o responsável pode controlar a sessão.',403);
+    if(body.opId!==undefined&&!isOpId(body.opId))return fail('Comando inválido.');
+    const queued=body.queued===true;
+    if(queued&&!body.opId)return fail('Comando inválido.');
+    // O aparelho pode repetir o envio quando a resposta se perde: a mesma ação nunca vale duas vezes.
+    if(body.opId&&session?.audit_log?.some(e=>e.op===body.opId))return view(x,{repeated:true});
     if(!session){
-      if(body.version!==0)return fail('Roteiro alterado. Atualize a sessão.',409);
+      if(!queued&&body.version!==0)return fail('Roteiro alterado. Atualize a sessão.',409);
       const seed=await snapshot(db,event);
       const inserted=await db.from('event_live_sessions').insert(seed).select('*').single();
       if(inserted.error?.code==='23505')return fail('Sessão criada em outro dispositivo. Atualize.',409);
       session=must(inserted);
     }
-    if(body.version!==session.version)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
-    let patch;try{patch=transition(session,body,auth.userId,new Date().toISOString(),randomUUID());}catch(e){return fail(e.message,409);}
+    if(!queued&&body.version!==session.version)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
+    // Ação feita sem rede: vale o horário em que aconteceu; a que perdeu o sentido é descartada sem erro.
+    const late=queued?resolveQueued(session,body,auth.userId):null;
+    if(late&&!late.at)return view({...x,session},late.done?{repeated:true}:{ignored:late.ignored});
+    const when=late?.at||new Date().toISOString();
+    let patch;try{patch=transition(session,body,auth.userId,when,body.opId||randomUUID());if(late)patch.updated_at=new Date().toISOString();}catch(e){return fail(e.message,409);}
     const updated=must(await db.from('event_live_sessions').update(patch).eq('event_id',event.id).eq('workspace_id',event.workspace_id).eq('version',session.version).select('*').maybeSingle());
     if(!updated)return fail('Roteiro alterado em outro dispositivo. Atualize.',409);
-    if(body.action==='start') await notifyLiveStarted({db,event,session:updated});
+    // "Acaba de começar" só faz sentido perto do início: um envio atrasado não avisa o cliente.
+    if(body.action==='start'&&Date.now()-Date.parse(updated.started_at)<=10*60*1000) await notifyLiveStarted({db,event,session:updated});
     // Track selection does not change material or repertoire. The client already
     // has those in memory; return only authoritative state for this hot path.
     if(body.action==='select'&&body.compact===true){

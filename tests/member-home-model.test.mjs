@@ -52,7 +52,9 @@ test('local Home rejects a different account, workspace, contact, or permission 
     assert.equal(map.size, 0);
   }
   writeHomeSnapshot(storage, entry, 100);
-  assert.equal(readHomeSnapshot(storage, scope, 300_101), null);
+  assert.equal(readHomeSnapshot(storage, scope, 45 * 60_000 + 100).workspaceId, 'workspace-a'); // retomada em 45 min
+  writeHomeSnapshot(storage, entry, 100);
+  assert.equal(readHomeSnapshot(storage, scope, 60 * 60_000 + 101), null);
   writeHomeSnapshot(storage, entry, 100);
   clearHomeSnapshot(storage);
   assert.equal(readHomeSnapshot(storage, scope, 101), null);

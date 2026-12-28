@@ -49,7 +49,8 @@ export async function POST(request) {
 
     if (orderError) throw orderError;
 
-    const nextOrder = Number(existingItems?.[0]?.item_order || -1) + 1;
+    // item_order por bloco (convenção da montagem do cliente); antes, um bloco com item 0 repetia o 0
+    const nextOrder = existingItems?.length ? (Number(existingItems[0].item_order) || 0) + 1 : 0;
 
     const { error: insertError } = await supabase.from('repertoire_items').insert({
       event_id: eventId,

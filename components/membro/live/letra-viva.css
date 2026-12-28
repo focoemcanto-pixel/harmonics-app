@@ -48,6 +48,8 @@
 /* topo: preso no alto, fundo sólido com a cor do momento (a letra passa por baixo sem aparecer) */
 .lv-root .lv-topo{position:sticky;top:0;z-index:20;background:var(--bg)}
 .lv-root .lv-topo-in{position:relative;z-index:1;padding:calc(var(--st) + 4px) 16px 0}
+/* dica e bilhete rolam com a letra: só trilho, título e estado ficam presos no alto (mais linhas visíveis no palco) */
+.lv-root .lv-topo-mais{position:relative;z-index:1;padding:0 16px}
 
 /* trilho do cortejo: um tique por música, agrupado por momento */
 .lv-root .lv-trilho{display:grid;gap:5px;width:100%;min-height:44px;padding:8px 2px 4px;text-align:left}
@@ -70,7 +72,7 @@
 .lv-root .lv-tit{margin-top:2px;font:400 32px/1.06 var(--serif);letter-spacing:-.012em;color:var(--t);overflow-wrap:anywhere}
 .lv-root .lv-cab-ac{display:flex;gap:8px;align-items:flex-end}
 .lv-root .lv-tom{position:relative;display:grid;justify-items:center;align-content:center;min-width:72px;min-height:76px;padding:6px 10px;border-radius:18px;background:color-mix(in srgb,var(--sup2) 88%,transparent);box-shadow:inset 0 0 0 1px var(--fio),0 10px 26px -14px #000c;text-align:center}
-.lv-root .lv-tom small{font:700 11px/1.1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--t2)}
+.lv-root .lv-tom small{font:700 12px/1.1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--t2)}
 .lv-root .lv-tom b{font:400 42px/1 var(--serif);color:var(--t)}
 
 /* estado: seguir o líder, cronômetro, rede */
@@ -162,14 +164,17 @@
 .lv-root .lv-vazio p{font-size:20px;line-height:1.45;color:var(--t2)}
 
 /* puxar para baixo abre o roteiro */
-.lv-root .lv-puxa{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateY(-10px)}
+.lv-root .lv-puxa{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;justify-content:center;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(-10px)}
+/* texto só para leitor de tela: além de recortado, sem opacidade (o leitor de tela continua lendo; nada aparece) */
+.lv-root .sr-only{opacity:0}
 .lv-root .lv-puxa span{padding:6px 14px;border-radius:999px;background:var(--sup2);box-shadow:inset 0 0 0 1px var(--fio);font-size:14px;font-weight:600;color:var(--t)}
 .lv-root .lv-borda{display:none}
 
 /* dock: some depois de 3 s sem toque; o espaço da leitura já está reservado (o texto não se move) */
-.lv-root .lv-dock{position:fixed;left:var(--sl);right:var(--sr);bottom:0;z-index:40;display:grid;gap:8px;padding:10px 12px calc(10px + var(--sb));background:color-mix(in srgb,var(--sup) 96%,transparent);box-shadow:0 -1px 0 var(--fio),0 -18px 36px -20px #000c;border-radius:22px 22px 0 0;
+.lv-root .lv-dock{position:fixed;left:var(--sl);right:var(--sr);bottom:0;z-index:40;display:grid;gap:8px;padding:10px 12px calc(10px + var(--sb));background:var(--sup);box-shadow:0 -1px 0 var(--fio),0 -18px 36px -20px #000c;border-radius:22px 22px 0 0;
   transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
 .lv-root[data-chrome=off] .lv-dock{opacity:0;transform:translateY(10px)}
+.lv-root[data-chrome=off] .lv-dock:focus-within{opacity:1;transform:none}
 .lv-root .lv-dock-l1,.lv-root .lv-dock-l2{display:flex;align-items:center;gap:6px}
 .lv-root .lv-abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;min-width:0;padding:3px;border-radius:15px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--fio)}
 .lv-root .lv-abas [role=tab]{min-height:44px;border-radius:12px;font-size:15.5px;font-weight:600;color:var(--t2);text-align:center;transition:background-color var(--dur),color var(--dur)}
@@ -192,6 +197,17 @@
 /* tela cheia: só trilho, título compacto e a letra */
 .lv-root[data-cheia=on] .lv-linha,.lv-root[data-cheia=on] .lv-bil,.lv-root[data-cheia=on] .lv-dica,.lv-root[data-cheia=on] .lv-quem{display:none}
 .lv-root[data-cheia=on] .lv-tit{font-size:22px}
+/* topo compacto durante a leitura: título e tom numa linha, estado logo abaixo; a letra ganha a tela */
+.lv-root[data-rolado=on] .lv-quem{display:none}
+.lv-root[data-rolado=on] .lv-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.lv-root[data-rolado=on] .lv-tit{margin-top:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lv-root[data-rolado=on] .lv-tit{font-size:22px}
+.lv-root[data-rolado=on] .lv-cab-ac{align-items:center}
+.lv-root[data-rolado=on] .lv-tom{min-height:44px;min-width:56px;padding:2px 8px;grid-auto-flow:column;gap:6px;align-items:center}
+.lv-root[data-rolado=on] .lv-tom b{font-size:24px}
+.lv-root[data-rolado=on] .lv-linha{margin-top:4px}
+.lv-root[data-rolado=on] .lv-trilho{padding-top:4px;padding-bottom:2px}
+.lv-root .lv-topo::after{content:"";position:absolute;left:0;right:0;top:100%;height:16px;background:linear-gradient(var(--bg),transparent);pointer-events:none}
 .lv-root[data-cheia=on] .lv-tom{min-height:52px;min-width:60px}
 .lv-root[data-cheia=on] .lv-tom b{font-size:30px}
 .lv-root .lv-sair{display:none}
@@ -290,6 +306,7 @@
 @media (min-width:768px){
   .lv-root{--lv-dock-h:136px}
   .lv-root .lv-topo-in{width:100%;max-width:800px;margin:0 auto;padding-left:20px;padding-right:20px}
+  .lv-root .lv-topo-mais{width:100%;max-width:800px;margin:0 auto;padding-left:20px;padding-right:20px}
   .lv-root .lv-tit{font-size:40px}
   .lv-root .lv-palco{padding-left:max(22px,calc(50% - 380px));padding-right:max(22px,calc(50% - 380px))}
   .lv-root .lv-dock{width:min(100% - 32px,800px);margin:0 auto;bottom:calc(12px + var(--sb));padding-bottom:10px;border-radius:22px}

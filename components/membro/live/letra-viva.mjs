@@ -22,11 +22,14 @@ export const reachedEnd = (target, maxScroll) => target >= maxScroll - 1;
 
 /* ---------- gesto: bordas e deslize ---------- */
 export const EDGE_FRACTION = 0.22;
+// Limite em px: a borda não invade a letra (um toque no meio do verso não troca de música).
+export const EDGE_MAX = 48;
 // -1 = borda esquerda (anterior), 1 = borda direita (próxima), 0 = meio.
 export function edgeZone(x, width, fraction = EDGE_FRACTION) {
   if (!(width > 0) || !Number.isFinite(x)) return 0;
-  if (x < width * fraction) return -1;
-  if (x > width * (1 - fraction)) return 1;
+  const z = Math.min(width * fraction, EDGE_MAX);
+  if (x < z) return -1;
+  if (x > width - z) return 1;
   return 0;
 }
 // Deslize horizontal claro e rápido: dedo para a esquerda = próxima (1), para a direita = anterior (-1).

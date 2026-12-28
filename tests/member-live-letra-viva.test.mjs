@@ -30,7 +30,7 @@ test('rolagem automática: arrasto do dedo retoma da nova posição; fim da mús
 });
 
 test('bordas e deslize: esquerda = anterior, direita = próxima, meio = nada; deslize só se for claro e rápido', () => {
-  assert.equal(edgeZone(10, 390), -1); assert.equal(edgeZone(380, 390), 1); assert.equal(edgeZone(195, 390), 0);
+  assert.equal(edgeZone(10, 390), -1); assert.equal(edgeZone(380, 390), 1); assert.equal(edgeZone(195, 390), 0); assert.equal(edgeZone(320, 390), 0); assert.equal(edgeZone(60, 390), 0); assert.equal(edgeZone(350, 390), 1);
   assert.equal(edgeZone(10, 0), 0);
   assert.equal(swipeDirection({ dx: -120, dy: 10, dt: 200 }), 1, 'dedo para a esquerda = próxima');
   assert.equal(swipeDirection({ dx: 120, dy: 10, dt: 200 }), -1);

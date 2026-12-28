@@ -514,9 +514,12 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  useLayoutEffect(()=>{setEditing(false);setScrolling(false);},[track?.id,tab]);
  // Âncora de leitura: o verso que está logo abaixo do topo fixo. Quando o aviso de rede aparece ou some (o topo muda de altura),
  // a página compensa para o verso ficar no mesmo lugar da tela. O Chromium já faz isso sozinho; o Safari/iPhone não.
+ // Lendo a letra (rolou além do início): o topo preso fica compacto; volta inteiro só no começo da página.
+ const [rolado,setRolado]=useState(false);
+ useEffect(()=>{const f=()=>{const y=window.scrollY;setRolado(r=>r?y>2:y>120);};f();window.addEventListener('scroll',f,{passive:true});return()=>window.removeEventListener('scroll',f);},[]);
  const ancora=useRef(null);
  useEffect(()=>{let raf=0;const medir=()=>{raf=0;const topo=document.querySelector('.lv-root .lv-topo');const lim=topo?topo.getBoundingClientRect().bottom:0;for(const v of document.querySelectorAll('.lv-root .lv-pagina .lv-v, .lv-root .lv-pagina .lv-cl')){const t=v.getBoundingClientRect().top;if(t>=lim){ancora.current={v,t};return;}}ancora.current=null;};const on=()=>{if(!raf)raf=requestAnimationFrame(medir);};window.addEventListener('scroll',on,{passive:true});window.addEventListener('resize',on);medir();return()=>{window.removeEventListener('scroll',on);window.removeEventListener('resize',on);if(raf)cancelAnimationFrame(raf);};},[track?.id,tab]);
- useLayoutEffect(()=>{const a=ancora.current;if(!a||!a.v.isConnected)return;const d=a.v.getBoundingClientRect().top-a.t;if(Math.abs(d)>=1)window.scrollBy(0,d);a.t=a.v.getBoundingClientRect().top;},[connected]);
+ useLayoutEffect(()=>{const a=ancora.current;if(!a||!a.v.isConnected)return;const d=a.v.getBoundingClientRect().top-a.t;if(Math.abs(d)>=1)window.scrollBy(0,d);a.t=a.v.getBoundingClientRect().top;},[connected,rolado]);
  useLayoutEffect(()=>{
   if(routeActive&&hasData&&scrollKey)window.scrollTo(0,readLiveResume(scrollKey)||0);
  },[routeActive,scrollKey,hasData]);
@@ -674,8 +677,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
   const r=e.currentTarget.getBoundingClientRect();const z=edgeZone(e.clientX-r.left,r.width);if(z)go(z);
  };
  const onTouchStart=e=>{pull.current=window.scrollY<=0&&!sheetOpen&&!e.target.closest?.('.lv-dock,.lv-folha')?{y:e.touches[0].clientY,dy:0}:null;};
- const onTouchMove=e=>{const p=pull.current;if(!p)return;p.dy=e.touches[0].clientY-p.y;const k=pullProgress(p.dy),el=pullRef.current;if(el){el.style.opacity=String(k);el.style.transform='translateY('+(k*16-10)+'px)';}};
- const onTouchEnd=()=>{const p=pull.current;pull.current=null;const el=pullRef.current;if(el){el.style.opacity='';el.style.transform='';}if(p&&p.dy>PULL_THRESHOLD)openSheet('roteiro');};
+ const onTouchMove=e=>{const p=pull.current;if(!p)return;p.dy=e.touches[0].clientY-p.y;const k=pullProgress(p.dy),el=pullRef.current;if(el){el.style.visibility=k>0?'visible':'';el.style.opacity=String(k);el.style.transform='translateY('+(k*16-10)+'px)';}};
+ const onTouchEnd=()=>{const p=pull.current;pull.current=null;const el=pullRef.current;if(el){el.style.visibility='';el.style.opacity='';el.style.transform='';}if(p&&p.dy>PULL_THRESHOLD)openSheet('roteiro');};
 
  const groups=railGroups(tracks);
  const leaderIdx=tracks.findIndex(t=>t.id===s.current_track_id);
@@ -709,7 +712,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  </div>;
  const startOrFinish=()=>{closeSheet();setConfirm(ready?'start':'finish');};
 
- return <main ref={rootRef} className="lv-root" data-tema={lightReader?'claro':'escuro'} data-mom={sectionKey(track?.section)} data-cheia={full?'on':'off'} data-player={player.currentTrack&&routeActive?'':undefined} style={{'--lv-fs':font+'px'}}
+ return <main ref={rootRef} className="lv-root" data-tema={lightReader?'claro':'escuro'} data-mom={sectionKey(track?.section)} data-cheia={full?'on':'off'} data-rolado={rolado?'on':undefined} data-player={player.currentTrack&&routeActive?'':undefined} style={{'--lv-fs':font+'px'}}
   onPointerDownCapture={onRootPointerDown} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
   <p ref={liveRef} className="sr-only" aria-live="polite" aria-atomic="true"/>
 
@@ -747,6 +750,9 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
       <button type="button" className="lv-aviso-x" aria-label="Dispensar aviso" onClick={()=>{setRejected(null);void liveOffline.clearRejected(userId,id);}}><X size={20} aria-hidden="true"/></button>
      </div>}
     </div>
+   </div>
+  </header>
+  {(hint||track?.notes)&&<div className="lv-topo-mais">
     {hint&&<p className="lv-dica"><span>Borda direita ou deslize: próxima. Toque no verso para acendê-lo. Puxe para baixo: roteiro.</span><button type="button" aria-label="Entendi, esconder a dica" onClick={dismissHint}><X size={22} aria-hidden="true"/></button></p>}
     {track?.notes&&<div className="lv-bil">
      <button type="button" className="lv-bil-bt" aria-expanded={noteOpen} aria-controls="lv-bil-tx" aria-describedby={noteOpen?undefined:'lv-bil-resumo'} onClick={()=>setOpenNotes(m=>({...m,[track.id]:!m[track.id]}))}>
@@ -755,8 +761,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
      {!noteOpen&&<span id="lv-bil-resumo" className="sr-only">{track.notes}</span>}
      <div className="lv-bil-tx" id="lv-bil-tx" hidden={!noteOpen} tabIndex={noteOpen?0:undefined}><p>“{track.notes}”</p><small>Para {track.title}{track.moment?' · '+track.moment:''}</small></div>
     </div>}
-   </div>
-  </header>
+  </div>}
 
   <section id="lv-pagina" className="lv-palco" role="tabpanel" aria-labelledby={'lv-ab-'+tab} tabIndex={0}
    onPointerDown={onPalcoDown} onPointerUp={onPalcoUp} onPointerCancel={()=>{palcoGesture.current=null;}} onClick={onPalcoClick}>

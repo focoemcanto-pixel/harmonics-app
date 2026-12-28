@@ -122,6 +122,8 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
  const failures=useRef(0),queue=useRef([]),savedJson=useRef('');
  const prefs=useRef(null);
  const [waiting,setWaiting]=useState(0);
+ // A fila guardada no aparelho ainda não foi lida: até lá não se afirma "Sincronizado" (pode haver mudança por enviar).
+ const [filaLida,setFilaLida]=useState(false);
  // Ações feitas sem internet que o servidor recusou: {count, reason, reconciled}. Some só quando a pessoa dispensa.
  const [rejected,setRejected]=useState(null);
  // Última confirmação autenticada do servidor para esta conta e este evento (ou a da cópia guardada).
@@ -251,7 +253,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
    if(saved.length){queue.current=saved.reduce(enqueue,[]).concat(queue.current.filter(q=>!saved.some(o=>o.opId===q.opId)));setWaiting(queue.current.length);}
    if(pack&&!confirmed.current)accept(pack.json,{stored:true,offset:pack.offset,validAt:pack.savedAt});
    else if(saved.length&&confirmed.current)setData(overlay(confirmed.current,queue.current));
-  })();
+  })().catch(()=>{}).finally(()=>{if(alive)setFilaLida(true);});
   return()=>{alive=false;};
  },[userId,id,accept]);
  // Sem confirmação do servidor por mais de 48 h, a cópia não aparece mais, nem com a tela aberta; renovar pede conexão.
@@ -736,7 +738,7 @@ export default function MemberLive({eventId:id,userId,routeActive,prepareRequest
        :<button type="button" className="lv-pill" disabled={locked} onClick={startOrFinish}><Clock3 size={18} aria-hidden="true"/>{ready?'Iniciar · previsto '+clockLabel(s.scheduled_at):<><span className="lv-crono"><LiveTimer session={s} clock={clock} active={routeActive}/> · início {clockLabel(s.started_at)}{delay>0?' (+'+delay+')':''}</span> · Finalizar</>}</button>)
       :<span className="lv-crono"><LvAgora session={s} clock={clock} active={routeActive}/></span>}
     </div>
-    <p className="sr-only">{'Estado: '+(status==='live'?'● AO VIVO':finished?'Encerrado':'Preparação')+'. '}{pendingTrack?'Sincronizando música…':connected&&!waiting?'Sincronizado com a escala':''}{instructions.length>0?' Orientações da noiva na aba Notas.':''}</p>
+    <p className="sr-only">{'Estado: '+(status==='live'?'● AO VIVO':finished?'Encerrado':'Preparação')+'. '}{pendingTrack?'Sincronizando música…':connected&&!waiting&&filaLida?'Sincronizado com a escala':''}{instructions.length>0?' Orientações da noiva na aba Notas.':''}</p>
     <div className="lv-avisos">
      {!connected&&<p className="lv-rede" role="status"><button type="button" onClick={()=>refresh({force:true})} title={err||'Tentar de novo'}><WifiOff size={18} aria-hidden="true"/><span>{waiting?'Sem conexão · '+waiting+(waiting>1?' mudanças serão enviadas':' mudança será enviada')+' depois':'Sem conexão · guardado neste aparelho'}</span></button></p>}
      {connected&&waiting>0&&<p className="lv-rede" role="status"><span>Enviando o que foi feito sem conexão…</span></p>}

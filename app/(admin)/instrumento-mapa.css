@@ -193,7 +193,8 @@
 .hx-admin .border-violet-200,
 .hx-admin .border-violet-300,
 .hx-admin .border-violet-300\/20,
-.hx-admin .border-violet-300\/25{border-color:var(--vio-b)}
+.hx-admin .border-violet-300\/25,
+.hx-admin .border-violet-300\/60{border-color:var(--vio-b)}
 .hx-admin .border-violet-400,
 .hx-admin .border-violet-500,
 .hx-admin .border-violet-600{border-color:var(--vio-s)}

@@ -56,6 +56,7 @@ function setup(t) {
     { id: 'other', event_id: event, contract_id: actor, amount: '117.23', status: 'paid' },
   ];
   let active = true;
+  let canonicalOwner = null;
   let auditFailure = false;
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const request = new Request(input, init);
@@ -71,7 +72,7 @@ function setup(t) {
     }
     assert.equal(url.searchParams.get(table === 'workspaces' ? 'id' : 'workspace_id'), 'eq.' + workspace);
     const fixtures = {
-      workspaces: [{ id: workspace }],
+      workspaces: [{ id: workspace, owner_user_id: canonicalOwner }],
       workspace_members: active ? [{ id: actor }] : [],
       contracts: [existing],
       precontracts: [initial],
@@ -83,7 +84,12 @@ function setup(t) {
     const rows = fixtures[table];
     return Response.json(request.headers.get('accept')?.includes('object+json') ? rows[0] : rows);
   });
-  return { queries, audit, disableOwner: () => { active = false; }, disableAudit: () => { auditFailure = true; } };
+  return {
+    queries, audit,
+    setCanonicalOwner: (id) => { canonicalOwner = id; },
+    disableOwner: () => { active = false; },
+    disableAudit: () => { auditFailure = true; },
+  };
 }
 
 test('only the linked, active owner can bind the native workspace', async (t) => {
@@ -101,6 +107,10 @@ test('only the linked, active owner can bind the native workspace', async (t) =>
   assert.equal(result.headers.get('cache-control'), 'private, no-store');
   assert.equal(db.audit.at(-1).metadata.operation, 'consultar_conexao');
 
+  db.setCanonicalOwner(event);
+  assert.equal((await POST(signedRequest())).status, 403);
+  db.setCanonicalOwner(actor);
+  assert.equal((await POST(signedRequest())).status, 200);
   db.disableOwner();
   assert.equal((await POST(signedRequest())).status, 403);
 });
